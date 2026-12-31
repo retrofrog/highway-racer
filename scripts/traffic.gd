@@ -90,6 +90,9 @@ func update(delta: float, distance: float, player: PlayerCar) -> void:
 			continue
 		if vehicle.wrecked:
 			vehicle.limp += delta
+			# Knocked aside and round, then it finds its way to the roadside.
+			vehicle.shove = move_toward(vehicle.shove, 0.0, 4.0 * delta)
+			vehicle.position.x = clampf(vehicle.position.x + vehicle.shove * delta, -Highway.EDGE, Highway.EDGE)
 			if vehicle.limp > 1.2:
 				vehicle.parked = true
 				vehicle.speed = 5.0
@@ -143,6 +146,8 @@ func show_on(highway: Highway) -> void:
 		if vehicle.fall > 0.0:
 			# Lying on its side, a little above the ground so nothing sinks in.
 			frame = frame * Transform3D(Basis(Vector3.UP, vehicle.fall * 0.9) * Basis(Vector3.BACK, -signf(vehicle.slide + 0.001) * vehicle.fall * 1.45), Vector3(0, vehicle.fall * 0.25, 0))
+		elif vehicle.wrecked and not vehicle.parked:
+			frame.basis = frame.basis * Basis(Vector3.UP, -signf(vehicle.shove + 0.001) * 0.55 * sin(clampf(vehicle.limp / 1.2, 0.0, 1.0) * PI))
 		elif vehicle is Racer:
 			frame.basis = frame.basis * (vehicle as Racer).stance()
 		elif vehicle.kind == "motorbike":
@@ -158,7 +163,7 @@ func take_overtakes(player: PlayerCar) -> Array[Dictionary]:
 	var passed: Array[Dictionary] = []
 	for vehicle in vehicles:
 		var ahead := vehicle.position.z < 0.0
-		if vehicle.was_ahead and not ahead:
+		if vehicle.was_ahead and not ahead and not vehicle is Racer:
 			var reach := (vehicle.model.size.x + player.model.size.x) / 2.0
 			passed.append({
 				"vehicle": vehicle,
@@ -172,14 +177,23 @@ func take_overtakes(player: PlayerCar) -> Array[Dictionary]:
 ## Returns the vehicle touching the player, or null.
 func find_hit(player: PlayerCar) -> TrafficVehicle:
 	for vehicle in vehicles:
-		if vehicle.knocked or (vehicle is Racer and (vehicle as Racer).ghost > 0.0):
-			continue
+		if vehicle.knocked or vehicle is Racer:
+			continue                                              # Racers drive through each other.
 		var reach := (vehicle.model.size + player.model.size) / 2.0
 		# Slightly forgiving, so only a visible touch counts.
 		if absf(vehicle.position.x - player.position.x) < reach.x - 0.12 \
 				and absf(vehicle.position.z - player.position.z) < reach.z - 0.15:
 			return vehicle
 	return null
+
+
+## Somebody ran into it, hard. `side`: where it is pushed to, -1 left or 1 right.
+func wreck(vehicle: TrafficVehicle, side: float, new_speed: float) -> void:
+	vehicle.wrecked = true
+	vehicle.limp = 0.0
+	vehicle.shove = side * 3.4
+	vehicle.speed = maxf(vehicle.speed, new_speed)
+	vehicle.next_lane = -1
 
 
 ## Knocks a motorbike over, away from the car.
@@ -508,18 +522,23 @@ func best_line(distance: float, player: PlayerCar) -> Vector2:
 
 
 ## Looks at everybody ahead and beside, and returns (best line across the road, speed that is still safe).
-## `me` is left out. `player` counts as one more vehicle if given.
+## `me` is left out. Racers and the player are only given some room.
 func plan(at: float, my_x: float, my_speed: float, half: float, long: float, brakes: float, me: TrafficVehicle, player: PlayerCar, player_at: float) -> Vector2:
 	# Each as: middle along the road, half length, left, right, speed, x now, x soon.
 	var seen: Array[PackedFloat32Array] = []
+	var beside: Array[float] = []
 	for vehicle in vehicles:
 		var gap := vehicle.road_position - at
-		if vehicle == me or vehicle.knocked or gap > 345.0 or gap < -30.0 or (vehicle is Racer and (vehicle as Racer).ghost > 0.0):
+		if vehicle == me or vehicle.knocked or gap > 345.0 or gap < -30.0:
+			continue
+		if vehicle is Racer:
+			if absf(gap) < 16.0:
+				beside.append(vehicle.position.x)                 # They cannot touch, but nobody likes to drive inside another car.
 			continue
 		var heading := vehicle.position.x if vehicle.parked else vehicle.target_x()
 		seen.append(PackedFloat32Array([gap, vehicle.half_length(), vehicle.half_width(), vehicle.speed, vehicle.position.x, heading]))
-	if player and absf(player_at - at) < 345.0:
-		seen.append(PackedFloat32Array([player_at - at, player.model.size.z / 2.0, player.model.size.x / 2.0, player.speed, player.position.x, player.position.x]))
+	if player and absf(player_at - at) < 16.0:
+		beside.append(player.position.x)
 	var best := my_x
 	var most := -INF
 	for i in 11:
@@ -544,6 +563,8 @@ func plan(at: float, my_x: float, my_speed: float, half: float, long: float, bra
 				if gap - maxf(closing, 0.0) * (0.25 + 0.14 * moved) * (0.75 if leading else 1.0) < 1.5:
 					score = -1000.0
 		score -= moved * 5.0
+		for other_x in beside:
+			score -= 40.0 * clampf(1.0 - absf(x - other_x) / 2.0, 0.0, 1.0)
 		if score > most:
 			most = score
 			best = x

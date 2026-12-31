@@ -165,21 +165,39 @@ industry = [np.array([R.to_m(a, b) for a, b in e['p']]) for e in osm['industrial
 pose = [(np.zeros(2), 0.0)]
 for c in range(R.n):
     at, a = frame(c, c*40 + 39.9999); g, b = pose[-1]; rot = np.array([[math.cos(b), -math.sin(b)], [math.sin(b), math.cos(b)]])
-    pose.append((g + at, a + b))
+    pose.append((g + at@rot, a + b))
 mid_line, mid_dir = [], []
 for c in range(R.n):
     g, b = pose[c]; rot = np.array([[math.cos(b), -math.sin(b)], [math.sin(b), math.cos(b)]])
-    for k in range(10): at, a = frame(c, c*40 + k*4 + 1e-6); mid_line.append(g + at); mid_dir.append(a + b)
+    for k in range(10): at, a = frame(c, c*40 + k*4 + 1e-6); mid_line.append(g + at@rot); mid_dir.append(a + b)
 mid_line, mid_dir = np.array(mid_line), np.array(mid_dir)
 
 
 def clear_of_road(c, q):
     """True if no wall of this footprint reaches the road or its pavements."""
     g, b = pose[c]; rot = np.array([[math.cos(b), -math.sin(b)], [math.sin(b), math.cos(b)]]); e = np.roll(q, -1, 0)
-    pts = np.concatenate([a + (z - a)*np.linspace(0, 1, max(2, int(np.linalg.norm(z - a)/3) + 1))[:, None] for a, z in zip(q, e)]) + g
+    pts = np.concatenate([a + (z - a)*np.linspace(0, 1, max(2, int(np.linalg.norm(z - a)/3) + 1))[:, None] for a, z in zip(q, e)])@rot + g
     lo, hi = max(0, c*10 - 70), min(len(mid_line), c*10 + 80); d = pts[:, None] - mid_line[None, lo:hi]; j = (d**2).sum(2).argmin(1)
     v = d[np.arange(len(j)), j]; h = mid_dir[lo:hi][j]; x = v[:, 0]*np.cos(h) - v[:, 1]*np.sin(h); y = np.abs(v[:, 0]*np.sin(h) + v[:, 1]*np.cos(h))
     return not ((x > LEFT + .3) & (x < RIGHT - .3) & (y < 4)).any()
+
+
+MARK = R.INFO.get("landmark", {}); mark = None
+if MARK.get("model"):
+    c = int(MARK["at"]//40); at, a = frame(c, MARK["at"]); g, b = pose[c]; a += b; at = g + at@np.array([[math.cos(b), -math.sin(b)], [math.sin(b), math.cos(b)]])
+    mark = at + MARK["x"]*np.array([math.cos(a), -math.sin(a)]); print("CITY landmark %s: %.0f m from the nearest road" % (MARK["name"], np.hypot(*(mid_line - mark).T).min()))
+
+
+def at_landmark(c, p, more=0):
+    """True if a point, seen from the start of chunk c, lies on the grounds of the landmark."""
+    if mark is None: return False
+    g, b = pose[c]; p = g + np.asarray(p)[:2]@np.array([[math.cos(b), -math.sin(b)], [math.sin(b), math.cos(b)]])
+    return math.hypot(*(p - mark)) < MARK["room"] + more
+
+
+def in_view(s, side):
+    """True where something tall would hide the landmark from those who drive towards it."""
+    return mark is not None and side*MARK["x"] > 0 and MARK["at"] - 420 < s < MARK["at"] + 30
 
 
 count = collections.Counter(); kinds = collections.Counter(); moved = []
@@ -198,6 +216,9 @@ for b in osm['buildings']:
         q = at + (rel + [x + push + side*extra, 0])@ax
         if clear_of_road(c, q): break
     else: count["in the way"] += 1; continue
+    if at_landmark(c, q.mean(0), 9): count["landmark"] += 1; continue
+    # An open view of the landmark from the road that leads to it.
+    if in_view(s, side) and x*side < abs(MARK["x"]) + MARK["room"]: count["landmark"] += 1; continue
     e = np.roll(rel, -1, 0); area = abs(.5*(rel[:, 0]*e[:, 1] - e[:, 0]*rel[:, 1]).sum())
     if area < 9: count['tiny'] += 1; continue
     near = (lo - RIGHT < 14) if side > 0 else (LEFT - hi < 14)
@@ -222,7 +243,7 @@ def ribbon(ll, width, m, z, cross=False):
         if not 0 < a[0] < end or abs(b[0] - a[0]) > 30 or abs(mx) > REACH: continue
         if -15.2 < mx < 28.8 and not cross: continue
         c = int(a[0]//40); p, q = spot(c, *a), spot(c, *b); L = np.linalg.norm(q - p)
-        if L < .5: continue
+        if L < .5 or at_landmark(c, (p + q)/2, 3): continue
         t = (q - p)/L; w = np.array([t[1], -t[0]])*width/2; p, q = p - t*.6, q + t*.6
         za, zb = z + rise(c, a[0]), z + rise(c, b[0]); chunks[c].lift, chunks[c].deep = 0.0, False
         chunks[c].face([(*(p + w), za), (*(q + w), zb), (*(q - w), zb), (*(p - w), za)][::-1], m, [(1, 0), (1, L/4), (0, L/4), (0, 0)][::-1])
@@ -265,19 +286,26 @@ for r in osm['roads']:
             for x in (-16, 11.6, 30.4, 50, -36): M.box(at + rt*x, d, (1.1, 5), 0, 6.6, 'Concrete')
 print('CITY overpasses', [(round(s), n) for s, n in decks])
 
-# Suramadu: two towers with fans of cables, and railings over the sea.
+# Suramadu: two concrete portals that lean inwards, 110 m above the road, with fans of red cables and railings over the sea.
 if R.sea[1] > R.sea[0]:
-    centre = (R.sea[0] + R.sea[1])/2
+    centre = (R.sea[0] + R.sea[1])/2; GREY = (.80, .76, .70)
     for t in (centre - 217, centre + 217):
-        c = int(t//40); at, h = frame(c, t); fw, rt = np.array([math.sin(h), math.cos(h)]), np.array([math.cos(h), -math.sin(h)])
-        chunks[c].on(c, t)
-        for x in (-16.2, 30.5):
-            foot = at + rt*x; chunks[c].box(foot, fw, (5, 3.2), 0, 60, "White"); chunks[c].box(foot, fw, (3.4, 2.4), 60, 95, "White")
+        c = int(t//40); at, h = frame(c, t); fw, rt = np.array([math.sin(h), math.cos(h)]), np.array([math.cos(h), -math.sin(h)]); M = chunks[c].on(c, t); M.deep = False
+        leg = lambda z: 24.6 - 7.4*min(1, max(0, z)/106)                 # Half the distance between the legs.
+        def beam(z0, z1, half, thick): M.box(at + rt*7.15, rt, (half*2, thick), z0, z1, "Concrete", GREY)
+        for s in (1, -1):
+            for i in range(20):                      # Each leg in slices, thinner towards the top.
+                z0, z1 = -34 + i*7.2, -34 + (i + 1)*7.2; a, b = 5.6 - 2.3*(z0 + 34)/144, 4.6 - 1.4*(z0 + 34)/144
+                q0, q1 = at + rt*(7.15 + s*leg(z0)), at + rt*(7.15 + s*leg(z1)); P0 = [q0 + fw*a/2*i_ + rt*b/2*j_ for i_, j_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; P1 = [q1 + fw*a/2*i_ + rt*b/2*j_ for i_, j_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                for k in range(4): M.face([(*P0[k], z0), (*P0[(k+1) % 4], z0), (*P1[(k+1) % 4], z1), (*P1[k], z1)], "Concrete", None, GREY)
+        beam(47, 53, leg(50), 3.6); beam(100, 107, leg(103) + 2, 4.2); beam(-9, -4, leg(0) + 1, 5.0)
+        M.box(at + rt*7.15, rt, (1.6, 1.6), 107, 111, "Red")
+        for s in (1, -1):
             for i in range(1, 13):
                 for way in (1, -1):
-                    far = t + way*i*16.0; cc = int(t//40); end_, _ = frame(cc, far) if far >= cc*40 else (at + fw*(far - t), h); end_ = end_ + rt*x*.97; a, b = np.array([*foot, 60 + i*2.7]), np.array([*end_, .8 + R.height(far) - R.height(t)]); w = np.array([0, 0, .16])
-                    chunks[c].face([a - w, b - w, b + w, a + w], "White"); chunks[c].face([a + rt3(rt), b + rt3(rt), b - rt3(rt), a - rt3(rt)], "White")
-        chunks[c].box(at + rt*7.2, rt, (47, 3), 14, 17, "White"); chunks[c].box(at + rt*7.2, rt, (47, 2.4), 72, 75, "White")
+                    far = t + way*(8 + i*15.6); cc = int(t//40); end_, _ = frame(cc, far) if far >= cc*40 else (at + fw*(far - t), h); end_ = end_ + rt*(7.15 + s*22.9); z = 56 + i*3.7
+                    a, b = np.array([*(at + rt*(7.15 + s*(leg(z) - .8))), z]), np.array([*end_, .9 + R.height(far) - R.height(t)]); w = np.array([0, 0, .17]); v = rt3(rt)*1.2
+                    M.face([a - w, b - w, b + w, a + w], "Red", None, (1, .55, .5)); M.face([a + v, b + v, b - v, a - v], "Red", None, (1, .55, .5))
 
 # Ground beside the road is paved where the town is dense.
 for c in range(R.n):
@@ -315,8 +343,8 @@ for p in osm['places']:
     if not 40 < s < end - 40: continue
     side = 1 if x > 6 else -1
     c = int(s//40); at, h = frame(c, s); fw, rt = np.array([math.sin(h), math.cos(h)]), np.array([math.cos(h), -math.sin(h)])
-    if p['k'] == 'fuel': station(chunks[c].on(c, s), at + rt*(-23.5 if side < 0 else 38), fw, rt)
-    if p['k'] == 'place_of_worship': mosque(chunks[c].on(c, s), at + rt*(min(x, -26) if side < 0 else max(x, 43)), fw)
+    if p['k'] == 'fuel' and not in_view(s, side) and not at_landmark(c, at + rt*38, 25): station(chunks[c].on(c, s), at + rt*(-23.5 if side < 0 else 38), fw, rt)
+    if p['k'] == 'place_of_worship' and not in_view(s, side) and not at_landmark(c, at + rt*max(x, 43), 25): mosque(chunks[c].on(c, s), at + rt*(min(x, -26) if side < 0 else max(x, 43)), fw)
     # Public places and landmarks keep their names. Shop, fuel, food, bank and car brands become general words.
     text = p["n"].upper() if p["k"] in PUBLIC else LABEL.get(p["k"], "")
     if len(text) > 26: text = text[:26].rsplit(" ", 1)[0]

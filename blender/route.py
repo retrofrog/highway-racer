@@ -133,6 +133,8 @@ if sea[1] > sea[0]: high += 30*np.clip(np.sin(np.pi*np.clip((along - sea[0])/(se
 grade = np.gradient(high, 5.0)[::8]; grade = grade[:n]
 for _ in range(3): grade = np.convolve(np.r_[grade[0], grade, grade[-1]], [.25, .5, .25], "valid")
 grade *= np.clip((np.arange(n)*CHUNK - 160)/240, 0, 1)*np.clip((n*CHUNK - 160 - np.arange(n)*CHUNK)/240, 0, 1)     # Level at the start and the finish.
+if INFO.get("landmark", {}).get("model"):          # Level ground beside a landmark, so it stands well.
+    grade *= 1 - .9*np.exp(-((np.arange(n)*CHUNK - INFO["landmark"]["at"])/(90 + INFO["landmark"]["room"]))**4)
 grade = np.clip(grade, -STEEPEST, STEEPEST)
 # Over the top of a hill the tyres carry less, so sharp bends get gentler crests.
 room = CREST*np.interp(np.abs(bend_at), [2, 7], [1, .20])

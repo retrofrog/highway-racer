@@ -16,19 +16,21 @@ func _run() -> void:
 	game.set_process(false)
 	game.hud.visible = false
 	game.camera.view = ChaseCamera.View.CHASE
-	var spots := {"surabaya": 2500.0, "malang": 3000.0, "bali": 2500.0, "suramadu": 2300.0, "jakarta": 5200.0, "puncak": 5000.0}
+	# How far before its landmark each picture is taken.
+	var spots := {"surabaya": 125.0, "malang": 120.0, "bali": 270.0, "suramadu": 420.0, "jakarta": 260.0, "puncak": 140.0}
 	for id: String in spots:
 		game.load_map(id)
 		game.use_car("gt")
 		game.new_round(Game.Mode.JOURNEY)
-		game.distance = spots[id]
+		game.race.clear()
+		game.distance = game.highway.map.landmark.at - spots[id]
 		game.traffic.reset(game.distance)
 		game.player.speed = 40.0
 		for i in 50:
 			game.simulate(1.0 / 60, 1, 0, game.player.steer_for(game.traffic.best_line(game.distance, game.player).x))
 			await process_frame
 		await RenderingServer.frame_post_draw
-		var picture := root.get_texture().get_image().get_region(Rect2i(290, 30, 640, 640))
+		var picture := root.get_texture().get_image().get_region(Rect2i(400, 0, 560, 560))
 		picture.resize(400, 400, Image.INTERPOLATE_LANCZOS)
 		picture.save_jpg("res://ui/maps/%s.jpg" % id, 0.88)
 	quit()

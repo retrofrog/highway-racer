@@ -62,6 +62,9 @@ var _ground_origin := Vector2.ZERO
 var _last_distance := 0.0
 var _nodes := PackedVector4Array()        # Start of each chunk, for the ground far from the road.
 var _finish: Node3D
+var _landmark: Node3D                     # The landmark of this map, if it is not part of the route itself.
+var _wheel: Node3D                        # The ferris wheel in Batu turns.
+var _gondolas: Array[MeshInstance3D] = []
 var _finish_name: Label3D
 var _sea: PlaneMesh
 var road_look: ShaderMaterial              # Scenery changes these for weather and night.
@@ -112,10 +115,80 @@ func scroll_to(distance: float) -> void:
 	_ground.set_shader_parameter("origin", _ground_origin)
 	_ground.set_shader_parameter("heading", -bearing)
 
+	_show_landmark(distance)
 	var to_finish := route.finish() - distance
 	_finish.visible = not endless and to_finish > -100.0 and to_finish < 660.0
 	if _finish.visible:
 		_finish.transform = frame_at(route.finish())
+
+
+## Landmarks are tall, so they are seen long before their part of the road is there.
+func _show_landmark(distance: float) -> void:
+	if _landmark == null:
+		return
+	var at: float = map.landmark.at
+	_landmark.visible = at > distance - 260.0 and at < distance + 1900.0
+	if not _landmark.visible:
+		return
+	var chunk := floori(at / CHUNK_LENGTH)
+	var frame: Transform3D
+	if chunk >= _first and chunk < _first + CHUNK_COUNT:
+		frame = _frames[chunk - _first]
+	elif chunk < _first:
+		frame = _frames[0]
+		for i in range(_first - 1, chunk - 1, -1):
+			frame = frame * Route.arc(route.curve_of(i), CHUNK_LENGTH).affine_inverse()
+	else:
+		frame = _frames[CHUNK_COUNT]
+		for i in range(_first + CHUNK_COUNT, chunk):
+			frame = frame * Route.arc(route.curve_of(i), CHUNK_LENGTH)
+	frame = frame * Route.arc(route.curve_of(chunk), at - chunk * CHUNK_LENGTH)
+	frame.origin = frame * Vector3(map.landmark.x, 0, 0)
+	frame.origin.y = route.height_at(at) - route.height_at(distance)
+	# Turned half towards those who are coming.
+	_landmark.transform = Transform3D(frame.basis * Basis(Vector3.UP, -PI / 4.0), frame.origin)
+	if _wheel:
+		var angle := Time.get_ticks_msec() * 0.00012
+		_wheel.rotation.z = angle
+		for i in _gondolas.size():
+			var around := angle + TAU * i / _gondolas.size()
+			_gondolas[i].position = _wheel.position + Vector3(cos(around), sin(around), 0) * 14.0
+
+
+func _build_landmark() -> void:
+	if _landmark:
+		_landmark.queue_free()
+	_landmark = null
+	_wheel = null
+	_gondolas.clear()
+	var model: String = map.get("landmark", {}).get("model", "")
+	if model == "":
+		return
+	var parts := _meshes_of("res://models/landmarks.glb")
+	_landmark = Node3D.new()
+	add_child(_landmark)
+	_add_mesh(_landmark, parts[model])
+	if model == "BatuWheel":
+		_wheel = _add_mesh(_landmark, parts.BatuRotor)
+		_wheel.position = Vector3(0, 17.5, 0)
+		for i in 16:
+			_gondolas.append(_add_mesh(_landmark, parts["BatuGondola" + ["Red", "Yellow", "Green"][i % 3]]))
+
+
+## Floodlights at night: the landmark glows in its own colours. `clear`: haze does not wash it out.
+func light_landmark(strength: float, clear: bool) -> void:
+	if _landmark == null:
+		return
+	for node: MeshInstance3D in _landmark.get_children():
+		for i in node.mesh.get_surface_count():
+			var look: StandardMaterial3D = node.mesh.surface_get_material(i).duplicate()
+			if look.resource_name in ["Lawn", "Leaves", "Tea", "Trunk"]:
+				continue
+			look.disable_fog = clear
+			look.emission_enabled = strength > 0.0
+			look.emission = look.albedo_color
+			look.emission_energy_multiplier = strength * (1.5 if look.resource_name == "Gold" else 0.30)
+			node.set_surface_override_material(i, look)
 
 
 ## Centre of our lanes at a distance along the route, as seen by the player. Tilted with the slope.
@@ -153,6 +226,7 @@ func _open_city(info: Dictionary) -> void:
 	route = Route.new(info.id)
 	_city = {}
 	_places = {}
+	_build_landmark()
 	var meshes := _meshes_of("res://models/city_%s.glb" % info.id)
 	for key: String in meshes:
 		var mesh: ArrayMesh = meshes[key]

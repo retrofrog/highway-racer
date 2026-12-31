@@ -1,7 +1,7 @@
 class_name Game
 extends Node3D
 ## Runs the game: menus, the two modes, crashing, checkpoints and records.
-##   Journey: one map of the campaign as fast as possible. A crash sends you back to the last checkpoint.
+##   Journey: a race over one map of the campaign against five opponents. A hard crash costs speed, not the race.
 ##   Endless: one life on the chosen map, as far as you can. The route starts over after its end.
 ## Both pay money for new cars and upgrades; see Career.
 
@@ -30,7 +30,9 @@ var race := Race.new()
 var place := 1                   # In the race, 1 is first.
 var countdown := 0.0             # Seconds until the start.
 var _races := 0
-var _tag_wait := 0.0
+var lives := 3                   # Hard crashes left in endless mode.
+const LIVES := 3
+var _seen_landmark := false
 var _song_wait := 0.0            # Seconds until the title of an own song is shown, after the start.
 var rubs := 0                     # Soft touches with other vehicles.
 var crashes := 0
@@ -60,6 +62,8 @@ var _record := false
 func _ready() -> void:
 	Controls.register()
 	Controls.load_settings()
+	Display.load_settings()
+	_apply_display()
 	Input.joy_connection_changed.connect(_on_pad)
 	scores = Scores.new()
 	career = Career.new()
@@ -72,6 +76,7 @@ func _ready() -> void:
 	career_menu.show_car.connect(_preview_car)
 	sound_menu.setup(audio)
 	sound_menu.closed.connect(_on_sound_closed)
+	sound_menu.display_changed.connect(_apply_display)
 	show_main_menu()
 
 
@@ -164,9 +169,11 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 	race.clear()
 	place = 6
 	countdown = 0.0
+	lives = LIVES
+	_seen_landmark = false
 	if mode == Mode.JOURNEY:
 		_races += 1
-		race.start(highway.map.id, _races, traffic)
+		race.start(highway.map.id, _races, traffic, career.car, _tuning())
 		countdown = 0.0 if manual else 3.2
 	hud.show_racers(race.racers)
 	audio.music.play_song(highway.map.id)
@@ -174,11 +181,6 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 	_start_from(0.0)
 	if mode == Mode.JOURNEY:
 		hud.show_popup("%s  -  %s  %.1f km" % [highway.map.from, highway.map.to, highway.route.finish() / 1000.0], UI.SIGN, 2.5)
-
-
-## Carries on from the last checkpoint. The clock keeps the time already used.
-func continue_journey() -> void:
-	_start_from(highway.route.checkpoints[checkpoint].at)
 
 
 func _start_from(at: float) -> void:
@@ -204,8 +206,17 @@ func _show_song() -> void:
 		hud.show_popup(audio.music.title.left(44), UI.PAPER, 2.0)
 
 
+func _apply_display() -> void:
+	Display.apply(get_window())
+	Display.apply_quality(get_window(), $Environment.environment, $Sun)
+
+
 ## Runs before any button sees the event.
 func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("full_screen") or (event is InputEventKey and event.pressed and not event.echo and event.alt_pressed and event.keycode == KEY_ENTER):
+		sound_menu.step_choice("Screen", 1)
+		get_viewport().set_input_as_handled()
+		return
 	if Controls.notice(event):
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if Controls.pad_used else Input.MOUSE_MODE_VISIBLE
 		UI.refresh_keys(get_tree())
@@ -301,7 +312,7 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 	var overtakes := traffic.take_overtakes(player)
 	if state == State.DRIVING:
 		time += delta if countdown <= 0.0 else 0.0
-		var hit := traffic.find_hit(player)
+		var hit := traffic.find_hit(player) if player.ghost <= 0.0 else null
 		if hit:
 			_touch(hit)
 		elif player.wall_impact > 0.0:
@@ -318,6 +329,14 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 	camera.follow(delta, player, _road_ahead())
 	_update_hud()
 	_show_next_bend()
+
+
+## Average level of the upgrades in your car. The opponents tune theirs as well.
+func _tuning() -> int:
+	var sum := 0
+	for part: String in Cars.UPGRADES:
+		sum += career.level(career.car, part)
+	return roundi(sum / float(Cars.UPGRADES.size()))
 
 
 func _count_down(delta: float) -> void:
@@ -351,10 +370,6 @@ func _race_on(delta: float) -> void:
 	if now < place and time > 4.0:
 		hud.show_popup("%s PLACE" % Race.ORDINALS[now - 1], UI.GREEN, 0.9)
 	place = now
-	_tag_wait -= delta
-	if _tag_wait <= 0.0:
-		_tag_wait = 0.25
-		race.show_tags(distance)
 
 
 ## The car rolls along on its own behind the main menu.
@@ -381,10 +396,11 @@ func _update_hud() -> void:
 	var shown := distance if state == State.DRIVING or state == State.PAUSED else _final_distance
 	var facts := []
 	if mode == Mode.JOURNEY:
-		facts = ["%s   %.1f KM LEFT" % [highway.map.name, maxf(highway.route.finish() - shown, 0.0) / 1000.0], Scores.clock(time), "%s / 6" % Race.ORDINALS[place - 1], _gap_line()]
+		facts = ["%s   %.1f KM LEFT" % [highway.map.name, maxf(highway.route.finish() - shown, 0.0) / 1000.0], Scores.clock(time), "%s / 6" % Race.ORDINALS[place - 1], ""]
 	else:
-		facts = ["ENDLESS   %s" % Scores.clock(time), "%.2f KM" % (shown / 1000.0), "BEST  %.2f KM" % (scores.endless_distance / 1000.0), ""]
+		facts = ["ENDLESS   %s" % Scores.clock(time), "%.2f KM" % (shown / 1000.0), "BEST  %.2f KM" % (scores.endless_distance / 1000.0), "LIVES  %d" % lives]
 	hud.show_drive(player, facts, shown)
+	hud.show_standings(race.standings(shown, time if state == State.FINISHED else 0.0) if not race.racers.is_empty() else [], shown, camera)
 	player.cockpit.update_screen(get_process_delta_time(), highway.route, shown, highway.route.checkpoints[highway.route.checkpoint_before(fposmod(shown, highway.route.length))].name)
 
 
@@ -402,6 +418,11 @@ func _show_next_bend() -> void:
 
 
 func _check_progress() -> void:
+	var to_landmark: float = highway.map.landmark.at - distance
+	if not _seen_landmark and to_landmark < 330.0 and time > 2.5:
+		_seen_landmark = true
+		if to_landmark > -60.0:
+			hud.show_popup(highway.map.landmark.name, UI.NITRO, 1.8)
 	var reached := highway.route.checkpoint_before(distance)
 	if reached <= checkpoint:
 		return
@@ -439,8 +460,6 @@ func _touch(hit: TrafficVehicle) -> void:
 	if side == 0.0:
 		side = 1.0
 	var closing := player.speed - hit.speed
-	if hit is Racer and _hit_by_racer(hit as Racer, side):
-		return
 	if hit.kind == "motorbike":
 		bikes_hit += 1
 		traffic.knock_over(hit, side, player.speed)
@@ -456,7 +475,7 @@ func _touch(hit: TrafficVehicle) -> void:
 	# Little overlap sideways means the flanks or a corner touched, not the whole front.
 	var flank := over_side < 1.0 and over_end > minf(0.9, over_side)
 	if (flank and absf(player.side_velocity) > HARD_SWERVE) or (not flank and absf(closing) > HARD_REAR):
-		_crash(hit, absf(closing) + absf(player.side_velocity))
+		_smash(hit, side, absf(closing) + absf(player.side_velocity), flank)
 		return
 	rubs += 1
 	camera.add_shake(0.12)
@@ -475,47 +494,46 @@ func _touch(hit: TrafficVehicle) -> void:
 		traffic.place(distance)
 
 
-## The same rules for them: an opponent that runs into your back or swerves into you takes the blame.
-func _hit_by_racer(racer: Racer, side: float) -> bool:
-	var reach := (racer.model.size + player.model.size) / 2.0
-	var closing := racer.speed - player.speed
-	var behind := racer.position.z > reach.z * 0.6
-	if behind and closing > 0.0:
-		camera.add_shake(0.2)
-		Controls.bump(0.7, 0.7, 0.25)
-		audio.play("crash", -12.0, 1.1)
-		if closing > HARD_REAR:
-			racer.crash()
-		else:
-			racer.speed = player.speed * 0.85
-			racer.road_position = distance - reach.z
-		return true
-	if absf(racer.sideways) > HARD_SWERVE and absf(racer.position.z) < reach.z * 0.8:
-		racer.crash()
-		player.bump(player.speed * 0.9, -side * 2.0)
-		return true
-	return false
-
-
 func _touch_wall() -> void:
 	if player.wall_impact > HARD_WALL and player.speed > WALL_SPEED:
-		_crash(null, player.speed * 0.6)
+		_smash(null, signf(player.position.x), player.speed * 0.6, true)
 	else:
 		camera.add_shake(0.10)
 		audio.play("crash", -19.0, 1.4, signf(player.position.x))
 
 
-## `hit` is null when it was the wall.
+## A hard crash. In a race it costs a lot of speed and a moment to recover, and you drive on.
+## In endless mode it costs one of three lives. `hit` is null when it was the wall.
+func _smash(hit: TrafficVehicle, side: float, impact: float, flank: bool) -> void:
+	crashes += 1
+	if mode == Mode.ENDLESS:
+		lives -= 1
+		if lives <= 0:
+			_crash(hit, impact)
+			return
+	var before := player.speed
+	var after := before * (0.62 if flank else 0.5)
+	if hit:
+		if not flank:
+			after = PlayerCar.speed_after(before, player.car.mass, hit.speed, PlayerCar.MASSES.get(hit.kind, 1500.0))
+		traffic.wreck(hit, side, after * 1.08)
+	player.smash(after, -side * (4.5 if hit == null else 2.2))
+	audio.play("crash", clampf(impact * 0.3 - 14.0, -13.0, -5.0), randf_range(0.92, 1.06), side if flank else 0.0)
+	camera.add_shake(clampf(impact * 0.014, 0.2, 0.65))
+	Controls.bump(1.0, 1.0, 0.5)
+	var text := "CRASH!  -%d KM/H" % roundi((before - after) * 3.6)
+	if mode == Mode.ENDLESS:
+		text += "    %s LEFT" % ("1 LIFE" if lives == 1 else "%d LIVES" % lives)
+	hud.show_popup(text, UI.RED, 1.2)
+
+
+## The end of an endless run.
 func _crash(hit: TrafficVehicle, impact: float) -> void:
 	state = State.CRASHED
-	crashes += 1
 	_final_distance = distance
-	if mode == Mode.ENDLESS:
-		_record = scores.add_endless(distance, near_misses)
-		_paid = {"total": career.endless(distance, near_misses)}
-	if hit is Racer:
-		(hit as Racer).crash()
-	elif hit:
+	_record = scores.add_endless(distance, near_misses)
+	_paid = {"total": career.endless(distance, near_misses)}
+	if hit:
 		hit.wrecked = true
 		hit.speed = (hit.speed + player.speed) / 2.0
 	player.crash(impact)
@@ -526,10 +544,7 @@ func _crash(hit: TrafficVehicle, impact: float) -> void:
 
 
 func _retry() -> void:
-	if mode == Mode.JOURNEY and state == State.CRASHED:
-		continue_journey()
-	else:
-		new_round(mode)
+	new_round(mode)
 
 
 func _show_result() -> void:
@@ -547,10 +562,6 @@ func _show_result() -> void:
 		var title: String = "WINNER" if _paid.place == 1 else "%s PLACE" % Race.ORDINALS[_paid.place - 1]
 		menu.open(title, highway.map.route, rows, [["Next: campaign", _leave_to.bind(true)], ["Garage", _leave_to.bind(false)], ["Drive again", _retry], to_menu], UI.MEDALS[_paid.medal])
 		menu.show_standings(race.standings(highway.route.finish(), time))
-	elif mode == Mode.JOURNEY:
-		var from: String = highway.route.checkpoints[checkpoint].name
-		menu.open("CRASHED", "Back to the last checkpoint. Opponents pay the same price.", [["TIME SO FAR", Scores.clock(time)], ["STILL TO GO", "%.1f km" % ((highway.route.finish() - _final_distance) / 1000.0)]],
-			[["From %s" % from, continue_journey], ["Start over", new_round.bind(mode)], to_menu])
 	else:
 		menu.open("NEW RECORD" if _record else "CRASHED", highway.map.route, [["DISTANCE", "%.2f km" % (_final_distance / 1000.0)], ["BEST", "%.2f km" % (scores.endless_distance / 1000.0), UI.GREEN if _record else UI.DIM],
 			["%d NEAR MISSES" % near_misses, "", UI.PAPER], ["EARNED", Cars.money(_paid.total), UI.SIGN]], [["Try again", _retry], to_menu], UI.SIGN if _record else UI.PAPER)
@@ -569,19 +580,6 @@ func _leave() -> void:
 func _leave_to(maps: bool) -> void:
 	show_main_menu()
 	_open_career(maps)
-
-
-## Whom to catch, or who is catching up, and how far away.
-func _gap_line() -> String:
-	var order := race.standings(distance, time if state == State.FINISHED else 0.0)
-	for i in order.size():
-		if order[i].player and order.size() > 1:
-			var other: Dictionary = order[i - 1] if i > 0 else order[1]
-			if other.time > 0.0:
-				return "%s HAS FINISHED" % other.who
-			var metres: float = other.at - distance
-			return "%s  %s%s" % [other.who, "+" if metres > 0.0 else "-", "%d M" % absf(metres) if absf(metres) < 1000.0 else "%.1f KM" % (absf(metres) / 1000.0)]
-	return ""
 
 
 func _toggle_pause() -> void:

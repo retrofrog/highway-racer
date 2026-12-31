@@ -42,6 +42,11 @@ const GRAVITY := 9.81
 const LIGHTEST := 0.35           # The tyres always keep this much grip, however sharp the crest.
 const HEAVIEST := 1.45
 
+## A hard crash does not stop the race. The cars share their momentum, by weight, and the engine needs a moment.
+const STUN_TIME := 1.0           # Seconds without engine power, while the car snakes.
+const GHOST_TIME := 1.8          # Seconds in which nothing else can be hit, so one crash does not become three.
+const MASSES := {"sedan": 1250.0, "suv": 1800.0, "angkot": 1200.0, "van": 1900.0, "pickup": 1900.0, "truck": 9000.0, "bus": 11000.0, "motorbike": 220.0}
+
 const NITRO_OVER := 1.20         # Nitro goes this far past the top speed.
 const NITRO_REFILL := 0.008      # Tank refilled per second without near misses.
 const NITRO_START := 0.25        # Tank at the start of a round.
@@ -79,6 +84,9 @@ var throttle := 0.0
 var braking := 0.0
 var pull := 0.0                  # Forward acceleration, for the driver's head.
 var brake_force := 0.0           # What the brakes are doing now, 0 to 1.
+var stun := 0.0                  # Seconds left of the shock after a crash.
+var ghost := 0.0                 # Seconds left in which nothing can be hit.
+var _snake := 0.0                # Strength and side of the snaking after a crash.
 var _shifting := 0.0
 var _wheel_speed := 0.0          # How fast the steering wheel is moving.
 var _gas := 0.0                  # Gas after smoothing.
@@ -137,6 +145,10 @@ func reset() -> void:
 	side_velocity = 0.0
 	side_acceleration = 0.0
 	steering = 0.0
+	stun = 0.0
+	ghost = 0.0
+	_snake = 0.0
+	model.set_fade(0.0)
 	_wheel_speed = 0.0
 	_gas = 0.0
 	_heave = 0.0
@@ -170,6 +182,13 @@ func reset() -> void:
 
 
 func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := false) -> void:
+	stun = maxf(0.0, stun - delta)
+	ghost = maxf(0.0, ghost - delta)
+	if stun > 0.0:
+		gas = 0.0
+		use_nitro = false
+	# See-through for as long as nothing can be hit.
+	model.set_fade(0.45 if ghost > 0.0 and fmod(ghost, 0.24) > 0.12 else 0.0)
 	throttle = 0.0 if crashed else gas
 	braking = 1.0 if crashed else brake
 	_update_nitro(delta, use_nitro and brake <= 0.0 and not crashed)
@@ -297,7 +316,7 @@ func _move_body(delta: float) -> void:
 	# Sliding tyres let the tail step out a little.
 	var tail := clampf(side_acceleration / 40.0, -1.0, 1.0) * 0.06 * sliding
 	climb = lerpf(climb, grade, 1.0 - exp(-14.0 * delta))
-	basis = Basis(Vector3.RIGHT, atan(climb)) * Basis(Vector3.UP, -heading - tail)
+	basis = Basis(Vector3.RIGHT, atan(climb)) * Basis(Vector3.UP, -heading - tail - snaking(stun) * _snake)
 	# Pressed into its springs in a dip, stretched over a crest.
 	var rest := clampf(1.0 - load, -1.0, 1.0) * 0.075
 	_heave_speed += ((rest - _heave) * 110.0 - _heave_speed * 11.0) * delta
@@ -309,6 +328,28 @@ func _move_body(delta: float) -> void:
 	model.rotation.x = _tilt.x
 	model.rotation.z = _tilt.y
 	model.steer_wheels(steering * lerpf(0.45, 0.10, clampf(speed / TOP_SPEED, 0.0, 1.0)))
+
+
+## Speed of a car after running into something: what two weights share, minus what the crumpling takes.
+static func speed_after(my_speed: float, my_mass: float, its_speed: float, its_mass: float) -> float:
+	return maxf((my_speed * my_mass + its_speed * its_mass) / (my_mass + its_mass) * 0.88, 9.0)
+
+
+## The tail swings left and right a few times after a crash, less and less.
+static func snaking(left: float) -> float:
+	var passed := 1.0 - left / STUN_TIME
+	return sin(passed * 13.0) * pow(1.0 - passed, 1.4) if left > 0.0 else 0.0
+
+
+## A hard crash that you drive away from.
+func smash(new_speed: float, push: float) -> void:
+	var lost := clampf((speed - new_speed) / 40.0, 0.2, 1.0)
+	bump(new_speed, push)
+	stun = STUN_TIME * lerpf(0.6, 1.0, lost)
+	ghost = GHOST_TIME
+	_snake = 0.42 * lost * (1.0 if push >= 0.0 else -1.0)
+	boost = 0.0
+	nitro_on = false
 
 
 ## A knock that does not end the run: lose some speed and get pushed sideways.

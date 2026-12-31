@@ -3,15 +3,16 @@
 Race real Indonesian roads at up to 480 km/h, from the driver's seat, past the real buildings along them.
 Made with Godot 4.8 and Blender 5.3.
 
-- **Races:** five opponents on every map, in the same cars, on the same hills and in the same traffic as you. They overtake, brake, use nitro and crash by the same rules, and a crash sends them back to the last checkpoint too. The first three win gold, silver and bronze, and first place pays most.
+- **Races:** five opponents on every map, in low racing cars with the engines, brakes and grip of the cars in your garage, on the same hills and in the same traffic as you. They tune their cars when you tune yours. They overtake, brake, use nitro and crash by the same rules. Racers drive through each other; everything else on the road is solid. Names, places and gaps are always on screen. The first three win gold, silver and bronze, and first place pays most.
 - **Hills:** the real height of the land along each route, plus flyovers and rolling hills, up to 12% steep. Climbing costs speed, a crest makes the car light and a dip presses it down.
-- **Campaign:** six maps of about five to six minutes. Finish one to open the next. A crash sends you back to the last checkpoint.
+- **Landmarks:** one on every map, at its real size: Tugu Pahlawan, the ferris wheel of Batu, Garuda Wisnu Kencana, the Suramadu bridge, Monas and the Atta'awun mosque. Some stand closer to the road than in reality, so you can see them.
+- **Campaign:** six maps of about five to six minutes. Finish one to open the next.
 - **Garage:** seven cars that drive differently, and upgrades for engine, tyres, nitro and brakes.
-- **Endless:** one life on any open map; pays per kilometre.
+- **Endless:** three lives on any open map; pays per kilometre.
 
 You steer the car itself: with the wheel straight it goes straight on, whatever the road does. Dirt on both sides can be driven, but it is slippery and slower.
 **Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. Minibuses pull over, vehicles stand at the roadside. Nothing keeps a lane open for you, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Every bend can still be held at top speed.
-Running into the back of a vehicle, swerving hard into one, or hitting the kerb hard ends the run. Rubbing along a side or clipping a corner only costs speed. Motorbikes only slow you down. Pass close to traffic to fill the nitro tank and earn money.
+A hard crash does not end a race: the two cars share their momentum, so a truck stops you more than a car. You lose speed and engine power for a moment, snake a little, and drive on. In endless mode you have three lives.
 
 - **Play:** double-click `Play.cmd`
 - **Edit:** run `Play.cmd -e`, or import this folder in Godot
@@ -28,10 +29,14 @@ Running into the back of a vehicle, swerving hard into one, or hitting the kerb 
 | Mute | M | |
 | Sound settings | O | Y |
 | Menus | Arrows, Enter, mouse, Esc to go back | D-pad or left stick, A, B |
-| Retry after a crash | R or Enter | A |
+| Try again after an endless run | R or Enter | A |
+| Full screen or window | F11 or Alt+Enter | |
 | Pause | Esc / P | Start |
 
 A gamepad works everywhere: menus, garage, settings and driving. Triggers and stick are analog, hits, gravel, braking and nitro can be felt (strength under Settings), and the hints on screen change to the buttons of the gamepad. Unplugging it pauses the game.
+
+## Screen
+Under Settings: full screen or window, resolution from 720p to 4K, and graphics quality. In full screen the picture always fills the monitor and the resolution is how finely the 3D world is drawn, so 1440p on a 1080p monitor looks smoother and 720p runs faster.
 
 ## Music
 The songs are original phonk, written and played by `blender/music.py`. To drive to your own music, put mp3, ogg or wav files in the folder `my_music`: the game then plays those in random order, and N (or pressing the right stick) skips to the next one. Free phonk that may be used in games can be found on Pixabay, for example. Keep to the licence of every song.
@@ -71,6 +76,7 @@ Not real: bends are sharper than on the road, S-bends are added on long straight
 ## Rebuilding the art
     blender -b --factory-startup -P blender/cars.py -- gt hyper hachi sedan suv sport van truck bus pickup angkot motorbike
     blender -b --factory-startup -P blender/cockpit.py
+    blender -b --factory-startup -P blender/landmarks.py
     blender -b --factory-startup -P blender/props.py
     blender -b --factory-startup -P blender/textures.py
     blender -b --factory-startup -P blender/town_textures.py

@@ -16,7 +16,7 @@ const THEMES := {
 		"sun": Vector2(-50, 130), "light": Color(0.55, 0.65, 1.0), "energy": 0.30, "fog": Color(0.085, 0.072, 0.095), "haze": 0.0032, "wet": 0.92, "clouds": 0.40,
 		"cloud_dark": Color(0.03, 0.03, 0.05), "cloud_light": Color(0.14, 0.11, 0.13), "windows": 1.5, "lamps": 2.6, "beams": 14.0, "stars": 0.9, "disc": 0.12, "ambient": Color(0.46, 0.48, 0.66)},
 	"kabut": {"top": Color(0.44, 0.50, 0.55), "middle": Color(0.60, 0.65, 0.68), "horizon": Color(0.72, 0.75, 0.76), "glow": Color(0.3, 0.3, 0.3),
-		"sun": Vector2(-55, -20), "light": Color(0.86, 0.92, 1.0), "energy": 0.65, "fog": Color(0.68, 0.72, 0.74), "haze": 0.0085, "wet": 1.0, "clouds": 0.95,
+		"sun": Vector2(-55, -20), "light": Color(0.86, 0.92, 1.0), "energy": 0.65, "fog": Color(0.68, 0.72, 0.74), "haze": 0.0048, "wet": 1.0, "clouds": 0.95,
 		"cloud_dark": Color(0.46, 0.50, 0.54), "cloud_light": Color(0.70, 0.73, 0.75), "windows": 1.0, "lamps": 0.7, "beams": 4.0, "disc": 0.0, "rain": true},
 }
 
@@ -52,6 +52,7 @@ func apply(info: Dictionary, highway: Highway, environment: Environment, sun: Di
 	for kind: String in ["Upper", "House", "GlassWall"]:
 		highway._city_look[kind].emission_energy_multiplier = windows
 	highway._city_look.Shop.emission_energy_multiplier = 1.6 + windows
+	highway.light_landmark(1.0 if look.get("beams", 0.0) > 0.0 and look.energy < 0.7 else 0.0, look.haze < 0.004)
 	_light_beams(look.get("beams", 0.0), player)
 	_make_rain(look.get("rain", false), player)
 

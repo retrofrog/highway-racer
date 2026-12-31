@@ -54,7 +54,7 @@ func _run() -> void:
 	game.traffic.reset(9000.0)
 	for i in 40:
 		game.simulate(1.0 / 60, 1, 0, 0)
-	game._crash(null, 20.0)
+	game._smash(null, 1.0, 30.0, true)
 	for i in 25:
 		game.simulate(1.0 / 60, 0, 0, 0)
 		await process_frame
@@ -63,7 +63,6 @@ func _run() -> void:
 		game.simulate(1.0 / 60, 0, 0, 0)
 	await create_timer(0.6).timeout
 	await _save("crash_menu")
-	game.continue_journey()
 	game._toggle_pause()
 	await create_timer(0.5).timeout
 	await _save("pause")

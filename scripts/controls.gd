@@ -116,6 +116,7 @@ static func register() -> void:
 	_action("restart", [KEY_R, KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_A])
 	_action("horn", [KEY_H, KEY_F], [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK])
 	_action("view", [KEY_C], [JOY_BUTTON_BACK])
+	_action("full_screen", [KEY_F11], [])
 	_action("next_song", [KEY_N], [JOY_BUTTON_RIGHT_STICK])
 	_action("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
 	# Godot leaves A and B out of its menu actions, and binds the rest to the first gamepad only.

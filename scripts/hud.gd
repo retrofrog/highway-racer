@@ -16,6 +16,8 @@ var _chase: PanelContainer
 var _popup: PanelContainer
 var _popup_tween: Tween
 var _crash: Label
+var _board: Board
+var _names: Names
 var _retry: PanelContainer
 
 
@@ -52,6 +54,13 @@ func _ready() -> void:
 	_place.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(_place)
 
+	_names = Names.new()
+	_names.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_names)
+	move_child(_names, 1)
+	_board = Board.new()
+	UI.place(_board, Control.PRESET_TOP_LEFT, Rect2(26, 128, 236, 170))
+	add_child(_board)
 	_dial = Dial.new()
 	UI.place(_dial, Control.PRESET_BOTTOM_RIGHT, Rect2(-392, -196, 372, 176))
 	add_child(_dial)
@@ -113,6 +122,21 @@ func show_drive(car: PlayerCar, facts: Array, distance: float) -> void:
 	var rush := maxf(car.boost, clampf((car.speed - 46.0) / 50.0, 0.0, 1.0) * 0.60)
 	_streaks.visible = rush > 0.01
 	_streaks.material.set_shader_parameter("strength", rush)
+
+
+## Everybody in order, all the time: on the board at the left, and above every car in sight.
+func show_standings(order: Array, player_at: float, camera: Camera3D) -> void:
+	_board.visible = not order.is_empty()
+	_names.visible = _board.visible
+	if order.is_empty():
+		return
+	_board.order = order
+	_board.player_at = player_at
+	_board.queue_redraw()
+	_names.order = order
+	_names.player_at = player_at
+	_names.camera = camera
+	_names.queue_redraw()
 
 
 func show_bend(curve: float, too_fast: bool) -> void:
@@ -195,6 +219,77 @@ class Dial extends Control:
 			_slab(Rect2(12 + i * piece, 146, piece - 4.0, 15), Color(UI.PAPER, 0.14))
 			if full > 0.02:
 				_slab(Rect2(12 + i * piece, 146, (piece - 4.0) * full, 15), paint)
+
+
+## The places of all six, with how far each is from you.
+class Board extends Control:
+	const ROW := 27.0
+
+	var order := []
+	var player_at := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var face := UI.font(true)
+		for i in order.size():
+			var entry: Dictionary = order[i]
+			var top := i * ROW
+			var lean := ROW * UI.SLANT
+			var shape := PackedVector2Array([Vector2(lean, top), Vector2(size.x, top), Vector2(size.x - lean, top + ROW - 2), Vector2(0, top + ROW - 2)])
+			draw_colored_polygon(shape, UI.SIGN if entry.player else Color(UI.INK, 0.68))
+			var ink: Color = UI.INK if entry.player else UI.PAPER
+			draw_string(face, Vector2(12, top + 20), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+			draw_rect(Rect2(33, top + 5, 5, ROW - 12), UI.INK if entry.player else entry.color)
+			draw_string(face, Vector2(46, top + 20), entry.who, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, ink)
+			var metres: float = entry.at - player_at
+			var gap: String = "" if entry.player else Scores.clock(entry.time) if entry.time > 0.0 else ("%+d M" % roundi(metres) if absf(metres) < 995.0 else "%+.1f KM" % (metres / 1000.0))
+			var wide := UI.font(false).get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			draw_string(UI.font(false), Vector2(size.x - 14 - wide, top + 19), gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+
+
+## A name and a place above every opponent in sight. Labels that would overlap move up.
+class Names extends Control:
+	var order := []
+	var player_at := 0.0
+	var camera: Camera3D
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var face := UI.font(true)
+		var used: Array[Rect2] = []
+		var near_first := range(order.size())
+		near_first.sort_custom(func(a: int, b: int) -> bool: return absf(order[a].at - player_at) < absf(order[b].at - player_at))
+		for i: int in near_first:
+			var racer: Racer = order[i].racer
+			if racer == null or not is_instance_valid(racer) or not racer.visible or order[i].time > 0.0:
+				continue
+			var above := racer.model.global_position + Vector3.UP * (racer.model.size.y + 0.35)
+			if camera.is_position_behind(above):
+				continue
+			var spot := camera.unproject_position(above)
+			if spot.x < -40.0 or spot.x > size.x + 40.0:
+				continue
+			var away := absf(order[i].at - player_at)
+			var tall := int(lerpf(21.0, 15.0, clampf(away / 300.0, 0.0, 1.0)))
+			var text := "%d  %s" % [i + 1, order[i].who]
+			var wide := face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x + 18.0
+			var area := Rect2(clampf(spot.x - wide / 2.0, 4.0, size.x - wide - 4.0), spot.y - tall - 12.0, wide, tall + 8.0)
+			var moved := true
+			while moved:
+				moved = false
+				for other in used:
+					if area.intersects(other):
+						area.position.y = other.position.y - area.size.y - 3.0
+						moved = true
+			used.append(area)
+			draw_line(Vector2(spot.x, area.end.y), spot, Color(order[i].color, 0.9), 2.0)
+			draw_rect(area, Color(UI.INK, 0.82))
+			draw_rect(Rect2(area.position, Vector2(4, area.size.y)), order[i].color)
+			draw_string(face, area.position + Vector2(11, tall + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, UI.PAPER)
 
 
 ## A road sign with one to three arrows for the next bend.

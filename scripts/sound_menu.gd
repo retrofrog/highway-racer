@@ -1,9 +1,10 @@
 class_name SoundMenu
 extends CanvasLayer
-## Volume sliders and vibration. Opens from the menus, or with O.
+## Volume, vibration, resolution and graphics. Opens from the menus, or with O.
 ## Works with mouse, keyboard and gamepad. Changes are heard at once and saved on closing.
 
 signal closed
+signal display_changed
 
 const ROWS := {"Master": "Master volume", "Music": "Music", "Engine": "Engine", "Effects": "Effects, wind and road"}
 
@@ -13,6 +14,7 @@ var _audio: GameAudio
 var _panel: PanelContainer
 var _mute: Button
 var _shake: HSlider
+var _choices := {}                  # Rows with a few options: {button, names, get, set}.
 var _numbers := {}
 var _next_sample := 0
 
@@ -32,6 +34,7 @@ func open() -> void:
 	_shake.set_value_no_signal(Controls.vibration * 100.0)
 	_numbers["Vibration"].text = "%d%%" % roundi(_shake.value)
 	sync_mute()
+	_show_choices()
 	_audio.preview = true
 	_panel.visible = true
 	sliders["Master"].grab_focus()
@@ -68,13 +71,16 @@ func _build_panel() -> void:
 	_panel.add_theme_stylebox_override("panel", style)
 	centre.add_child(_panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 15)
+	column.add_theme_constant_override("separation", 7)
 	_panel.add_child(column)
-	column.add_child(UI.text("SETTINGS", 60, UI.PAPER, true))
+	column.add_child(UI.text("SETTINGS", 50, UI.PAPER, true))
 	column.add_child(UI.Kerb.new(Vector2(330, 9)))
 	for bus: String in ROWS:
 		sliders[bus] = _slider_row(column, bus, ROWS[bus])
 		sliders[bus].value_changed.connect(_on_slider.bind(bus))
+	_choice_row(column, "Screen", ["FULL SCREEN", "WINDOW"], func() -> int: return 0 if Display.full_screen else 1, func(i: int) -> void: Display.full_screen = i == 0)
+	_choice_row(column, "Resolution", range(Display.SIZES.size()).map(Display.size_name), func() -> int: return Display.size, func(i: int) -> void: Display.size = i)
+	_choice_row(column, "Graphics", Display.QUALITIES, func() -> int: return Display.quality, func(i: int) -> void: Display.quality = i)
 	_shake = _slider_row(column, "Vibration", "Controller vibration")
 	_shake.value_changed.connect(_on_vibration)
 	var buttons := HBoxContainer.new()
@@ -88,6 +94,46 @@ func _build_panel() -> void:
 	column.add_child(buttons)
 
 
+## A row with a few options. Left and right step through them, so does a click or Enter.
+func _choice_row(column: VBoxContainer, label: String, names: Array, get_: Callable, set_: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.add_child(_text(label, 24, 280))
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(410, 36)
+	button.add_theme_font_size_override("font_size", 21)
+	UI.style(button, Color(UI.PAPER, 0.10))
+	for look: String in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		var box := button.get_theme_stylebox(look).duplicate() as StyleBoxFlat
+		box.content_margin_top = 3
+		box.content_margin_bottom = 3
+		button.add_theme_stylebox_override(look, box)
+	row.add_child(button)
+	column.add_child(row)
+	_choices[label] = {"button": button, "names": names, "get": get_, "set": set_}
+	button.pressed.connect(step_choice.bind(label, 1))
+	button.gui_input.connect(func(event: InputEvent) -> void:
+		for way: Array in [["ui_left", -1], ["ui_right", 1]]:
+			if event.is_action_pressed(way[0]):
+				step_choice(label, way[1])
+				button.accept_event())
+
+
+func step_choice(label: String, way: int) -> void:
+	var choice: Dictionary = _choices[label]
+	choice.set.call(posmod(choice.get.call() + way, choice.names.size()))
+	UI.sound("click", -18.0)
+	Display.save_settings()
+	_show_choices()
+	display_changed.emit()
+
+
+func _show_choices() -> void:
+	for label: String in _choices:
+		var choice: Dictionary = _choices[label]
+		choice.button.text = "<   %s   >" % choice.names[choice.get.call()]
+
+
 func _slider_row(column: VBoxContainer, id: String, label: String) -> HSlider:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
@@ -95,7 +141,7 @@ func _slider_row(column: VBoxContainer, id: String, label: String) -> HSlider:
 	var slider := HSlider.new()
 	slider.max_value = 100
 	slider.step = 5
-	slider.custom_minimum_size = Vector2(320, 34)
+	slider.custom_minimum_size = Vector2(320, 30)
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(slider)
 	_style_slider(slider)

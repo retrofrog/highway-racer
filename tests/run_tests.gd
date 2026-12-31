@@ -55,6 +55,7 @@ func _run() -> void:
 		_test_near_miss()
 		_test_sound()
 		_test_sound_menu()
+		_test_display()
 		_test_crash_and_restart()
 		_test_pause_and_keys()
 		await _test_gamepad()
@@ -189,6 +190,19 @@ func _test_bends_are_drawn() -> void:
 
 ## The surroundings come from the map, so they must exist and stay off the road.
 func _test_city() -> void:
+	for info: Dictionary in Maps.all():
+		game.load_map(info.id)
+		var mark: Dictionary = info.landmark
+		if mark.model == "":
+			continue
+		var clear := INF
+		game.highway.scroll_to(mark.at - 300.0)
+		var spot := game.highway._landmark.position
+		for metres in range(-60, 660, 20):
+			var frame := game.highway.frame_at(mark.at - 300.0 + metres)
+			clear = minf(clear, Vector2(frame.origin.x - spot.x, frame.origin.z - spot.z).length())
+		_check("%s stands beside the road, not on it" % mark.name, game.highway._landmark.visible and clear > 60.0 and absf(clear - mark.x) < 12.0, "%.0f m from it" % clear)
+	game.load_map("surabaya")
 	var highway := game.highway
 	var buildings := 0
 	for number in highway._density:
@@ -312,7 +326,7 @@ func _drive_into(kind: String, closing: float, sideways := 0.0) -> void:
 	game.player.position.x = sideways
 	for i in 90:
 		game.simulate(STEP, 0.35, 0, 0)
-		if game.state == Game.State.CRASHED or other.knocked:
+		if game.crashes > 0 or other.knocked:
 			break
 
 
@@ -339,7 +353,16 @@ func _test_contacts() -> void:
 		game.simulate(STEP, 1, 0, 0)
 	_check("and you can drive on", game.state == Game.State.DRIVING and game.bikes_hit == 1 and game.player.speed > kept)
 	_drive_into("sedan", 25.0)
-	_check("hitting a car hard ends the run", game.state == Game.State.CRASHED)
+	var wreck := game.traffic.vehicles[0]
+	_check("hitting a car hard costs speed and a life, not the run", game.state == Game.State.DRIVING and game.crashes == 1 and game.lives == 2 and wreck.wrecked and game.player.stun > 0.5, "%.0f km/h left" % (game.player.speed * 3.6))
+	var after := game.player.speed
+	for i in 240:
+		game.simulate(STEP, 1, 0, 0)
+		game.player.position.x = 0.0
+		game.player.heading = 0.0
+	_check("and you get going again", game.crashes == 1 and game.player.speed > after + 8.0 and game.player.stun == 0.0 and wreck.parked, "%.0f km/h four seconds later" % (game.player.speed * 3.6))
+	_drive_into("truck", 25.0)
+	_check("a truck stops you more than a car", game.player.speed < after - 1.0, "%.0f km/h left" % (game.player.speed * 3.6))
 	_drive_into("sedan", 5.0)
 	_check("a soft touch does not", game.state == Game.State.DRIVING and game.traffic.find_hit(game.player) == null)
 	for angle: float in [0.35, 0.05]:
@@ -353,7 +376,7 @@ func _test_contacts() -> void:
 			if game.player.scraping:
 				break
 		if angle > 0.2:
-			_check("hitting the kerb hard ends the run", game.state == Game.State.CRASHED)
+			_check("hitting the kerb hard costs speed and pushes you back", game.state == Game.State.DRIVING and game.crashes == 1 and game.player.speed < 30.0 and game.player.side_velocity > 0.0)
 		else:
 			_check("brushing the kerb does not", game.state == Game.State.DRIVING and game.player.scraping)
 
@@ -366,18 +389,6 @@ func _test_journey() -> void:
 	for i in 60:
 		game.simulate(STEP, 1, 0, 0)
 	_check("checkpoint is reached", game.checkpoint == 1 and game.state == Game.State.DRIVING)
-	var used := game.time
-	var other := TrafficVehicle.new()
-	other.model = CarModel.create("sedan", Color.WHITE)
-	game._crash(other, 20.0)
-	for i in 110:
-		game.simulate(STEP, 0, 0, 0)
-	other.model.free()
-	other.free()
-	_check("crash menu appears", game.menu.visible and game.state == Game.State.CRASHED)
-	game.continue_journey()
-	_check("continues from the checkpoint", game.distance == route.checkpoints[1].at and game.time == used and game.crashes == 1
-		and not game.menu.visible)
 	_clear_traffic()
 	game.distance = route.finish() - 5.0
 	for i in 240:
@@ -566,6 +577,30 @@ func _press(key: Key) -> InputEventKey:
 	return event
 
 
+func _test_display() -> void:
+	var was := [Display.full_screen, Display.size, Display.quality]
+	game.show_main_menu()
+	game.sound_menu.open()
+	Display.size = 2
+	game.sound_menu.step_choice("Resolution", 1)
+	_check("the resolution can be set to 1440p", Display.SIZES[Display.size] == Vector2i(2560, 1440) and "1440p" in game.sound_menu._choices.Resolution.button.text)
+	game.sound_menu.step_choice("Screen", 1)
+	game.sound_menu.step_choice("Graphics", -1)
+	var chosen := [Display.full_screen, Display.size, Display.quality]
+	Display.full_screen = not chosen[0]
+	Display.size = 0
+	Display.quality = 0
+	Display.load_settings()
+	_check("screen settings are remembered", [Display.full_screen, Display.size, Display.quality] == chosen, str(chosen))
+	_check("graphics below high have no mirror reflections", not (game.get_node("Environment").environment as Environment).ssr_enabled)
+	game.sound_menu.close()
+	Display.full_screen = was[0]
+	Display.size = was[1]
+	Display.quality = was[2]
+	Display.save_settings()
+	game._apply_display()
+
+
 func _test_sound_menu() -> void:
 	_start(1, false)
 	var menu := game.sound_menu
@@ -605,9 +640,12 @@ func _test_crash_and_restart() -> void:
 		game.simulate(STEP, 1, 0, 0)
 		game.player.position.x = car.position.x
 		game.player.heading = 0.0
-		if game.state == Game.State.CRASHED:
+		if game.crashes > 0:
 			break
-	_check("hitting traffic crashes", game.state == Game.State.CRASHED)
+	_check("the first hard crash in endless mode leaves two lives", game.state == Game.State.DRIVING and game.lives == 2)
+	game._smash(null, 1.0, 20.0, true)
+	game._smash(null, 1.0, 20.0, true)
+	_check("the third one ends it", game.state == Game.State.CRASHED and game.lives == 0 and game.scores.endless_distance > 0.0)
 	var reached := game.scores.endless_distance
 	for i in 300:
 		game.simulate(STEP, 1, 0, 0)
@@ -761,28 +799,19 @@ func _test_race() -> void:
 		racer.place_at(1500.0 - 4.0, Highway.lane_x(1), car.speed + closing)
 		racer.ghost = 0.0
 		race._check_contacts(racer)
-		_check("an opponent hits a car %s" % ("gently and drives on" if closing < 10.0 else "hard and is out"), (racer.down > 0.0) == (closing > 10.0) and racer.crashes == int(closing > 10.0))
-	racer.checkpoint = 1
-	for i in 60 * 4:
-		racer.race(STEP, game.traffic, game.player, 1400.0, route, 10.0)
-		if racer.down <= 0.0:
-			break
-	_check("a crash sends an opponent back to the last checkpoint", absf(racer.road_position - route.checkpoints[1].at) < 5.0)
-	# Who hits whom decides who pays.
+		_check("an opponent hits a car %s" % ("gently and keeps going" if closing < 10.0 else "hard and loses speed"), (racer.stun > 0.0) == (closing > 10.0) and racer.crashes == int(closing > 10.0))
+	_check("and drives on from there", racer.speed > 8.0 and racer.speed < 45.0 and racer.stun > 0.0 and racer.road_position > 1400.0, "%.0f km/h" % (racer.speed * 3.6))
+	# Racers are air to each other.
+	game.traffic.stop_spawning()
 	game.distance = 3000.0
-	game.player.speed = 30.0
-	racer.place_at(3000.0 - 4.2, 0.0, 60.0)
+	racer.place_at(3000.0, 0.0, 60.0)
+	race.racers[1].place_at(3001.0, 0.0, 20.0)
 	racer.ghost = 0.0
+	race.racers[1].ghost = 0.0
 	game.player.position.x = 0.0
 	game.traffic.place(game.distance)
-	game._touch(racer)
-	_check("an opponent that rams you from behind crashes, not you", racer.down > 0.0 and game.state == Game.State.DRIVING)
-	racer.place_at(3000.0 + 4.2, 0.0, 10.0)
-	racer.ghost = 0.0
-	game.traffic.place(game.distance)
-	game.player.speed = 60.0
-	game._touch(racer)
-	_check("ramming an opponent hard costs you the run", game.state == Game.State.CRASHED)
+	race._check_contacts(racer)
+	_check("racers drive through each other and through you", racer.speed == 60.0 and game.traffic.find_hit(game.player) == null)
 	# Two are home before you: third place, bronze.
 	game.new_round(Game.Mode.JOURNEY)
 	game.traffic.stop_spawning()
@@ -928,8 +957,6 @@ func _test_map(map: String, car: String, who := "") -> void:
 			_seen.clear()
 			_brakes.clear()
 			while game.time < 900.0 and game.state != Game.State.FINISHED:
-				if game.state == Game.State.CRASHED:
-					game.continue_journey()          # A crash costs time, as in the real game.
 				var plan := game.traffic.best_line(game.distance, game.player)
 				_brakes.append(game.player.speed > plan.y * (0.80 if human else 1.0))
 				if _brakes.size() > (21 if human else 1):
@@ -945,7 +972,7 @@ func _test_map(map: String, car: String, who := "") -> void:
 			places += "%d (others: %s) " % [game.place, ", ".join(game.race.racers.map(func(r: Racer) -> String: return "%s %s x%d" % [r.who, Scores.clock(r.finished_at) if r.finished_at > 0.0 else "%.1fkm" % (r.road_position / 1000.0), r.crashes]))]
 			best = minf(best, game.time)
 			total += game.time
-		var ok: bool = arrived == tries and crashes <= tries * (8 if human else 3)
+		var ok: bool = arrived == tries and crashes <= tries * (14 if human else 5)
 		_check("%s with %s, %s" % [map, car, "ordinary player" if human else "attentive driver"], ok,
 			"%.1f km in %s on average, best %s, %.1f crashes per run, braking %.0f%% of the time, place %s" % [goal / 1000.0, Scores.clock(total / tries), Scores.clock(best), float(crashes) / tries, 100.0 * braked / total, places])
 	game.traffic.road_seed = 1

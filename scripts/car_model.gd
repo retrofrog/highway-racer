@@ -26,6 +26,8 @@ var size: Vector3
 var _wheels: Array[Node3D] = []
 var _front_wheels: Array[Node3D] = []
 var _brake_light: Node3D
+var _meshes: Array[Node] = []
+var _fade := 0.0
 var _blinkers := {}
 
 
@@ -42,6 +44,17 @@ static func create(kind: String, color: Color, look := 0) -> CarModel:
 
 func set_braking(on: bool) -> void:
 	_brake_light.visible = on
+
+
+## 0 is solid, 1 cannot be seen.
+func set_fade(amount: float) -> void:
+	if is_equal_approx(amount, _fade):
+		return
+	_fade = amount
+	if _meshes.is_empty():
+		_meshes = get_child(0).find_children("*", "MeshInstance3D", true, false)
+	for mesh: MeshInstance3D in _meshes:
+		mesh.transparency = amount
 
 
 ## side: -1 left, 1 right, 0 both off.
