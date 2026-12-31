@@ -4,7 +4,7 @@ extends RefCounted
 
 const MEDALS := ["", "BRONZE", "SILVER", "GOLD"]
 const MEDAL_SPEED := [0.0, 27.0, 34.0, 41.0]     # Average m/s needed over the whole route.
-const MEDAL_PAY := [1.0, 1.15, 1.4, 1.8]
+const PLACE_PAY := [2.0, 1.4, 1.1, 0.8, 0.65, 0.5]     # Share of the reward of a map for each place.
 
 static var _list: Array = []
 static var _lengths := {}

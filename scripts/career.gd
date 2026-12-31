@@ -15,6 +15,7 @@ var car := "sedan"
 var map := "surabaya"
 var garage := {"sedan": {}}      # Owned cars and their upgrade levels.
 var times := {}                  # Best time per map in seconds. Present once finished.
+var places := {}                 # Best place per map, 1 is first.
 
 
 func _init() -> void:
@@ -26,6 +27,7 @@ func _init() -> void:
 	map = file.get_value("career", "map", "surabaya")
 	garage = file.get_value("career", "garage", {"sedan": {}})
 	times = file.get_value("career", "times", {})
+	places = file.get_value("career", "places", {})
 	if not garage.has(car) or not Cars.LIST.has(car):
 		car = "sedan"
 	if not is_open(map):
@@ -34,7 +36,7 @@ func _init() -> void:
 
 func save() -> void:
 	var file := ConfigFile.new()
-	for key: String in ["money", "car", "map", "garage", "times"]:
+	for key: String in ["money", "car", "map", "garage", "times", "places"]:
 		file.set_value("career", key, get(key))
 	var error := file.save(path)
 	if error != OK:
@@ -96,26 +98,30 @@ func choose_map(id: String) -> void:
 
 
 func medal(id: String) -> int:
-	return Maps.medal_for(id, times.get(id, 0.0))
+	if places.has(id):
+		return maxi(0, 4 - int(places[id]))
+	return Maps.medal_for(id, times.get(id, 0.0))        # Won before there were opponents.
 
 
-## Books a finished run. Returns the lines for the result screen.
-func finish(id: String, time: float, crashes: int, near_misses: int) -> Dictionary:
+## Books a finished race. Returns the lines for the result screen.
+func finish(id: String, time: float, crashes: int, near_misses: int, place := 1) -> Dictionary:
 	var info := Maps.find(id)
-	var won := Maps.medal_for(id, time)
+	var won := maxi(0, 4 - place)
 	var after := _next(id)
 	var opens: bool = after != "" and not is_open(after)
 	var pay := {
-		"reward": roundi(info.reward * Maps.MEDAL_PAY[won]),
+		"reward": roundi(info.reward * Maps.PLACE_PAY[place - 1]),
 		"clean": roundi(info.reward * CLEAN_BONUS) if crashes == 0 else 0,
 		"near": near_misses * NEAR_MISS_PAY,
 		"medal": won,
+		"place": place,
 		"record": not times.has(id) or time < times[id],
 		"opened": Maps.find(after).name if opens else "",
 	}
 	pay.total = pay.reward + pay.clean + pay.near
 	if pay.record:
 		times[id] = time
+	places[id] = mini(place, places.get(id, 6))
 	money += pay.total
 	save()
 	return pay

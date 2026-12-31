@@ -105,6 +105,51 @@ if INFO.get("bridge"):
     pts = np.array([to_m(*a) for r in osm["roads"] if r["b"] and INFO["bridge"] in r["n"] for a in r["p"]])
     near = [int(np.hypot(*(q - a).T).argmin()) for a in pts if np.hypot(*(q - a).T).min() < 60]
     sea = [min(near)*CHUNK, max(near)*CHUNK]; print("ROUTE bridge", sea)
+# ---- Up and down. The real height of the ground, plus flyovers and rolling hills where the land is flat.
+HILLS = INFO.get("hills", {})
+STEEPEST, CREST = .12, .042                   # Slope, and how much it may change in 40 m (a radius of 950 m).
+hrng = np.random.default_rng(INFO["bends"]["seed"] + 500); along = np.arange(n*8 + 1)*5.0
+high = np.zeros(len(along)); path = os.path.join(ROOT, "blender", "osm", MAP + "_height.json")
+if os.path.exists(path):
+    real = json.load(open(path)); high = np.interp(along, np.arange(len(real["metres"]))*real["every"], real["metres"])
+    w = np.exp(-.5*(np.arange(-120, 121)*5/200.0)**2); w /= w.sum()          # The grid is coarse and sees roofs and trees.
+    high = np.convolve(np.r_[np.full(120, high[0]), high, np.full(120, high[-1])], w, "valid")
+if sea[1] > sea[0]:                          # Over water the grid holds nonsense; the bridge gets its own shape below.
+    out_ = (along < sea[0]) | (along > sea[1] + 200); high = np.interp(along, along[out_], high[out_]) if sea[0] > 0 else np.where(out_, high, np.interp(along, [0, sea[1] + 200], [6, high[out_][0]]))
+level = float(high[0]); high = (high - high[0])*HILLS.get("relief", 1.0)
+def hump(middle, long, tall):
+    u = np.clip(np.abs(along - middle)/(long/2), 0, 1); return tall*(.5 + .5*np.cos(np.pi*u))
+at, way = 420.0, 1
+while at < n*CHUNK - 500:
+    long = hrng.uniform(420, 820)
+    if not sea[0] - 100 < at < sea[1]: high += hump(at + long/2, long, way*HILLS.get("roll", 6)*hrng.uniform(.6, 1.25)*long/600)
+    at += long*hrng.uniform(.55, .9); way = -way
+flyovers = []
+for r in osm["roads"]:                         # Where the real road is on a bridge, ours climbs too.
+    if r["b"]:
+        d = np.array([np.hypot(*(q - to_m(*a)).T).min() for a in r["p"]]); near = [int(np.hypot(*(q - to_m(*a)).T).argmin())*CHUNK for a, v in zip(r["p"], d) if v < 14]
+        if len(near) > 1 and max(near) - min(near) >= 80 and not any(abs(np.mean(near) - f) < 450 for f in flyovers) and not sea[0] <= np.mean(near) <= sea[1]: flyovers.append(float(np.mean(near))); high += hump(np.mean(near), 560, 12)
+if sea[1] > sea[0]: high += 30*np.clip(np.sin(np.pi*np.clip((along - sea[0])/(sea[1] - sea[0]), 0, 1)), 0, 1)**1.3
+grade = np.gradient(high, 5.0)[::8]; grade = grade[:n]
+for _ in range(3): grade = np.convolve(np.r_[grade[0], grade, grade[-1]], [.25, .5, .25], "valid")
+grade *= np.clip((np.arange(n)*CHUNK - 160)/240, 0, 1)*np.clip((n*CHUNK - 160 - np.arange(n)*CHUNK)/240, 0, 1)     # Level at the start and the finish.
+grade = np.clip(grade, -STEEPEST, STEEPEST)
+# Over the top of a hill the tyres carry less, so sharp bends get gentler crests.
+room = CREST*np.interp(np.abs(bend_at), [2, 7], [1, .20])
+for _ in range(40):
+    for i in range(1, n): grade[i] = np.clip(grade[i], grade[i-1] - room[i], grade[i-1] + room[i])
+    for i in range(n - 2, -1, -1): grade[i] = np.clip(grade[i], grade[i+1] - room[i], grade[i+1] + room[i])
+grade = np.round(grade, 5); heights = np.r_[0, np.cumsum(CHUNK*(grade + np.roll(grade, -1))/2)]
+
+
+def height(s):
+    """Height of the game road at s, measured from its start. scripts/route.gd does the same."""
+    c = int(s//CHUNK); u = s - c*CHUNK; a, b = grade[c % n], grade[(c + 1) % n]
+    return heights[c % n] + (c//n)*heights[n] + a*u + (b - a)*u*u/(2*CHUNK)
+
+
+up = float(np.clip(np.diff(heights), 0, None).sum())
+print("ROUTE hills: climbs %.0f m in all, from %.0f to %.0f m, steepest %.1f%%, flyovers at %s" % (up, heights.min(), heights.max(), 100*np.abs(grade).max(), [round(f) for f in flyovers]))
 os.makedirs(os.path.join(ROOT, "data", MAP), exist_ok=True)
 json.dump({'start_bearing': float(start), 'chunk': CHUNK, 'bends': [round(float(b), 3) for b in bend_at], 'map': [[round(float(a), 1), round(float(-b), 1)] for a, b in q - q[0]],
-           'checkpoints': [{'at': float(a), 'name': b} for a, b in CHECKPOINTS], 'sea': sea}, open(os.path.join(ROOT, 'data', MAP, 'route.json'), 'w'))
+           'checkpoints': [{'at': float(a), 'name': b} for a, b in CHECKPOINTS], 'sea': sea, 'grades': [float(g) for g in grade], 'climb': round(up), 'level': round(level)}, open(os.path.join(ROOT, 'data', MAP, 'route.json'), 'w'))

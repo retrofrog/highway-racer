@@ -15,6 +15,7 @@ var sideways := 0.0              # Sideways speed now, so motorbikes can lean.
 var kind := ""
 var rng := RandomNumberGenerator.new()
 var wrecked := false
+var limp := 0.0                  # Seconds since the crash. After a moment it limps to the roadside, so the road is free again.
 var was_ahead := true            # Of the player, one step ago.
 var sway := 0.0                  # Everybody wanders a little in their own rhythm.
 var asked := 0.0                 # Seconds it still wants to make room for the player.

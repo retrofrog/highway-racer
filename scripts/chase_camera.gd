@@ -22,6 +22,7 @@ var _looking := false
 var _was := -1                   # View shown last time; a new one jumps into place.
 var _head := Vector3.ZERO
 var _turn := 0.0
+var _slope := 0.0
 var _lean := 0.0                 # The horizon tips a little in bends.
 
 
@@ -105,7 +106,7 @@ func _from_car(delta: float, player: PlayerCar, bumper: bool, fast: float, weigh
 	# Eyes move slightly towards where you steer.
 	_turn = lerpf(_turn, -player.steering * 0.03, weight if weight > 0.0 else 1.0 - exp(-3.0 * delta))
 	var body := Basis.from_euler(Vector3(player.model.rotation.x * 0.55, 0, player.model.rotation.z * 0.4))
-	var seat := player.transform * Transform3D(body, Vector3.ZERO)
+	var seat := player.transform * Transform3D(body, Vector3(0, player.model.position.y * 0.8, 0))
 	var rumble := (_shake * 0.05 + fast * fast * 0.0024 + player.boost * 0.0016 + player.brake_force * fast * 0.0015 + player.sliding * 0.002 + player.rough * fast * 0.012 + (0.006 if player.scraping else 0.0))
 	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * rumble
 	var eye := Vector3(0, 0.62, -player.model.size.z / 2.0 - 0.08) if bumper else Cockpit.EYE + Vector3(0, player.car.seat, 0) + _head
@@ -124,7 +125,9 @@ func _from_behind(delta: float, player: PlayerCar, spot: Array, fast: float, wei
 	_yaw = lerp_angle(_yaw, -player.heading, swing)
 	_back = lerpf(_back, lerpf(spot[0], spot[2], fast) + player.boost * 0.5 - player.brake_force * 0.5, soft)
 	_lean = lerpf(_lean, 0.030 * tanh(player.side_acceleration / 45.0), weight if weight > 0.0 else 1.0 - exp(-5.0 * delta))
-	var turned := Basis(Vector3.UP, _yaw)
+	# On a slope the camera follows a moment later, so you see the car go over the top.
+	_slope = lerpf(_slope, atan(player.climb), weight if weight > 0.0 else 1.0 - exp(-5.0 * delta))
+	var turned := Basis(Vector3.RIGHT, _slope) * Basis(Vector3.UP, _yaw)
 	position = player.position + turned * Vector3(0, lerpf(spot[1], spot[3], fast), _back)
 	basis = turned * Basis.looking_at(Vector3(0, spot[4], -16.0)) * Basis(Vector3.BACK, -_lean)
 	fov = lerpf(fov, lerpf(spot[5], spot[6], pow(fast, 1.5)) + player.boost * 10.0 - player.brake_force * 6.0, soft)

@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const HINTS := [["ENTER", "Choose"], ["ARROWS", "Move"]]
 const DRIVE_HINTS := [["W S", "Gas, brake"], ["A D", "Steer"], ["SHIFT", "Nitro"], ["H", "Horn"], ["C", "View"], ["RMB", "Look"], ["ESC", "Pause"]]
-const CREDIT := "Map data © OpenStreetMap contributors"      # Required by the OpenStreetMap licence.
+const CREDIT := "Map data © OpenStreetMap contributors, heights Open-Meteo"      # Required by the OpenStreetMap licence.
 
 var _page: Control
 var _first: Button
@@ -77,6 +77,30 @@ func open(title: String, subtitle: String, rows: Array, items: Array, title_colo
 	_page.add_child(UI.footer(hints))
 	UI.enter(heading)
 	UI.enter(kerb, Vector2(-80, 0), 0.05)
+
+
+## The result of the race beside the rest: who came where.
+func show_standings(order: Array[Dictionary]) -> void:
+	var back := UI.plate(Rect2(-500, 150, 440, 62 + order.size() * 44), Control.PRESET_TOP_RIGHT, 0.86)
+	_page.add_child(back)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	UI.place(column, Control.PRESET_FULL_RECT, Rect2(22, 14, -44, -28))
+	back.add_child(column)
+	column.add_child(UI.text("STANDINGS", 24, UI.DIM, true))
+	for i in order.size():
+		var entry := order[i]
+		var row := HBoxContainer.new()
+		var color: Color = UI.SIGN if entry.player else UI.PAPER
+		var number := UI.text(Race.ORDINALS[i], 27, UI.MEDALS[3 - i] if i < 3 else UI.DIM, true)
+		number.custom_minimum_size.x = 70
+		row.add_child(number)
+		var name_ := UI.text(entry.who, 27, color, true)
+		name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_)
+		row.add_child(UI.text(Scores.clock(entry.time) if entry.time > 0.0 else "still driving", 22, color if entry.time > 0.0 else UI.DIM))
+		column.add_child(row)
+	UI.enter(back, Vector2(40, 0), 0.25)
 
 
 func close() -> void:

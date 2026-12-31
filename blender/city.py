@@ -47,16 +47,25 @@ def frame(chunk, s):
         s -= 40; c += 1
 
 
+def rise(chunk, s):
+    """Height of the road at s, seen from the start of a chunk."""
+    return R.height(s) - R.height(chunk*40.0)
+
+
 def spot(chunk, s, x):
     p, a = frame(chunk, s)
     return p + x*np.array([math.cos(a), -math.sin(a)])
 
 
 class Mesh:
-    def __init__(self): self.v, self.f, self.m, self.uv, self.c = [], [], [], [], []
+    def __init__(self): self.v, self.f, self.m, self.uv, self.c, self.lift, self.deep = [], [], [], [], [], 0.0, False
+
+    def on(self, c, s, deep=True):
+        """What follows stands at the height of the road at s. `deep`: walls go into the ground, for slopes."""
+        self.lift, self.deep = rise(c, s), deep; return self
 
     def face(self, pts, m, uv=None, color=(1, 1, 1)):
-        i = len(self.v); self.v += [tuple(map(float, p)) for p in pts]
+        i = len(self.v); self.v += [(float(p[0]), float(p[1]), float(p[2]) + self.lift - (5 if self.deep and p[2] <= .01 else 0)) for p in pts]
         self.f.append(tuple(range(i, i + len(pts)))); self.m.append(SLOT[m]); self.c.append(color)
         self.uv.append(uv or [(p[0]/4, p[1]/4) for p in pts])
 
@@ -199,7 +208,7 @@ for b in osm['buildings']:
     elif area > 650 or (area > 260 and any(inside(mid, i) for i in industry)): kind = 'shed'
     elif near and area > 35 or area > 330: kind = 'shop'
     else: kind = 'house'
-    building(chunks[c], q, kind, b["n"], floors); kinds[kind] += 1; count[c] += 1
+    building(chunks[c].on(c, s), q, kind, b["n"], floors); kinds[kind] += 1; count[c] += 1
 
 
 def ribbon(ll, width, m, z, cross=False):
@@ -215,7 +224,8 @@ def ribbon(ll, width, m, z, cross=False):
         c = int(a[0]//40); p, q = spot(c, *a), spot(c, *b); L = np.linalg.norm(q - p)
         if L < .5: continue
         t = (q - p)/L; w = np.array([t[1], -t[0]])*width/2; p, q = p - t*.6, q + t*.6
-        chunks[c].face([(*(p + w), z), (*(q + w), z), (*(q - w), z), (*(p - w), z)][::-1], m, [(1, 0), (1, L/4), (0, L/4), (0, 0)][::-1])
+        za, zb = z + rise(c, a[0]), z + rise(c, b[0]); chunks[c].lift, chunks[c].deep = 0.0, False
+        chunks[c].face([(*(p + w), za), (*(q + w), zb), (*(q - w), zb), (*(p - w), za)][::-1], m, [(1, 0), (1, L/4), (0, L/4), (0, 0)][::-1])
 
 
 widths = {'service': 3.4, 'living_street': 3.6, 'residential': 5, 'unclassified': 5.5, 'tertiary': 7, 'secondary': 8, 'primary': 9, 'trunk': 9}
@@ -239,6 +249,7 @@ for w in osm['water']:
     for s, a in crossings(w['p']):
         if any(abs(s - u) < 60 for u in used) or not 30 < s < end - 30: continue
         used.append(s); c = int(s//40); at, h = frame(c, s); ax = (math.sin(h), math.cos(h)); rt = np.array([math.cos(h), -math.sin(h)])
+        chunks[c].on(c, s)
         for x in (-13.3, 27.0): chunks[c].box(at + rt*x, ax, (18, .3), 0, 1.0, 'Concrete'); chunks[c].box(at + rt*x, ax, (18, .12), 1.0, 1.25, 'White', (.95, .85, .2))
 print('CITY river bridges at', [round(u) for u in used])
 decks = []
@@ -247,7 +258,7 @@ for r in osm['roads']:
         for s, a in crossings(r['p']):
             if abs(math.sin(a)) < .45 or any(abs(s - u) < 25 for u, _ in decks) or not 60 < s < end - 60: continue
             decks.append((s, r['n'])); c = int(s//40); at, h = frame(c, s)
-            d = np.array([math.sin(h + a), math.cos(h + a)]); M = chunks[c]; n = np.array([d[1], -d[0]])
+            d = np.array([math.sin(h + a), math.cos(h + a)]); M = chunks[c].on(c, s); n = np.array([d[1], -d[0]])
             M.box(at + np.array([math.cos(h), -math.sin(h)])*6, d, (180, 11), 6.6, 7.9, 'Concrete')
             for e in (1, -1): M.box(at + np.array([math.cos(h), -math.sin(h)])*6 + n*5.4*e, d, (180, .3), 7.9, 8.8, 'Concrete')
             rt = np.array([math.cos(h), -math.sin(h)])
@@ -259,11 +270,12 @@ if R.sea[1] > R.sea[0]:
     centre = (R.sea[0] + R.sea[1])/2
     for t in (centre - 217, centre + 217):
         c = int(t//40); at, h = frame(c, t); fw, rt = np.array([math.sin(h), math.cos(h)]), np.array([math.cos(h), -math.sin(h)])
+        chunks[c].on(c, t)
         for x in (-16.2, 30.5):
             foot = at + rt*x; chunks[c].box(foot, fw, (5, 3.2), 0, 60, "White"); chunks[c].box(foot, fw, (3.4, 2.4), 60, 95, "White")
             for i in range(1, 13):
                 for way in (1, -1):
-                    far = t + way*i*16.0; cc = int(t//40); end_, _ = frame(cc, far) if far >= cc*40 else (at + fw*(far - t), h); end_ = end_ + rt*x*.97; a, b = np.array([*foot, 60 + i*2.7]), np.array([*end_, .8]); w = np.array([0, 0, .16])
+                    far = t + way*i*16.0; cc = int(t//40); end_, _ = frame(cc, far) if far >= cc*40 else (at + fw*(far - t), h); end_ = end_ + rt*x*.97; a, b = np.array([*foot, 60 + i*2.7]), np.array([*end_, .8 + R.height(far) - R.height(t)]); w = np.array([0, 0, .16])
                     chunks[c].face([a - w, b - w, b + w, a + w], "White"); chunks[c].face([a + rt3(rt), b + rt3(rt), b - rt3(rt), a - rt3(rt)], "White")
         chunks[c].box(at + rt*7.2, rt, (47, 3), 14, 17, "White"); chunks[c].box(at + rt*7.2, rt, (47, 2.4), 72, 75, "White")
 
@@ -273,8 +285,8 @@ for c in range(R.n):
         for x0, x1 in ((-15.3, -26), (28.9, 39.5)):
             for i in range(4):
                 a, b = c*40 + i*10, c*40 + i*10 + 10
-                f = [spot(c, a, x0), spot(c, b, x0), spot(c, b, x1), spot(c, a, x1)]
-                chunks[c].face([(*p, -.035) for p in (f if x1 < x0 else f[::-1])][::-1] if x1 > x0 else [(*p, -.035) for p in f[::-1]][::-1], 'Paving')
+                f = [(*spot(c, u, x), rise(c, u) - .035) for u, x in ((a, x0), (b - 1e-6, x0), (b - 1e-6, x1), (a, x1))]; chunks[c].lift, chunks[c].deep = 0.0, False
+                chunks[c].face(f, 'Paving')
 
 
 # ---- Real places. Company names and logos are replaced by general words.
@@ -303,8 +315,8 @@ for p in osm['places']:
     if not 40 < s < end - 40: continue
     side = 1 if x > 6 else -1
     c = int(s//40); at, h = frame(c, s); fw, rt = np.array([math.sin(h), math.cos(h)]), np.array([math.cos(h), -math.sin(h)])
-    if p['k'] == 'fuel': station(chunks[c], at + rt*(-23.5 if side < 0 else 38), fw, rt)
-    if p['k'] == 'place_of_worship': mosque(chunks[c], at + rt*(min(x, -26) if side < 0 else max(x, 43)), fw)
+    if p['k'] == 'fuel': station(chunks[c].on(c, s), at + rt*(-23.5 if side < 0 else 38), fw, rt)
+    if p['k'] == 'place_of_worship': mosque(chunks[c].on(c, s), at + rt*(min(x, -26) if side < 0 else max(x, 43)), fw)
     # Public places and landmarks keep their names. Shop, fuel, food, bank and car brands become general words.
     text = p["n"].upper() if p["k"] in PUBLIC else LABEL.get(p["k"], "")
     if len(text) > 26: text = text[:26].rsplit(" ", 1)[0]

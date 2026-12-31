@@ -12,6 +12,7 @@ var _place: PanelContainer
 var _name: PanelContainer
 var _time: PanelContainer
 var _goal: PanelContainer
+var _chase: PanelContainer
 var _popup: PanelContainer
 var _popup_tween: Tween
 var _crash: Label
@@ -33,12 +34,13 @@ func _ready() -> void:
 	add_child(facts)
 	_name = UI.chip("", 19, Color(UI.INK, 0.88))
 	_time = UI.chip("", 30, Color(UI.INK, 0.88), UI.PAPER, true)
-	_goal = UI.chip("", 19, UI.SIGN, UI.INK)
+	_goal = UI.chip("", 26, UI.SIGN, UI.INK, true)
+	_chase = UI.chip("", 17, Color(UI.INK, 0.88))
 	_time.custom_minimum_size.x = 132
-	for tag: PanelContainer in [_name, _time, _goal]:
+	for tag: PanelContainer in [_goal, _time, _name, _chase]:
 		facts.add_child(tag)
 	_route_bar = RouteBar.new()
-	UI.place(_route_bar, Control.PRESET_TOP_LEFT, Rect2(26, 76, 420, 10))
+	UI.place(_route_bar, Control.PRESET_TOP_LEFT, Rect2(26, 74, 460, 40))
 	add_child(_route_bar)
 
 	_map = RouteMap.new()
@@ -82,6 +84,10 @@ func setup(route: Route) -> void:
 	_route_bar.route = route
 
 
+func show_racers(racers: Array[Racer]) -> void:
+	_route_bar.racers = racers
+
+
 func route() -> Route:
 	return _map.route
 
@@ -97,6 +103,8 @@ func show_drive(car: PlayerCar, facts: Array, distance: float) -> void:
 	UI.set_chip(_name, facts[0])
 	UI.set_chip(_time, facts[1])
 	UI.set_chip(_goal, facts[2])
+	UI.set_chip(_chase, facts[3])
+	_chase.visible = facts[3] != ""
 	_map.show_progress(maxf(distance, 0.1))
 	_route_bar.at = distance
 	_route_bar.queue_redraw()
@@ -218,6 +226,7 @@ class BendSign extends Control:
 class RouteBar extends Control:
 	var route: Route
 	var at := 0.0
+	var racers: Array[Racer] = []
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -226,10 +235,34 @@ class RouteBar extends Control:
 		if route == null:
 			return
 		var share := clampf(fposmod(at, route.length) / route.finish(), 0.0, 1.0)
-		draw_rect(Rect2(0, 3, size.x, 4), Color(UI.INK, 0.75))
-		draw_rect(Rect2(0, 3, size.x * share, 4), UI.SIGN)
+		# The hills of the route, seen from the side.
+		var low := INF
+		var high := -INF
+		for i in 93:
+			var h := route.height_at(route.finish() * i / 92.0)
+			low = minf(low, h)
+			high = maxf(high, h)
+		var back := PackedVector2Array([Vector2(0, size.y)])
+		var done := PackedVector2Array([Vector2(0, size.y)])
+		for i in 93:
+			var top := Vector2(size.x * i / 92.0, size.y - 5.0 - (size.y - 14.0) * (route.height_at(route.finish() * i / 92.0) - low) / maxf(high - low, 8.0))
+			back.append(top)
+			if i / 92.0 <= share:
+				done.append(top)
+		back.append(Vector2(size.x, size.y))
+		draw_colored_polygon(back, Color(UI.INK, 0.72))
+		if done.size() > 2:
+			done.append(Vector2(done[-1].x, size.y))
+			draw_colored_polygon(done, Color(UI.SIGN, 0.85))
 		for point in route.checkpoints:
 			var x: float = size.x * point.at / route.finish()
-			draw_rect(Rect2(x - 1.5, 0, 3, 10), UI.SIGN if point.at <= at else UI.PAPER)
-		draw_circle(Vector2(size.x * share, 5), 6.5, UI.INK)
-		draw_circle(Vector2(size.x * share, 5), 4.5, UI.PAPER)
+			draw_rect(Rect2(x - 1.0, size.y - 5, 2, 5), UI.PAPER)
+		for racer in racers:
+			if is_instance_valid(racer):
+				_dot(clampf(racer.road_position / route.finish(), 0.0, 1.0), low, high, 4.5, racer.tint)
+		_dot(share, low, high, 6.0, UI.PAPER)
+
+	func _dot(share: float, low: float, high: float, wide: float, color: Color) -> void:
+		var spot := Vector2(size.x * share, size.y - 5.0 - (size.y - 14.0) * (route.height_at(route.finish() * share) - low) / maxf(high - low, 8.0))
+		draw_circle(spot, wide + 1.8, UI.INK)
+		draw_circle(spot, wide, color)

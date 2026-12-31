@@ -1,5 +1,7 @@
 shader_type spatial;
-// One large plane that stays under the player while the grass texture moves.
+// One large plane that stays under the player while the grass texture moves. Every point takes the height of the
+// parts of the road nearest to it, a little lower, so the land rolls along with the road.
+uniform vec4 nodes[22];
 
 uniform sampler2D grass_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 origin;
@@ -8,6 +10,18 @@ uniform float heading;
 varying vec2 place;
 
 void vertex() {
+	float sum = 0.0;
+	float weight = 0.0;
+	float nearest = 1e9;
+	for (int i = 0; i < 22; i++) {
+		vec2 away = VERTEX.xz - nodes[i].xz;
+		float d = dot(away, away);
+		float w = 1.0 / (d * d + 100.0);
+		sum += nodes[i].y * w;
+		weight += w;
+		nearest = min(nearest, d);
+	}
+	VERTEX.y = sum / weight - 1.2 - 5.0 * smoothstep(140.0, 0.0, sqrt(nearest));
 	float c = cos(heading);
 	float s = sin(heading);
 	place = vec2(c * VERTEX.x + s * VERTEX.z, -s * VERTEX.x + c * VERTEX.z) + origin;

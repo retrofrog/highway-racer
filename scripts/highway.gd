@@ -14,11 +14,13 @@ const WALL_LEFT := -EDGE - VERGE_LEFT      # Kerbs you cannot drive over.
 const WALL_RIGHT := EDGE + VERGE_RIGHT
 const MEDIAN := 2.0
 const OTHER_SIDE := WALL_RIGHT + MEDIAN + EDGE       # Centre of the oncoming lanes.
+const FIELD := 112.0             # Width of the land that follows the slope of the road, on each side.
 const ROAD_WIDTH := EDGE * 2.0 + 0.4
 const CHUNK_LENGTH := Route.CHUNK
 const CHUNK_COUNT := 21
 const CHUNKS_BEHIND := 3
 const GANTRY_EVERY := 7          # One sign in each set of chunks this long.
+const FIELD_STRIP := 9           # Where those two are in the list of strips.
 const SHARP := 7.0               # Degrees per chunk that get warning signs.
 const TREES := ["TreeRound", "TreeRound", "TreePalm", "TreeRound"]
 const BOARDS := ["HATI-HATI\nDI JALAN", "ISTIRAHAT\nBILA LELAH", "PASANG\nIKLAN DI SINI", "UTAMAKAN\nKESELAMATAN", "KOPI PANAS\n24 JAM"]
@@ -29,7 +31,7 @@ const LIGHT_TEXT := Color(0.95, 0.96, 0.92)
 class Chunk:
 	var root := Node3D.new()
 	var index := -999999
-	var strips: Array[MeshInstance3D] = []       # Road, median, oncoming road, two pavements, two verges, two rows of posts.
+	var strips: Array[MeshInstance3D] = []       # Road, median, oncoming road, two pavements, two verges, two rows of posts, two fields.
 	var city: MeshInstance3D
 	var sea: MeshInstance3D
 	var props: Array[Dictionary] = []            # {node, at, basis, use}
@@ -58,6 +60,7 @@ var _places := {}                         # Chunk number to signs.
 var _ground: ShaderMaterial
 var _ground_origin := Vector2.ZERO
 var _last_distance := 0.0
+var _nodes := PackedVector4Array()        # Start of each chunk, for the ground far from the road.
 var _finish: Node3D
 var _finish_name: Label3D
 var _sea: PlaneMesh
@@ -76,6 +79,7 @@ func _ready() -> void:
 	_build_ground()
 	_make_strips()
 	_frames.resize(CHUNK_COUNT + 1)
+	_nodes.resize(CHUNK_COUNT + 1)
 	for i in CHUNK_COUNT:
 		_chunks.append(_build_chunk(i))
 	_build_finish()
@@ -90,6 +94,11 @@ func scroll_to(distance: float) -> void:
 		_frames[i + 1] = _frames[i] * Route.arc(route.curve_of(_first + i), CHUNK_LENGTH)
 	for i in range(CHUNKS_BEHIND - 1, -1, -1):
 		_frames[i] = _frames[i + 1] * Route.arc(route.curve_of(_first + i), CHUNK_LENGTH).affine_inverse()
+	var here_high := route.height_at(distance)
+	for i in CHUNK_COUNT + 1:
+		_frames[i].origin.y = route.height_at((_first + i) * CHUNK_LENGTH) - here_high
+		_nodes[i] = Vector4(_frames[i].origin.x, _frames[i].origin.y, _frames[i].origin.z, 0)
+	_ground.set_shader_parameter("nodes", _nodes)
 	for i in CHUNK_COUNT:
 		var chunk := _chunks[posmod(_first + i, CHUNK_COUNT)]
 		if chunk.index != _first + i:
@@ -109,10 +118,14 @@ func scroll_to(distance: float) -> void:
 		_finish.transform = frame_at(route.finish())
 
 
-## Centre of our lanes at a distance along the route, as seen by the player.
+## Centre of our lanes at a distance along the route, as seen by the player. Tilted with the slope.
 func frame_at(distance: float) -> Transform3D:
 	var i := clampi(floori(distance / CHUNK_LENGTH) - _first, 0, CHUNK_COUNT - 1)
-	return _frames[i] * Route.arc(route.curve_of(_first + i), distance - (_first + i) * CHUNK_LENGTH)
+	var along := distance - (_first + i) * CHUNK_LENGTH
+	var frame := _frames[i] * Route.arc(route.curve_of(_first + i), along)
+	frame.origin.y += Route._climb(route.slope_of(_first + i), along)
+	frame.basis = frame.basis * Basis(Vector3.RIGHT, atan(route.grade_at(distance)))
+	return frame
 
 
 func _meshes_of(path: String) -> Dictionary:
@@ -208,9 +221,11 @@ func _build_ground() -> void:
 	_ground.shader = load("res://shaders/ground.gdshader")
 	_ground.set_shader_parameter("grass_tex", load("res://textures/grass.png"))
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(1800, 1800)
+	plane.size = Vector2(3000, 3000)
+	plane.subdivide_width = 110
+	plane.subdivide_depth = 110
 	plane.material = _ground
-	_add_mesh(self, plane).position.y = -0.12
+	_add_mesh(self, plane).custom_aabb = AABB(Vector3(-1500, -200, -1500), Vector3(3000, 400, 3000))
 
 
 ## The five long strips that follow the road. They stay straight here; shaders bend them.
@@ -233,6 +248,10 @@ func _make_strips() -> void:
 	dirt.set_shader_parameter("grass_tex", load("res://textures/grass.png"))
 	dirt.set_shader_parameter("noise_tex", load("res://textures/puddles.png"))
 	dirt.set_shader_parameter("road_edge", EDGE)
+	# The land beside the road, at the height of the road. Further away the large plane takes over.
+	var field := ShaderMaterial.new()
+	field.shader = load("res://shaders/field.gdshader")
+	field.set_shader_parameter("grass_tex", load("res://textures/grass.png"))
 	var parts := [
 		[road, Transform3D.IDENTITY],
 		[_props.Median, Transform3D(Basis.IDENTITY, Vector3(WALL_RIGHT + MEDIAN / 2.0, 0, 0))],
@@ -243,9 +262,20 @@ func _make_strips() -> void:
 		[_verge(VERGE_RIGHT, dirt), Transform3D(Basis.IDENTITY, Vector3(EDGE + VERGE_RIGHT / 2.0, -0.03, 0))],
 		[_props.Posts, Transform3D(Basis.IDENTITY, Vector3(-EDGE - 0.45, 0, 0))],
 		[_props.Posts, Transform3D(Basis.IDENTITY, Vector3(EDGE + 0.45, 0, 0))],
+		[_field(field), Transform3D(Basis.IDENTITY, Vector3(WALL_LEFT - FIELD / 2.0, -0.11, 0))],
+		[_field(field), Transform3D(Basis.IDENTITY, Vector3(OTHER_SIDE + EDGE + FIELD / 2.0, -0.11, 0))],
 	]
 	for part: Array in parts:
 		_strips.append(_place_strip(part[0], part[1]))
+
+
+func _field(material: Material) -> PlaneMesh:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(FIELD, CHUNK_LENGTH + 0.4)
+	plane.subdivide_depth = 7
+	plane.subdivide_width = 5
+	plane.material = material
+	return plane
 
 
 func _verge(width: float, material: Material) -> PlaneMesh:
@@ -291,9 +321,9 @@ func _build_chunk(slot: int) -> Chunk:
 	for i in _strips.size():
 		var strip := _add_mesh(chunk.root, _strips[i])
 		# The bent shape reaches outside the straight one, so tell the renderer how far.
-		strip.custom_aabb = AABB(Vector3(-60, -1, -50), Vector3(140, 13, 105))
+		strip.custom_aabb = AABB(Vector3(-60, -5, -50), Vector3(140, 21, 105)) if i < FIELD_STRIP else AABB(Vector3(-150, -5, -80), Vector3(330, 11, 160))
 		chunk.strips.append(strip)
-	for i: int in [0, 2, 5, 6]:
+	for i: int in [0, 2, 5, 6, FIELD_STRIP, FIELD_STRIP + 1]:
 		chunk.strips[i].set_instance_shader_parameter("road_offset", slot * CHUNK_LENGTH)
 	chunk.city = _add_mesh(chunk.root, null)
 	chunk.sea = _add_mesh(chunk.root, _sea)
@@ -329,9 +359,16 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 	var turn := route.turn_of(index)
 	for i in _strips.size():
 		chunk.strips[i].set_instance_shader_parameter("curve", route.curve_of(index))
+		chunk.strips[i].set_instance_shader_parameter("grade", route.slope_of(index))
 	chunk.city.mesh = _city.get(number)
 	var at_sea := number * CHUNK_LENGTH >= route.sea.x and (number + 1) * CHUNK_LENGTH <= route.sea.y
 	chunk.sea.visible = at_sea
+	for i in 2:
+		chunk.strips[FIELD_STRIP + i].visible = not at_sea
+	if at_sea:
+		# The water stays level under the bridge, as high as at its lower end.
+		var low := minf(route.height_at(route.sea.x), route.height_at(route.sea.y))
+		chunk.sea.position.y = low - 5.0 - route.height_at(number * CHUNK_LENGTH)
 	var open: bool = _density[number] < 3 and not at_sea
 	for prop in chunk.props:
 		var at: Vector3 = prop.at
@@ -359,7 +396,9 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 ## Places something in a chunk. `at.z` runs from +20 (start) to -20 (end).
 func _put(node: Node3D, index: int, at: Vector3, basis_: Basis) -> void:
 	var frame := Route.arc(route.curve_of(index), CHUNK_LENGTH / 2.0 - at.z)
-	node.transform = Transform3D(frame.basis * basis_, frame * Vector3(at.x, at.y, 0))
+	var spot := frame * Vector3(at.x, at.y, 0)
+	spot.y += Route._climb(route.slope_of(index), CHUNK_LENGTH / 2.0 - at.z)
+	node.transform = Transform3D(frame.basis * basis_, spot)
 
 
 func _write_places(chunk: Chunk, number: int) -> void:

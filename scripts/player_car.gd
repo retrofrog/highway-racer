@@ -38,6 +38,10 @@ const SCRUB := 0.18              # Share of the cornering force that also slows 
 const MOST_ANGLE := 1.3          # Radians the car can point away from the road.
 const KERB_DRAG := 15.0          # Speed lost per second while scraping.
 
+const GRAVITY := 9.81
+const LIGHTEST := 0.35           # The tyres always keep this much grip, however sharp the crest.
+const HEAVIEST := 1.45
+
 const NITRO_OVER := 1.20         # Nitro goes this far past the top speed.
 const NITRO_REFILL := 0.008      # Tank refilled per second without near misses.
 const NITRO_START := 0.25        # Tank at the start of a round.
@@ -59,6 +63,10 @@ var side_velocity := 0.0
 var side_acceleration := 0.0
 var steering := 0.0              # Smoothed steering wheel, -1 to 1.
 var bend := 0.0                  # Road curvature here, set by the game.
+var grade := 0.0                 # Slope of the road here, up is positive. Set by the game.
+var hollow := 0.0                # How fast the slope changes: above 0 in a dip, below 0 over a crest. Set by the game.
+var load := 1.0                  # Weight on the wheels: 1 on a level road, more in a dip, less over a crest.
+var climb := 0.0                 # Slope the car itself stands at. Follows the road through the suspension.
 var crashed := false
 var scraping := false
 var wall_impact := 0.0           # Speed into the kerb this step, for the game to judge.
@@ -76,6 +84,8 @@ var _wheel_speed := 0.0          # How fast the steering wheel is moving.
 var _gas := 0.0                  # Gas after smoothing.
 var _tilt := Vector2.ZERO        # Body pitch and roll, on soft springs.
 var _tilt_speed := Vector2.ZERO
+var _heave := 0.0                # Body up and down on its springs.
+var _heave_speed := 0.0
 var _spin := 0.0
 var _flames: NitroFlames
 var _dust: Dust
@@ -129,6 +139,10 @@ func reset() -> void:
 	steering = 0.0
 	_wheel_speed = 0.0
 	_gas = 0.0
+	_heave = 0.0
+	_heave_speed = 0.0
+	load = 1.0
+	climb = grade
 	_tilt = Vector2.ZERO
 	_tilt_speed = Vector2.ZERO
 	heading = 0.0
@@ -150,6 +164,7 @@ func reset() -> void:
 	position = Vector3(Highway.lane_x(1), 0, 0)
 	rotation = Vector3.ZERO
 	model.rotation = Vector3.ZERO
+	model.position = Vector3.ZERO
 	model.steer_wheels(0.0)
 	model.set_braking(false)
 
@@ -162,6 +177,8 @@ func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := fa
 		_slide(delta)
 		return
 	var before := speed
+	# In a dip the road pushes back, over a crest the car floats: v squared times the change of slope.
+	load = lerpf(load, clampf(1.0 + speed * speed * hollow / GRAVITY, 0.05, 2.2), 1.0 - exp(-12.0 * delta))
 	_change_gear(delta)
 	_change_speed(delta, gas, brake)
 	pull = lerpf(pull, (speed - before) / delta, 1.0 - exp(-13.0 * delta))
@@ -188,11 +205,12 @@ func _change_speed(delta: float, gas: float, brake: float) -> void:
 			watts = car.power * _gas * lerpf(0.60, 1.0, smoothstep(2500.0, 6000.0, rpm))
 		if nitro_on:
 			watts = maxf(watts, car.power * 0.6) + car.nitro_power
-		push = minf(TRACTION, watts / (car.mass * maxf(speed, 6.0)))
+		push = minf(TRACTION * clampf(load, LIGHTEST, HEAVIEST), watts / (car.mass * maxf(speed, 6.0)))
 		if gas <= 0.0 and not nitro_on:
 			push -= ENGINE_BRAKING
 	# The last metres are gentle, so the car settles instead of stopping dead.
-	push -= (BRAKING + BRAKING_FAST * speed) * car.brakes * brake_force * lerpf(0.45, 1.0, clampf(speed / 5.0, 0.0, 1.0))
+	push -= (BRAKING + BRAKING_FAST * speed) * car.brakes * brake_force * clampf(load, LIGHTEST, 1.15) * lerpf(0.45, 1.0, clampf(speed / 5.0, 0.0, 1.0))
+	push -= GRAVITY * grade / sqrt(1.0 + grade * grade)          # Uphill costs speed, downhill gives it.
 	push -= air_drag * speed * speed / car.mass + ROLLING + maxf(0.0, absf(side_acceleration) - 8.0) * SCRUB
 	push -= rough * maxf(0.0, speed - DIRT_SPEED * (0.6 + 0.8 * car.dirt)) * DIRT_DRAG * (1.35 - car.dirt)
 	speed = clampf(speed + push * delta, 0.0, top_speed * NITRO_OVER)
@@ -220,7 +238,7 @@ func _steer(delta: float, steer: float) -> void:
 	_wheel_speed += ((steer - steering) * rate - 2.0 * _wheel_speed) * rate * delta
 	steering = clampf(steering + _wheel_speed * delta, -1.0, 1.0)
 	rough = move_toward(rough, clampf((absf(position.x) - Highway.EDGE + 0.6) / 1.2, 0.0, 1.0), delta * 8.0)
-	var grip := grip_at(speed) * lerpf(1.0, car.dirt, rough) * (1.0 - 0.07 * brake_force)
+	var grip := grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST) * lerpf(1.0, car.dirt, rough) * (1.0 - 0.07 * brake_force)
 	var turning := wheel_force(steering) * minf(grip, speed * speed / TURN_CIRCLE)
 	side_acceleration = lerpf(side_acceleration, turning, 1.0 - exp(-TYRE_LAG * delta))
 	sliding = move_toward(sliding, clampf((absf(side_acceleration) / grip - 0.6) / 0.4, 0.0, 1.0), delta * 6.0)
@@ -246,7 +264,7 @@ static func wheel_force(wheel: float) -> float:
 ## Used after the finish and by the tests, never while you drive.
 func steer_for(x: float) -> float:
 	var aim := clampf((x - position.x) / maxf(speed * 0.75, 6.0), -0.35, 0.35)
-	var force := ((aim - heading) * 4.5 + bend * speed) * speed / grip_at(speed)
+	var force := ((aim - heading) * 4.5 + bend * speed) * speed / (grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST))
 	return signf(force) * clampf((sqrt(FINE_CONTROL * FINE_CONTROL + 4.0 * (1.0 - FINE_CONTROL) * absf(force)) - FINE_CONTROL)
 		/ (2.0 * (1.0 - FINE_CONTROL)), 0.0, 1.0)
 
@@ -278,7 +296,13 @@ func _update_nitro(delta: float, wanted: bool) -> void:
 func _move_body(delta: float) -> void:
 	# Sliding tyres let the tail step out a little.
 	var tail := clampf(side_acceleration / 40.0, -1.0, 1.0) * 0.06 * sliding
-	rotation.y = -heading - tail
+	climb = lerpf(climb, grade, 1.0 - exp(-14.0 * delta))
+	basis = Basis(Vector3.RIGHT, atan(climb)) * Basis(Vector3.UP, -heading - tail)
+	# Pressed into its springs in a dip, stretched over a crest.
+	var rest := clampf(1.0 - load, -1.0, 1.0) * 0.075
+	_heave_speed += ((rest - _heave) * 110.0 - _heave_speed * 11.0) * delta
+	_heave += _heave_speed * delta
+	model.position.y = maxf(_heave, -0.075)
 	var goal := Vector2(clampf(pull, -26.0, 12.0) * 0.0030, 0.042 * tanh(side_acceleration / 22.0))
 	_tilt_speed += ((goal - _tilt) * 100.0 - _tilt_speed * 15.0) * delta
 	_tilt += _tilt_speed * delta
@@ -309,7 +333,7 @@ func _slide(delta: float) -> void:
 	_spin = move_toward(_spin, 0.0, 3.0 * delta)
 	position.x += side_velocity * delta
 	side_velocity = move_toward(side_velocity, 0.0, 8.0 * delta)
-	rotation.y += _spin * delta
+	basis = basis * Basis(Vector3.UP, _spin * delta)
 	_hit_kerb(0.0)
 
 

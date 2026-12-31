@@ -27,7 +27,7 @@ func update(delta: float, player: PlayerCar, camera: Camera3D) -> void:
 	var turned := angle_difference(_last_yaw, yaw) / maxf(delta, 0.001)
 	_last_yaw = yaw
 	# The world comes towards us along the road; the camera may look a little aside.
-	var moved := camera.basis.inverse() * Vector3(-sin(player.heading), 0, cos(player.heading)) * player.speed * EXPOSURE
+	var moved := camera.basis.inverse() * Vector3(-sin(player.heading), -player.climb, cos(player.heading)) * player.speed * EXPOSURE
 	_look.set_shader_parameter("step_back", moved)
 	_look.set_shader_parameter("turn", clampf(turned, -1.5, 1.5) * EXPOSURE)
 	_look.set_shader_parameter("tall", player.model.size.y + 0.5)
