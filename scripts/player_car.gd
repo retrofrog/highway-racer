@@ -1,0 +1,328 @@
+class_name PlayerCar
+extends Node3D
+## The player's car. Speeds are in metres per second (1 m/s = 3.6 km/h).
+## Speed follows engine power against air drag, so the last 50 km/h take a long, clear road.
+## These are the numbers to change when tuning how the car feels.
+
+const START_SPEED := 16.0
+const TOP_SPEED := 78.0          # 280 km/h. What cameras, blur and sounds treat as fast, for every car.
+const ROLLING := 0.12
+const TRACTION := 12.0           # Most acceleration the tyres can give.
+const BRAKING := 17.0            # Braking when slow...
+const BRAKING_FAST := 0.12       # ...plus this much per m/s, because air presses the car down.
+# The brakes take hold at once, but build up to full force and let go over a tenth of a second, so nothing jerks.
+const BRAKE_BITE := 15.0         # Up to BRAKE_FIRST of the force, per second...
+const BRAKE_FIRST := 0.6
+const BRAKE_BUILD := 5.5         # ...and the rest of it.
+const BRAKE_RELEASE := 8.0
+const GAS_RETURN := 7.0          # How fast the engine comes back after lifting off.
+const ENGINE_BRAKING := 1.8
+const GEARS := [0.20, 0.33, 0.49, 0.66, 0.84, 1.08]     # Top of each gear as a share of the top speed.
+const MAX_RPM := 7000.0
+const IDLE_RPM := 950.0
+const SHIFT_TIME := 0.12         # Pulling power is gone while changing gear.
+
+## Steering. The car has its own direction: if you do not turn the wheel, it leaves the road in a bend.
+## Steering turns the car itself, like a real one. Nothing follows the road for you: wheel straight means
+## the car goes straight on, whatever the road does.
+const DIRT_DRAG := 0.30          # Off-road slows you down, more the faster you go.
+const DIRT_SPEED := 26.0         # Below this (94 km/h) dirt does not slow you.
+const TURN_CIRCLE := 9.0         # Metres, at walking pace.
+## The wheel moves like something with weight: it starts and ends softly, without overshooting. Higher is quicker.
+const STEER_IN := Vector2(23.0, 16.5)    # Turning in, slow and at top speed.
+const STEER_OUT := Vector2(27.0, 21.0)   # Coming back or reversing.
+const TYRE_LAG := 14.0                   # How quickly the tyres build up sideways force.
+const FINE_CONTROL := 0.45       # 0..1. Lower makes small steering movements gentler.
+const STEADY := 0.7              # Damps the last few degrees with the wheel free. Too weak to take a bend. 0 = off.
+const SCRUB := 0.18              # Share of the cornering force that also slows the car.
+const MOST_ANGLE := 1.3          # Radians the car can point away from the road.
+const KERB_DRAG := 15.0          # Speed lost per second while scraping.
+
+const NITRO_OVER := 1.20         # Nitro goes this far past the top speed.
+const NITRO_REFILL := 0.008      # Tank refilled per second without near misses.
+const NITRO_START := 0.25        # Tank at the start of a round.
+const NITRO_MINIMUM := 0.08      # Needed to fire it up.
+
+## The chosen car: see Cars.stats().
+var car := Cars.stats("sedan", {})
+var _shown := -1                 # What show_from() did last.
+var top_speed := 60.0             # m/s
+var air_drag := 0.5               # Newtons per (m/s) squared, set so that drag equals power at top speed.
+var speed := START_SPEED
+var gear := 0
+var rpm := IDLE_RPM
+var heading := 0.0               # Angle to the road in radians, right is positive.
+var sliding := 0.0               # How far past the grip limit the tyres are, 0 to 1.
+var rough := 0.0                 # 0 on asphalt, 1 with all wheels off the road.
+var travelled := 0.0             # Metres gained along the road in the last step.
+var side_velocity := 0.0
+var side_acceleration := 0.0
+var steering := 0.0              # Smoothed steering wheel, -1 to 1.
+var bend := 0.0                  # Road curvature here, set by the game.
+var crashed := false
+var scraping := false
+var wall_impact := 0.0           # Speed into the kerb this step, for the game to judge.
+var model: CarModel
+var cockpit: Cockpit
+var nitro := NITRO_START          # Tank, 0 to 1.
+var nitro_on := false
+var boost := 0.0                 # Smoothed nitro strength for camera, flames and sound.
+var throttle := 0.0
+var braking := 0.0
+var pull := 0.0                  # Forward acceleration, for the driver's head.
+var brake_force := 0.0           # What the brakes are doing now, 0 to 1.
+var _shifting := 0.0
+var _wheel_speed := 0.0          # How fast the steering wheel is moving.
+var _gas := 0.0                  # Gas after smoothing.
+var _tilt := Vector2.ZERO        # Body pitch and roll, on soft springs.
+var _tilt_speed := Vector2.ZERO
+var _spin := 0.0
+var _flames: NitroFlames
+var _dust: Dust
+
+
+func _ready() -> void:
+	_flames = NitroFlames.new()
+	add_child(_flames)
+	_dust = Dust.new()
+	add_child(_dust)
+	cockpit = Cockpit.new()
+	set_car("sedan", {})
+
+
+## Swaps the car: looks, engine, tyres and seat height.
+func set_car(id: String, levels: Dictionary) -> void:
+	if model:
+		if cockpit.get_parent():
+			model.remove_child(cockpit)
+		model.free()
+	car = Cars.stats(id, levels)
+	top_speed = car.top / 3.6
+	air_drag = (car.power / top_speed - car.mass * ROLLING) / (top_speed * top_speed)
+	model = CarModel.create(id, car.color)
+	add_child(model)
+	model.add_child(cockpit)
+	cockpit.position.y = car.seat
+	cockpit.set_car(id, car.color)
+	_flames.position = Vector3(0, 0.0 if car.seat == 0.0 else 0.1, model.size.z / 2.0 - 2.25)
+	_dust.position.z = model.size.z / 2.0
+	_shown = -1
+	show_from(false, true)
+
+
+## From inside the car the outside only casts a shadow.
+func show_from(seat: bool, body: bool) -> void:
+	var wanted := int(seat) * 2 + int(body)
+	if wanted == _shown:
+		return
+	_shown = wanted
+	cockpit.show_view(seat)
+	model.set_shadow_only(not body)
+
+
+func reset() -> void:
+	speed = START_SPEED
+	gear = 0
+	_shifting = 0.0
+	side_velocity = 0.0
+	side_acceleration = 0.0
+	steering = 0.0
+	_wheel_speed = 0.0
+	_gas = 0.0
+	_tilt = Vector2.ZERO
+	_tilt_speed = Vector2.ZERO
+	heading = 0.0
+	sliding = 0.0
+	rough = 0.0
+	brake_force = 0.0
+	pull = 0.0
+	crashed = false
+	if _dust:
+		_dust.emitting = false
+	scraping = false
+	nitro = NITRO_START
+	nitro_on = false
+	boost = 0.0
+	throttle = 0.0
+	braking = 0.0
+	_flames.show_boost(0.0)
+	_spin = 0.0
+	position = Vector3(Highway.lane_x(1), 0, 0)
+	rotation = Vector3.ZERO
+	model.rotation = Vector3.ZERO
+	model.steer_wheels(0.0)
+	model.set_braking(false)
+
+
+func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := false) -> void:
+	throttle = 0.0 if crashed else gas
+	braking = 1.0 if crashed else brake
+	_update_nitro(delta, use_nitro and brake <= 0.0 and not crashed)
+	if crashed:
+		_slide(delta)
+		return
+	var before := speed
+	_change_gear(delta)
+	_change_speed(delta, gas, brake)
+	pull = lerpf(pull, (speed - before) / delta, 1.0 - exp(-13.0 * delta))
+	_steer(delta, steer)
+	_hit_kerb(delta)
+	model.set_braking(brake > 0.0)
+	model.roll_wheels(speed * delta)
+	_dust.show_dirt(rough, speed)
+	_move_body(delta)
+	cockpit.drive(delta, self)
+
+
+func _change_speed(delta: float, gas: float, brake: float) -> void:
+	var push := 0.0
+	if brake > brake_force:
+		brake_force = move_toward(brake_force, brake, (BRAKE_BITE if brake_force < BRAKE_FIRST else BRAKE_BUILD) * delta)
+	else:
+		brake_force = move_toward(brake_force, brake, BRAKE_RELEASE * delta)
+	_gas = 0.0 if brake > 0.0 else move_toward(_gas, gas, GAS_RETURN * delta)
+	if brake <= 0.0:
+		var watts := 0.0
+		if _shifting <= 0.0:
+			# Weak at low revs, full power near the top of each gear.
+			watts = car.power * _gas * lerpf(0.60, 1.0, smoothstep(2500.0, 6000.0, rpm))
+		if nitro_on:
+			watts = maxf(watts, car.power * 0.6) + car.nitro_power
+		push = minf(TRACTION, watts / (car.mass * maxf(speed, 6.0)))
+		if gas <= 0.0 and not nitro_on:
+			push -= ENGINE_BRAKING
+	# The last metres are gentle, so the car settles instead of stopping dead.
+	push -= (BRAKING + BRAKING_FAST * speed) * car.brakes * brake_force * lerpf(0.45, 1.0, clampf(speed / 5.0, 0.0, 1.0))
+	push -= air_drag * speed * speed / car.mass + ROLLING + maxf(0.0, absf(side_acceleration) - 8.0) * SCRUB
+	push -= rough * maxf(0.0, speed - DIRT_SPEED * (0.6 + 0.8 * car.dirt)) * DIRT_DRAG * (1.35 - car.dirt)
+	speed = clampf(speed + push * delta, 0.0, top_speed * NITRO_OVER)
+
+
+func _change_gear(delta: float) -> void:
+	_shifting = maxf(0.0, _shifting - delta)
+	var before := gear
+	while gear < GEARS.size() - 1 and speed > GEARS[gear] * top_speed * 0.96:
+		gear += 1
+	while gear > 0 and speed < GEARS[gear - 1] * top_speed * 0.80:
+		gear -= 1
+	if gear > before:
+		_shifting = SHIFT_TIME
+	var wanted := maxf(IDLE_RPM, speed / (GEARS[gear] * top_speed) * MAX_RPM)
+	rpm = lerpf(rpm, wanted, 1.0 - exp(-delta * 13.0))
+
+
+## The wheel sets how tightly the car turns, up to what the tyres can hold.
+func _steer(delta: float, steer: float) -> void:
+	var fast := clampf(speed / TOP_SPEED, 0.0, 1.0)
+	var easing := absf(steer) < absf(steering) or steer * steering < 0.0
+	var rate := lerpf(STEER_OUT.x, STEER_OUT.y, fast) if easing else lerpf(STEER_IN.x, STEER_IN.y, fast)
+	rate *= sqrt(car.steer)
+	_wheel_speed += ((steer - steering) * rate - 2.0 * _wheel_speed) * rate * delta
+	steering = clampf(steering + _wheel_speed * delta, -1.0, 1.0)
+	rough = move_toward(rough, clampf((absf(position.x) - Highway.EDGE + 0.6) / 1.2, 0.0, 1.0), delta * 8.0)
+	var grip := grip_at(speed) * lerpf(1.0, car.dirt, rough) * (1.0 - 0.07 * brake_force)
+	var turning := wheel_force(steering) * minf(grip, speed * speed / TURN_CIRCLE)
+	side_acceleration = lerpf(side_acceleration, turning, 1.0 - exp(-TYRE_LAG * delta))
+	sliding = move_toward(sliding, clampf((absf(side_acceleration) / grip - 0.6) / 0.4, 0.0, 1.0), delta * 6.0)
+	# Metres gained along the middle of the road: less when pointing sideways, more on the inside of a bend.
+	travelled = speed * cos(heading) * delta / maxf(0.4, 1.0 - bend * position.x)
+	heading += side_acceleration / maxf(speed, 3.0) * delta - bend * travelled
+	heading -= clampf(heading, -0.03, 0.03) * STEADY * (1.0 - absf(steering)) * delta
+	heading = clampf(heading, -MOST_ANGLE, MOST_ANGLE)
+	side_velocity = speed * sin(heading)
+	position.x += side_velocity * delta
+
+
+func grip_at(at_speed: float) -> float:
+	return car.grip + car.grip_fast * at_speed
+
+
+## Share of the grip used for a wheel position: gentle around the middle, all of it at full lock.
+static func wheel_force(wheel: float) -> float:
+	return wheel * (FINE_CONTROL + (1.0 - FINE_CONTROL) * absf(wheel))
+
+
+## The wheel position a good driver would use to reach a line across the road, taking the bend into account.
+## Used after the finish and by the tests, never while you drive.
+func steer_for(x: float) -> float:
+	var aim := clampf((x - position.x) / maxf(speed * 0.75, 6.0), -0.35, 0.35)
+	var force := ((aim - heading) * 4.5 + bend * speed) * speed / grip_at(speed)
+	return signf(force) * clampf((sqrt(FINE_CONTROL * FINE_CONTROL + 4.0 * (1.0 - FINE_CONTROL) * absf(force)) - FINE_CONTROL)
+		/ (2.0 * (1.0 - FINE_CONTROL)), 0.0, 1.0)
+
+
+## Highest speed at which full steering still holds a bend. Above the top speed of the car for every bend
+## in the game, so only nitro can make you too fast.
+func hold_speed(curve: float) -> float:
+	var k := maxf(absf(curve), 0.0001)
+	var slow: float = car.grip * 0.9
+	var fast: float = car.grip_fast * 0.9
+	return (fast + sqrt(fast * fast + 4.0 * k * slow)) / (2.0 * k)
+
+
+func add_nitro(amount: float) -> void:
+	nitro = minf(1.0, nitro + amount)
+
+
+func _update_nitro(delta: float, wanted: bool) -> void:
+	nitro_on = wanted and nitro > (0.0 if nitro_on else NITRO_MINIMUM)
+	if nitro_on:
+		nitro = maxf(0.0, nitro - delta / car.nitro)
+	elif not crashed:
+		add_nitro(NITRO_REFILL * delta)
+	boost = move_toward(boost, 1.0 if nitro_on else 0.0, delta * (6.0 if nitro_on else 2.5))
+	_flames.show_boost(boost if nitro_on else 0.0)
+
+
+## The car points where it is going, leans with the forces and dives under braking.
+func _move_body(delta: float) -> void:
+	# Sliding tyres let the tail step out a little.
+	var tail := clampf(side_acceleration / 40.0, -1.0, 1.0) * 0.06 * sliding
+	rotation.y = -heading - tail
+	var goal := Vector2(clampf(pull, -26.0, 12.0) * 0.0030, 0.042 * tanh(side_acceleration / 22.0))
+	_tilt_speed += ((goal - _tilt) * 100.0 - _tilt_speed * 15.0) * delta
+	_tilt += _tilt_speed * delta
+	model.rotation.x = _tilt.x
+	model.rotation.z = _tilt.y
+	model.steer_wheels(steering * lerpf(0.45, 0.10, clampf(speed / TOP_SPEED, 0.0, 1.0)))
+
+
+## A knock that does not end the run: lose some speed and get pushed sideways.
+func bump(new_speed: float, push: float) -> void:
+	speed = clampf(new_speed, 0.0, speed)
+	heading = asin(clampf(push / maxf(speed, 4.0), -0.12, 0.12))
+	side_velocity = push
+	side_acceleration = 0.0
+
+
+func crash(impact: float) -> void:
+	crashed = true
+	rough = 0.0
+	speed *= 0.55
+	_spin = clampf(impact * 0.12, 1.0, 6.0) * (1.0 if side_velocity >= 0.0 else -1.0)
+	model.set_braking(true)
+
+
+func _slide(delta: float) -> void:
+	travelled = speed * delta
+	speed = move_toward(speed, 0.0, 24.0 * delta)
+	_spin = move_toward(_spin, 0.0, 3.0 * delta)
+	position.x += side_velocity * delta
+	side_velocity = move_toward(side_velocity, 0.0, 8.0 * delta)
+	rotation.y += _spin * delta
+	_hit_kerb(0.0)
+
+
+func _hit_kerb(delta: float) -> void:
+	var low := Highway.WALL_LEFT + model.size.x / 2.0
+	var high := Highway.WALL_RIGHT - model.size.x / 2.0
+	var touching := position.x <= low or position.x >= high
+	wall_impact = absf(side_velocity) if touching and not scraping else 0.0
+	scraping = touching
+	if scraping:
+		position.x = clampf(position.x, low, high)
+		if heading * position.x > 0.0:
+			heading = 0.0
+		side_velocity = 0.0
+		if speed > 12.0:
+			speed = maxf(12.0, speed - KERB_DRAG * delta)

@@ -1,0 +1,41 @@
+class_name Maps
+extends RefCounted
+## The routes, from data/maps.json. Each is a real road; they open one after another.
+
+const MEDALS := ["", "BRONZE", "SILVER", "GOLD"]
+const MEDAL_SPEED := [0.0, 27.0, 34.0, 41.0]     # Average m/s needed over the whole route.
+const MEDAL_PAY := [1.0, 1.15, 1.4, 1.8]
+
+static var _list: Array = []
+static var _lengths := {}
+
+
+static func all() -> Array:
+	if _list.is_empty():
+		_list = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps.json"))
+	return _list
+
+
+static func find(id: String) -> Dictionary:
+	for info: Dictionary in all():
+		if info.id == id:
+			return info
+	return all()[0]
+
+
+static func length_of(id: String) -> float:
+	if not _lengths.has(id):
+		_lengths[id] = Route.new(id).finish()
+	return _lengths[id]
+
+
+## Longest time in seconds for a medal: 1 bronze, 2 silver, 3 gold.
+static func medal_time(id: String, medal: int) -> float:
+	return length_of(id) / MEDAL_SPEED[medal]
+
+
+static func medal_for(id: String, time: float) -> int:
+	for medal in [3, 2, 1]:
+		if time > 0.0 and time <= medal_time(id, medal):
+			return medal
+	return 0

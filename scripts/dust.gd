@@ -1,0 +1,49 @@
+class_name Dust
+extends CPUParticles3D
+## Dirt thrown up by the rear wheels off the road.
+
+func _ready() -> void:
+	position = Vector3(0, 0.15, 2.3)
+	amount = 70
+	lifetime = 0.9
+	local_coords = true          # The road moves past, not the car, so dust is given the road's speed.
+	emitting = false
+	emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	emission_box_extents = Vector3(0.95, 0.1, 0.2)
+	direction = Vector3(0, 0.25, 1)
+	spread = 14.0
+	gravity = Vector3(0, 0.6, 0)
+	scale_amount_min = 1.0
+	scale_amount_max = 2.2
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 1.0))
+	scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.55, 0.43, 0.30, 0.60))
+	fade.set_color(1, Color(0.62, 0.52, 0.40, 0.0))
+	color_ramp = fade
+	var spot := GradientTexture2D.new()
+	spot.fill = GradientTexture2D.FILL_RADIAL
+	spot.fill_from = Vector2(0.5, 0.5)
+	spot.fill_to = Vector2(0.5, 0.0)
+	spot.gradient = Gradient.new()
+	spot.gradient.set_color(0, Color.WHITE)
+	spot.gradient.set_color(1, Color(1, 1, 1, 0))
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = spot
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.billboard_keep_scale = true      # Without this, unused particles show as a black disc.
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.1, 1.1)
+	quad.material = material
+	mesh = quad
+
+
+func show_dirt(rough: float, speed: float) -> void:
+	emitting = rough > 0.3 and speed > 5.0
+	initial_velocity_min = speed * 0.08
+	initial_velocity_max = speed * 0.30

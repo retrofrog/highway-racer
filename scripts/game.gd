@@ -1,0 +1,507 @@
+class_name Game
+extends Node3D
+## Runs the game: menus, the two modes, crashing, checkpoints and records.
+##   Journey: one map of the campaign as fast as possible. A crash sends you back to the last checkpoint.
+##   Endless: one life on the chosen map, as far as you can. The route starts over after its end.
+## Both pay money for new cars and upgrades; see Career.
+
+enum State { READY, DRIVING, PAUSED, CRASHED, FINISHED }
+enum Mode { JOURNEY, ENDLESS }
+
+const NEAR_MISS_GAP := 0.9        # Metres between the two cars.
+const NEAR_MISS_CLOSING := 8.0    # Only counts when clearly faster than the other car.
+const CRASH_MENU_DELAY := 1.6     # R or Enter retries at once, before the menu shows.
+# What ends a run. Speeds are in metres per second.
+const HARD_REAR := 14.0           # Running into the back of a vehicle this much faster than it (50 km/h).
+const HARD_SWERVE := 8.0          # Swerving into the side of a vehicle this fast. Slower rubs only cost speed.
+const HARD_WALL := 6.0            # Speed straight into the kerb or median...
+const WALL_SPEED := 22.0          # ...while driving at least this fast (80 km/h).
+const BIKE_SLOWDOWN := 0.72       # Speed kept after hitting a motorbike.
+const LOOK_AHEAD := 32.0          # Metres; where the camera looks in bends.
+const MENU_SPEED := 14.0
+
+var state := State.READY
+var mode := Mode.JOURNEY
+var distance := 0.0
+var time := 0.0
+var near_misses := 0
+var bikes_hit := 0
+var rubs := 0                     # Soft touches with other vehicles.
+var crashes := 0
+var checkpoint := 0
+var scores: Scores
+var career: Career
+var _paid := {}                  # What the last run earned, for the result screen.
+var manual := false              # Tests set this and call simulate() themselves.
+var _end_time := 0.0
+var _final_distance := 0.0
+var _record := false
+
+@onready var world: Node3D = $World
+@onready var highway: Highway = $World/Highway
+@onready var traffic: Traffic = $World/Traffic
+@onready var oncoming: OncomingTraffic = $World/Oncoming
+@onready var player: PlayerCar = $World/Player
+@onready var camera: ChaseCamera = $World/Camera
+@onready var hud: Hud = $HUD
+@onready var audio: GameAudio = $Audio
+@onready var menu: GameMenu = $Menu
+@onready var sound_menu: SoundMenu = $SoundMenu
+@onready var career_menu: CareerMenu = $CareerMenu
+@onready var scenery: Scenery = $Scenery
+
+
+func _ready() -> void:
+	Controls.register()
+	Controls.load_settings()
+	Input.joy_connection_changed.connect(_on_pad)
+	scores = Scores.new()
+	career = Career.new()
+	_adopt_old_time()
+	menu.setup(highway.route)
+	career_menu.setup(career)
+	career_menu.closed.connect(show_main_menu)
+	career_menu.start_map.connect(_start_map)
+	career_menu.show_map.connect(load_map)
+	career_menu.show_car.connect(_preview_car)
+	sound_menu.setup(audio)
+	sound_menu.closed.connect(_on_sound_closed)
+	show_main_menu()
+
+
+## Loads a map with its weather. Does nothing if it is already there.
+func load_map(id: String) -> void:
+	var info := Maps.find(id)
+	if highway.map.id != id or hud.route() != highway.route:
+		highway.load_map(info)
+		hud.setup(highway.route)
+		scenery.apply(info, highway, $Environment.environment, $Sun, player)
+		traffic.level = info.traffic
+		audio.raining = Scenery.THEMES[info.theme].get("rain", false)
+	distance = 0.0
+	_place_world()
+	oncoming.update(0.0, distance, highway)
+
+
+func use_car(id: String) -> void:
+	player.set_car(id, career.garage.get(id, {}))
+	audio.set_car(id)
+
+
+func show_main_menu() -> void:
+	audio.music.play_song("menu")
+	camera.showing_garage = false
+	state = State.READY
+	highway.endless = true
+	traffic.clear()
+	load_map(career.map)
+	use_car(career.car)
+	player.reset()
+	var info := highway.map
+	var medals := 0
+	for each: Dictionary in Maps.all():
+		medals += int(career.medal(each.id) > 0)
+	menu.open_main([
+		["Campaign", _open_career.bind(true)],
+		["Garage", _open_career.bind(false)],
+		["Endless", new_round.bind(Mode.ENDLESS)],
+		["Settings", sound_menu.open],
+		["Quit", get_tree().quit],
+	], [["%d / %d MEDALS" % [medals, Maps.all().size()], UI.INK, UI.PAPER], [Cars.money(career.money), UI.SIGN, UI.INK]],
+		Cars.LIST[career.car].name, "%s     Endless best %.1f km" % [info.route, scores.endless_distance / 1000.0])
+	camera.show_off(player, highway.frame_at(LOOK_AHEAD).origin)
+
+
+func _open_career(maps: bool) -> void:
+	camera.showing_garage = not maps
+	menu.close()
+	if maps:
+		career_menu.open_maps()
+	else:
+		career_menu.open_garage()
+
+
+func _start_map(id: String) -> void:
+	career.choose_map(id)
+	career_menu.is_open = false
+	career_menu.visible = false
+	load_map(id)
+	use_car(career.car)
+	new_round(Mode.JOURNEY)
+
+
+func _preview_car(id: String) -> void:
+	use_car(id)
+	player.reset()
+
+
+## The best time from before the campaign existed counts for the first map.
+func _adopt_old_time() -> void:
+	if scores.journey_time > 0.0 and career.times.is_empty():
+		career.times["surabaya"] = scores.journey_time
+		career.save()
+
+
+func new_round(new_mode := Mode.ENDLESS) -> void:
+	mode = new_mode
+	time = 0.0
+	near_misses = 0
+	bikes_hit = 0
+	rubs = 0
+	crashes = 0
+	checkpoint = 0
+	_record = false
+	_paid = {}
+	highway.endless = mode == Mode.ENDLESS
+	audio.music.play_song(highway.map.id)
+	_show_song()
+	_start_from(0.0)
+	if mode == Mode.JOURNEY:
+		hud.show_popup("%s  -  %s  %.1f km" % [highway.map.from, highway.map.to, highway.route.finish() / 1000.0], UI.SIGN, 2.5)
+
+
+## Carries on from the last checkpoint. The clock keeps the time already used.
+func continue_journey() -> void:
+	_start_from(highway.route.checkpoints[checkpoint].at)
+
+
+func _start_from(at: float) -> void:
+	distance = at
+	_end_time = 0.0
+	player.reset()
+	traffic.reset(at)
+	_place_world()
+	camera.snap_to(player, _road_ahead())
+	state = State.DRIVING
+	hud.show_crash(false)
+	menu.close()
+	_update_hud()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.DRIVING and not manual:
+		_toggle_pause()
+
+
+func _show_song() -> void:
+	if audio.music.title != "":
+		hud.show_popup(audio.music.title.left(44), UI.PAPER, 2.0)
+
+
+## Runs before any button sees the event.
+func _input(event: InputEvent) -> void:
+	if Controls.notice(event):
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if Controls.pad_used else Input.MOUSE_MODE_VISIBLE
+		UI.refresh_keys(get_tree())
+	if (event is InputEventJoypadButton or event is InputEventKey) and event.is_pressed() and get_viewport().gui_get_focus_owner() == null:
+		if career_menu.is_open:
+			career_menu.focus_first()
+		elif menu.visible and not sound_menu.is_open:
+			menu.focus_first()
+
+
+## A gamepad that loses its battery or cable must not cost you the run.
+func _on_pad(device: int, connected: bool) -> void:
+	if not connected and Controls.pad_used and device == Controls.pad:
+		if state == State.DRIVING:
+			_toggle_pause()
+	elif connected and state == State.DRIVING:
+		hud.show_popup("CONTROLLER CONNECTED", UI.NITRO, 1.2)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("mute"):
+		audio.toggle_mute()
+		sound_menu.sync_mute()
+	elif sound_menu.is_open or career_menu.is_open:
+		return
+	elif event.is_action_pressed("sound_menu"):
+		if state == State.DRIVING:
+			_toggle_pause()
+		if menu.visible:
+			sound_menu.open()
+	elif event.is_action_pressed("pause") or (state == State.PAUSED and event.is_action_pressed("ui_cancel")):
+		_toggle_pause()
+	elif event.is_action_pressed("horn") and state == State.DRIVING and not event.is_echo():
+		audio.play("horn", -8.0)
+		traffic.honk(distance, player)
+	elif event.is_action_pressed("next_song") and state == State.DRIVING:
+		if audio.music.title != "" and audio.music.play_next():
+			_show_song()
+	elif event.is_action_pressed("view") and state != State.READY:
+		var label := camera.next_view()
+		hud.show_popup(label, UI.PAPER, 0.7)
+	elif event.is_action_pressed("restart") and not event.is_echo():
+		if state == State.CRASHED and _end_time > 0.3:
+			_retry()
+
+
+func _process(delta: float) -> void:
+	if not manual:
+		_advance(minf(delta, 0.1))
+	audio.update(delta, player, state)
+	Controls.feel(delta, player, state == State.DRIVING)
+	hud.visible = state != State.READY and not sound_menu.is_open and not menu.visible
+	menu.layer = -1 if sound_menu.is_open else 1
+
+
+## Runs once per drawn frame, not at a fixed 60 per second, so keys act at once and motion is smooth.
+## Slow frames are split up to keep the physics stable.
+func _advance(delta: float) -> void:
+	if state == State.READY:
+		_cruise(delta)
+	elif state != State.PAUSED:
+		var steps := ceili(delta * 70.0)
+		var wheel := Controls.steering(delta)
+		for i in steps:
+			simulate(delta / steps, Input.get_action_strength("accelerate"), Input.get_action_strength("brake"),
+				wheel, Input.is_action_pressed("nitro"))
+
+
+## One step of the game. Tests call this directly with made-up input.
+func simulate(delta: float, throttle: float, brake: float, steer: float, nitro := false) -> void:
+	if state == State.FINISHED:
+		throttle = 0.0
+		brake = 0.35
+		steer = player.steer_for(0.0)
+		nitro = false
+	var was_boosting := player.nitro_on
+	player.bend = highway.route.bend_at(distance)
+	player.drive(delta, throttle, brake, steer, nitro)
+	if player.nitro_on and not was_boosting:
+		audio.play("nitro_start", -7.0)
+		camera.add_shake(0.08)
+		Controls.bump(0.7, 0.35, 0.22)
+	distance += player.travelled
+	traffic.update(delta, distance, player)
+	oncoming.update(delta, distance, highway)
+	_place_world()
+	var overtakes := traffic.take_overtakes(player)
+	if state == State.DRIVING:
+		time += delta
+		var hit := traffic.find_hit(player)
+		if hit:
+			_touch(hit)
+		elif player.wall_impact > 0.0:
+			_touch_wall()
+		if state == State.DRIVING:
+			for overtake in overtakes:
+				_overtook(overtake)
+			if mode == Mode.JOURNEY:
+				_check_progress()
+	else:
+		_end_time += delta
+		if not menu.visible and not sound_menu.is_open and _end_time > (CRASH_MENU_DELAY if state == State.CRASHED else 2.0):
+			_show_result()
+	camera.follow(delta, player, _road_ahead())
+	_update_hud()
+	_show_next_bend()
+
+
+## The car rolls along on its own behind the main menu.
+func _cruise(delta: float) -> void:
+	distance += MENU_SPEED * delta
+	oncoming.update(delta, distance, highway)
+	player.model.roll_wheels(MENU_SPEED * delta)
+	_place_world()
+	camera.show_off(player, highway.frame_at(distance + LOOK_AHEAD).origin)
+
+
+func _place_world() -> void:
+	highway.scroll_to(distance)
+	traffic.show_on(highway)
+	# Turn everything to the real compass bearing, so the sun stays in the west.
+	world.rotation.y = -deg_to_rad(highway.route.bearing_at(distance))
+
+
+func _road_ahead() -> Vector3:
+	return highway.frame_at(distance + LOOK_AHEAD).origin
+
+
+func _update_hud() -> void:
+	var shown := distance if state == State.DRIVING or state == State.PAUSED else _final_distance
+	var facts := []
+	if mode == Mode.JOURNEY:
+		facts = ["%s   %.1f KM LEFT" % [highway.map.name, maxf(highway.route.finish() - shown, 0.0) / 1000.0], Scores.clock(time), _medal_line()]
+	else:
+		facts = ["ENDLESS   %s" % Scores.clock(time), "%.2f KM" % (shown / 1000.0), "BEST  %.2f KM" % (scores.endless_distance / 1000.0)]
+	hud.show_drive(player, facts, shown)
+	player.cockpit.update_screen(get_process_delta_time(), highway.route, shown, highway.route.checkpoints[highway.route.checkpoint_before(fposmod(shown, highway.route.length))].name)
+
+
+## Points out the next bend, about two seconds ahead. Red only when nitro has made you too fast to hold it.
+func _show_next_bend() -> void:
+	var sharpest := 0.0
+	if state == State.DRIVING:
+		for metres in range(0, int(player.speed * 2.2) + 20, 10):
+			var curve := highway.route.bend_at(distance + metres)
+			if absf(curve) > absf(sharpest):
+				sharpest = curve
+	if absf(sharpest) < 1.0 / 320.0:
+		sharpest = 0.0
+	hud.show_bend(sharpest, sharpest != 0.0 and player.speed > player.hold_speed(sharpest))
+
+
+func _check_progress() -> void:
+	var reached := highway.route.checkpoint_before(distance)
+	if reached <= checkpoint:
+		return
+	checkpoint = reached
+	if distance >= highway.route.finish():
+		state = State.FINISHED
+		_final_distance = highway.route.finish()
+		_paid = career.finish(highway.map.id, time, crashes, near_misses)
+		_record = _paid.record
+		audio.play("medal" if _paid.medal > 0 else "finish", -7.0)
+		hud.show_popup("%s  -  FINISH!" % highway.map.to, UI.SIGN, 3.0)
+	else:
+		audio.play("checkpoint", -10.0)
+		hud.show_popup("%s" % highway.route.checkpoints[reached].name, UI.SIGN, 1.6)
+
+
+func _overtook(overtake: Dictionary) -> void:
+	var gap: float = overtake.gap
+	var closing: float = overtake.closing
+	var side := signf(overtake.vehicle.position.x - player.position.x)
+	audio.play_pass(side, gap, closing)
+	if gap < NEAR_MISS_GAP and closing > NEAR_MISS_CLOSING:
+		near_misses += 1
+		# The closer the pass, the bigger the refill: 16% to 30% of the tank.
+		player.add_nitro(0.16 + 0.14 * clampf(1.0 - gap / NEAR_MISS_GAP, 0.0, 1.0))
+		hud.show_near_miss(gap)
+		audio.near_miss(side)
+		Controls.bump(0.45, 0.0, 0.09)
+
+
+## Decides what a contact with traffic does: motorbikes only slow you down, soft touches bounce, hard hits end the run.
+func _touch(hit: TrafficVehicle) -> void:
+	var side := signf(hit.position.x - player.position.x)
+	if side == 0.0:
+		side = 1.0
+	var closing := player.speed - hit.speed
+	if hit.kind == "motorbike":
+		bikes_hit += 1
+		traffic.knock_over(hit, side, player.speed)
+		player.bump(player.speed * BIKE_SLOWDOWN, player.side_velocity * 0.5)
+		audio.play("crash", -13.0, 1.5, side)
+		camera.add_shake(0.22)
+		Controls.bump(0.7, 0.8, 0.28)
+		hud.show_popup("MOTORBIKE HIT", UI.RED, 0.8)
+		return
+	var reach := (hit.model.size + player.model.size) / 2.0
+	var over_side := reach.x - absf(hit.position.x - player.position.x)
+	var over_end := reach.z - absf(hit.position.z)
+	# Little overlap sideways means the flanks or a corner touched, not the whole front.
+	var flank := over_side < 1.0 and over_end > minf(0.9, over_side)
+	if (flank and absf(player.side_velocity) > HARD_SWERVE) or (not flank and absf(closing) > HARD_REAR):
+		_crash(hit, absf(closing) + absf(player.side_velocity))
+		return
+	rubs += 1
+	camera.add_shake(0.12)
+	Controls.bump(0.6, 0.5, 0.16)
+	audio.play("crash", -17.0, 1.25, side if flank else 0.0)
+	if flank:
+		player.position.x = hit.position.x - side * reach.x
+		player.bump(player.speed * 0.93, -side * 1.8)
+	else:
+		# Stay just behind it (or just ahead, if it ran into you).
+		var behind := hit.position.z < 0.0
+		distance = hit.road_position + (-reach.z if behind else reach.z)
+		if behind:
+			player.bump(hit.speed * 0.85, player.side_velocity)
+			hit.speed += maxf(closing, 0.0) * 0.4
+		traffic.place(distance)
+
+
+func _touch_wall() -> void:
+	if player.wall_impact > HARD_WALL and player.speed > WALL_SPEED:
+		_crash(null, player.speed * 0.6)
+	else:
+		camera.add_shake(0.10)
+		audio.play("crash", -19.0, 1.4, signf(player.position.x))
+
+
+## `hit` is null when it was the wall.
+func _crash(hit: TrafficVehicle, impact: float) -> void:
+	state = State.CRASHED
+	crashes += 1
+	_final_distance = distance
+	if mode == Mode.ENDLESS:
+		_record = scores.add_endless(distance, near_misses)
+		_paid = {"total": career.endless(distance, near_misses)}
+	if hit:
+		hit.wrecked = true
+		hit.speed = (hit.speed + player.speed) / 2.0
+	player.crash(impact)
+	hud.show_crash(true)
+	audio.play("crash", clampf(impact * 0.3 - 12.0, -10.0, -3.0))
+	camera.add_shake(clampf(impact * 0.012, 0.1, 0.6))
+	Controls.bump(1.0, 1.0, 0.65)
+
+
+func _retry() -> void:
+	if mode == Mode.JOURNEY and state == State.CRASHED:
+		continue_journey()
+	else:
+		new_round(mode)
+
+
+func _show_result() -> void:
+	hud.show_crash(false)
+	var to_menu := ["Main menu", _leave]
+	if state == State.FINISHED:
+		var rows := [["TIME", Scores.clock(time), UI.PAPER], ["BEST", Scores.clock(career.times[highway.map.id]), UI.GREEN if _record else UI.DIM], ["REWARD", Cars.money(_paid.reward)]]
+		if _paid.clean > 0:
+			rows.append(["NO CRASHES", "+ " + Cars.money(_paid.clean), UI.GREEN])
+		if _paid.near > 0:
+			rows.append(["%d NEAR MISSES" % near_misses, "+ " + Cars.money(_paid.near), UI.NITRO])
+		rows.append(["YOU HAVE", Cars.money(career.money), UI.SIGN])
+		if _paid.opened != "":
+			rows.append(["NEW ROAD OPEN:  %s" % _paid.opened])
+		var title: String = Maps.MEDALS[_paid.medal] if _paid.medal > 0 else "FINISHED"
+		menu.open(title, highway.map.route, rows, [["Next: campaign", _leave_to.bind(true)], ["Garage", _leave_to.bind(false)], ["Drive again", _retry], to_menu], UI.MEDALS[_paid.medal])
+	elif mode == Mode.JOURNEY:
+		var from: String = highway.route.checkpoints[checkpoint].name
+		menu.open("CRASHED", "Back to the last checkpoint. The clock keeps running.", [["TIME SO FAR", Scores.clock(time)], ["STILL TO GO", "%.1f km" % ((highway.route.finish() - _final_distance) / 1000.0)]],
+			[["From %s" % from, continue_journey], ["Start over", new_round.bind(mode)], to_menu])
+	else:
+		menu.open("NEW RECORD" if _record else "CRASHED", highway.map.route, [["DISTANCE", "%.2f km" % (_final_distance / 1000.0)], ["BEST", "%.2f km" % (scores.endless_distance / 1000.0), UI.GREEN if _record else UI.DIM],
+			["%d NEAR MISSES" % near_misses, "", UI.PAPER], ["EARNED", Cars.money(_paid.total), UI.SIGN]], [["Try again", _retry], to_menu], UI.SIGN if _record else UI.PAPER)
+
+
+## Leaves a run. Giving up still pays for the part driven.
+func _leave() -> void:
+	if mode == Mode.JOURNEY and state != State.FINISHED and state != State.READY:
+		career.give_up(highway.map.id, distance / highway.route.finish())
+	elif mode == Mode.ENDLESS and state == State.PAUSED:
+		scores.add_endless(distance, near_misses)
+		career.endless(distance, near_misses)
+	show_main_menu()
+
+
+func _leave_to(maps: bool) -> void:
+	show_main_menu()
+	_open_career(maps)
+
+
+## The next medal still possible, and its time.
+func _medal_line() -> String:
+	for medal in [3, 2, 1]:
+		if time <= Maps.medal_time(highway.map.id, medal):
+			return "%s  %s" % [Maps.MEDALS[medal], Scores.clock(Maps.medal_time(highway.map.id, medal))]
+	return "FINISH FOR %s" % Cars.money(Maps.find(highway.map.id).reward)
+
+
+func _toggle_pause() -> void:
+	if state == State.DRIVING:
+		state = State.PAUSED
+		Controls.quiet()
+		menu.open("PAUSED", highway.map.route, [["TIME", Scores.clock(time)]], [["Continue", _toggle_pause], ["Start over", new_round.bind(mode)],
+			["Settings", sound_menu.open], ["Give up", _leave]], UI.PAPER, GameMenu.DRIVE_HINTS)
+	elif state == State.PAUSED:
+		state = State.DRIVING
+		menu.close()
+
+
+func _on_sound_closed() -> void:
+	menu.focus_first()

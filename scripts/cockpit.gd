@@ -1,0 +1,313 @@
+class_name Cockpit
+extends Node3D
+## The interior and the driver seen from the driver's seat (blender/cockpit.py). Right-hand drive.
+## The arms reach for the hands: the hands sit on the wheel, or the left one on the gear lever while changing gear.
+
+const EYE := Vector3(0.36, 1.14, 0.20)
+const LAYER := 2                 # Render layer, so the mirror does not show the interior.
+const UPPER_ARM := 0.285
+const FOREARM := 0.262
+const WRIST := Vector3(0.043, -0.010, 0.108)      # From the grip to the wrist, for the right hand.
+const SHOULDER := Vector3(0.19, 0.905, 0.300)     # Right one, from the middle of the seat.
+const SHIFT_TIME := 0.42         # For the hand to go to the lever and back.
+const FULL_DIAL := 400.0         # km/h.
+## Colour of the trim and the leather in each car.
+const TRIMS := {
+	"sedan": [Color(0.16, 0.17, 0.19), Color(0.20, 0.17, 0.14)], "angkot": [Color(0.75, 0.55, 0.04), Color(0.05, 0.05, 0.055)],
+	"hachi": [Color(0.50, 0.03, 0.03), Color(0.035, 0.035, 0.04)], "suv": [Color(0.24, 0.12, 0.05), Color(0.13, 0.075, 0.04)],
+	"sport": [Color(0.58, 0.03, 0.03), Color(0.03, 0.03, 0.034)], "gt": [Color(0.03, 0.14, 0.45), Color(0.035, 0.035, 0.04)],
+	"hyper": [Color(0.75, 0.24, 0.01), Color(0.028, 0.028, 0.032)],
+}
+
+var _parts := {}                 # Moving parts by name.
+var _rest := {}                  # How they are when nothing moves.
+var _grip := {}                  # Hands on the wheel, seen from the wheel.
+var _paint: StandardMaterial3D
+var _accent: Array[StandardMaterial3D] = []
+var _leather: Array[StandardMaterial3D] = []
+var _built := false
+var _mirror: SubViewport
+var _mirror_camera: Camera3D
+var _screen: SubViewport
+var _map: RouteMap
+var _street: Label
+var _left_km: Label
+var _gear_label: Label3D
+var _screen_timer := 0.0
+var _gear := 0
+var _shifting := 0.0             # 1 at the moment of a gear change, then down to 0.
+var _charm := Vector2.ZERO       # Swing of the charm under the mirror.
+var _charm_speed := Vector2.ZERO
+var _light: DirectionalLight3D
+var _right_foot := 0.0           # 0 on the gas, 1 on the brake.
+
+
+## Built once, then moved from car to car.
+func _ready() -> void:
+	if _built:
+		return
+	_built = true
+	var root: Node = (load("res://models/cockpit.glb") as PackedScene).instantiate()
+	add_child(root)
+	for part: String in ["SteeringWheel", "NeedleSpeed", "NeedleRpm", "GearLever", "Charm", "HandR", "HandL", "UpperArmR", "UpperArmL", "ForearmR", "ForearmL", "ShoeR", "ShoeL", "ShiftGrip"]:
+		_parts[part] = root.find_child(part, true, false)
+		_rest[part] = _parts[part].transform
+	for hand: String in ["HandR", "HandL"]:
+		_grip[hand] = _rest.SteeringWheel.affine_inverse() * _rest[hand]
+	_dress(root)
+	_add_numbers()
+	_make_mirror(root)
+	_make_screen(root)
+	# The roof keeps the sun out. What comes in through the windscreen is this softer light.
+	_light = DirectionalLight3D.new()
+	_light.light_cull_mask = LAYER
+	_light.rotation = Vector3(-0.85, PI - 0.5, 0)
+	_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(_light)
+	_pose(0.0)
+
+
+func set_daylight(sun: DirectionalLight3D) -> void:
+	sun.light_cull_mask = 0xFFFFF & ~LAYER
+	_light.light_color = sun.light_color
+	_light.light_energy = maxf(sun.light_energy * 0.42, 0.22)
+
+
+## Materials: contact shadows from the model, plus grain, weave and stitching too fine to model.
+func _dress(root: Node) -> void:
+	var grain := _bumps(0.09, 5.0)
+	var hide := _bumps(0.045, 7.0)
+	var weave := _weave()
+	var fabrics := {"Dash": [grain, 22.0], "DashSoft": [grain, 22.0], "Leather": [hide, 13.0], "Accent": [hide, 13.0], "Glove": [hide, 26.0],
+		"Jacket": [weave, 75.0], "Jeans": [weave, 85.0], "Carpet": [_bumps(0.35, 9.0), 14.0], "Lining": [weave, 24.0], "Belt": [weave, 60.0], "Carbon": [weave, 30.0], "Shoe": [weave, 40.0]}
+	var looks := {}
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		mesh.layers = LAYER
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in mesh.mesh.get_surface_count():
+			var source: StandardMaterial3D = mesh.mesh.surface_get_material(i)
+			var kind := source.resource_name
+			if not looks.has(kind):
+				var look: StandardMaterial3D = (CarModel.paint(Color.WHITE) if kind == "Paint" else source).duplicate()
+				# Tiny shapes this close to the eye show stripes in the big outdoor shadow map.
+				look.disable_receive_shadows = true
+				look.cull_mode = BaseMaterial3D.CULL_DISABLED
+				look.vertex_color_use_as_albedo = true
+				if fabrics.has(kind):
+					look.normal_enabled = true
+					look.normal_texture = fabrics[kind][0]
+					look.normal_scale = 0.4
+					look.uv1_triplanar = true
+					look.uv1_scale = Vector3.ONE * float(fabrics[kind][1])
+				looks[kind] = look
+			mesh.set_surface_override_material(i, looks[kind])
+	_paint = looks["Paint"]
+	_accent.append(looks["Accent"])
+	_leather.append(looks["Leather"])
+
+
+static func _bumps(frequency: float, strength: float) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.frequency = frequency
+	noise.fractal_octaves = 2
+	var texture := NoiseTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.seamless = true
+	texture.as_normal_map = true
+	texture.bump_strength = strength
+	texture.generate_mipmaps = true
+	texture.noise = noise
+	return texture
+
+
+static func _weave() -> ImageTexture:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var over := (x / 8 + y / 8) % 2 == 0
+			var across := sin((x % 8 + 0.5) / 8.0 * PI) if over else sin((y % 8 + 0.5) / 8.0 * PI)
+			image.set_pixel(x, y, Color(across, across, across))
+	image.bump_map_to_normal_map(3.0)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+func _add_numbers() -> void:
+	var tilt := Basis(Vector3.RIGHT, -0.25)
+	for dial: Array in [[0.27, 6, 80, "km/h"], [0.45, 9, 1, "x1000"]]:
+		var middle := Vector3(dial[0], 0.872, -0.572)
+		for i in dial[1]:
+			var angle := deg_to_rad(120.0 - 240.0 * i / (dial[1] - 1))
+			_number(str(i * dial[2]), middle + tilt * Vector3(-sin(angle) * 0.0415, cos(angle) * 0.0415, 0.003), tilt, 34 if dial[2] == 80 else 40)
+		_number(dial[3], middle + tilt * Vector3(0, -0.030, 0.003), tilt, 22)
+	_gear_label = _number("1", Vector3(0.36, 0.872, -0.5715), tilt, 84)
+	_gear_label.modulate = UI.SIGN
+
+
+func _number(content: String, at: Vector3, tilt: Basis, font_size: int) -> Label3D:
+	var label := Label3D.new()
+	label.text = content
+	label.font = UI.font(false)
+	label.font_size = font_size
+	label.outline_size = 0
+	label.pixel_size = 0.00034
+	label.layers = LAYER
+	label.modulate = Color(0.95, 0.95, 0.9)
+	label.transform = Transform3D(tilt, at)
+	add_child(label)
+	return label
+
+
+func _make_mirror(root: Node) -> void:
+	_mirror = SubViewport.new()
+	_mirror.size = Vector2i(448, 122)
+	_mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_mirror)
+	_mirror_camera = Camera3D.new()
+	_mirror_camera.fov = 17.0
+	_mirror_camera.far = 260.0
+	_mirror_camera.cull_mask = 1
+	_mirror.add_child(_mirror_camera)
+	_show_picture(root.find_child("Mirror", true, false), _mirror)
+
+
+## The navigation screen: the real route, the street you are on and what is left.
+func _make_screen(root: Node) -> void:
+	_screen = SubViewport.new()
+	_screen.size = Vector2i(488, 276)
+	_screen.disable_3d = true
+	_screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_screen)
+	var back := ColorRect.new()
+	back.color = Color(0.025, 0.05, 0.085)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(back)
+	_map = RouteMap.new()
+	_map.position = Vector2(150, 12)
+	_map.size = Vector2(326, 206)
+	back.add_child(_map)
+	var bar := ColorRect.new()
+	bar.color = Color(0.05, 0.10, 0.16)
+	bar.position = Vector2(0, 228)
+	bar.size = Vector2(488, 48)
+	back.add_child(bar)
+	_street = UI.text("", 27)
+	_street.position = Vector2(16, 6)
+	bar.add_child(_street)
+	_left_km = UI.text("", 62, UI.PAPER, true)
+	_left_km.position = Vector2(16, 40)
+	back.add_child(_left_km)
+	var unit := UI.text("KM LEFT", 22, UI.DIM)
+	unit.position = Vector2(20, 118)
+	back.add_child(unit)
+	_show_picture(root.find_child("Screen", true, false), _screen)
+
+
+func _show_picture(where: MeshInstance3D, from: SubViewport) -> void:
+	var glass := StandardMaterial3D.new()
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.albedo_texture = from.get_texture()
+	where.material_override = glass
+
+
+func set_car(id: String, color: Color) -> void:
+	_paint.albedo_color = color
+	var trim: Array = TRIMS.get(id, TRIMS.gt)
+	_accent[0].albedo_color = trim[0]
+	_leather[0].albedo_color = trim[1]
+
+
+func show_view(on: bool) -> void:
+	visible = on
+	_mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
+
+## Everything that moves while driving.
+func drive(delta: float, car: PlayerCar) -> void:
+	_turn("NeedleSpeed", 120.0 - 240.0 * clampf(car.speed * 3.6 / FULL_DIAL, 0.0, 1.05))
+	_turn("NeedleRpm", 120.0 - 240.0 * clampf(car.rpm / 8000.0, 0.0, 1.05))
+	if car.gear != _gear:
+		_gear = car.gear
+		_shifting = 1.0
+		_gear_label.text = str(_gear + 1)
+	_shifting = maxf(0.0, _shifting - delta / SHIFT_TIME)
+	_pose(clampf(car.steering * 0.75 + car.bend * 40.0, -1.3, 1.3) * 0.8)
+	_press_pedals(delta, car)
+	# The charm hangs from the mirror and swings against every push.
+	var push := Vector2(car.pull, car.side_acceleration) * Vector2(0.55, -0.30)
+	_charm_speed += (push - _charm * 95.0 - _charm_speed * 3.2) * minf(delta, 0.03)
+	_charm = (_charm + _charm_speed * minf(delta, 0.03)).clamp(Vector2(-0.9, -0.9), Vector2(0.9, 0.9))
+	_parts.Charm.basis = _rest.Charm.basis * Basis(Vector3.RIGHT, _charm.x) * Basis(Vector3.BACK, _charm.y)
+
+
+func _turn(part: String, degrees: float) -> void:
+	_parts[part].basis = _rest[part].basis * Basis(Vector3.BACK, deg_to_rad(degrees))
+
+
+## Wheel, hands and arms. `turn`: angle of the steering wheel in radians, right is positive.
+func _pose(turn: float) -> void:
+	_parts.SteeringWheel.basis = _rest.SteeringWheel.basis * Basis(Vector3.BACK, -turn)
+	# A gear change: hand down in the first third, pull, back to the wheel.
+	var passed := 1.0 - _shifting if _shifting > 0.0 else 0.0
+	var away := smoothstep(0.0, 0.30, passed) * (1.0 - smoothstep(0.62, 1.0, passed)) if _shifting > 0.0 else 0.0
+	var tug := smoothstep(0.30, 0.45, passed) * (1.0 - smoothstep(0.55, 0.80, passed)) if _shifting > 0.0 else 0.0
+	var pushing := 1.0 if _gear % 2 == 0 else -1.0
+	_parts.GearLever.basis = _rest.GearLever.basis * Basis(Vector3.RIGHT, -0.16 * tug * pushing)
+	var lever: Transform3D = _parts.GearLever.transform * _rest.GearLever.affine_inverse() * _rest.ShiftGrip
+	for side: String in ["R", "L"]:
+		var hand: Transform3D = _parts.SteeringWheel.transform * _grip["Hand" + side]
+		if side == "L" and away > 0.0:
+			var turned := hand.basis.orthonormalized().get_rotation_quaternion().slerp(lever.basis.orthonormalized().get_rotation_quaternion(), away)
+			# In an arc, clear of the wheel.
+			hand = Transform3D(Basis(turned), hand.origin.lerp(lever.origin, away) + Vector3(-0.01, 0.01, 0.075) * sin(away * PI))
+		_parts["Hand" + side].transform = hand
+		_reach(side, hand)
+
+
+## Puts the elbow where it has to be for the arm to reach the wrist.
+func _reach(side: String, hand: Transform3D) -> void:
+	var way := 1.0 if side == "R" else -1.0
+	var wrist := hand * Vector3(WRIST.x * way, WRIST.y, WRIST.z)
+	var shoulder := Vector3(EYE.x + SHOULDER.x * way, SHOULDER.y, SHOULDER.z)
+	var line := wrist - shoulder
+	var longest := UPPER_ARM + FOREARM - 0.004
+	if line.length() > longest:
+		shoulder += line.normalized() * (line.length() - longest)       # The shoulder goes along.
+		line = wrist - shoulder
+	var far := maxf(line.length(), 0.08)
+	var along := (UPPER_ARM * UPPER_ARM - FOREARM * FOREARM + far * far) / (2.0 * far)
+	var out := sqrt(maxf(0.0, UPPER_ARM * UPPER_ARM - along * along))
+	var ahead := line / far
+	var down := Vector3(0.55 * way, -1.0, 0.15)
+	down = (down - ahead * down.dot(ahead)).normalized()
+	var elbow := shoulder + ahead * along + down * out
+	_parts["UpperArm" + side].transform = Transform3D(Basis.looking_at(elbow - shoulder, Vector3.UP), shoulder)
+	_parts["Forearm" + side].transform = Transform3D(Basis.looking_at(wrist - elbow, Vector3.UP), elbow)
+
+
+func _press_pedals(delta: float, car: PlayerCar) -> void:
+	_right_foot = move_toward(_right_foot, 1.0 if car.braking > 0.0 else 0.0, delta * 9.0)
+	var press := maxf(car.throttle * (1.0 - _right_foot), car.brake_force * _right_foot)
+	var foot: Transform3D = _rest.ShoeR
+	foot.origin += Vector3(-0.10 * _right_foot, 0.02 * sin(_right_foot * PI), 0.0)
+	_parts.ShoeR.transform = foot * Transform3D(Basis(Vector3.RIGHT, -0.24 * press), Vector3.ZERO)
+	_parts.ShoeL.transform = _rest.ShoeL * Transform3D(Basis(Vector3.RIGHT, -0.20 * sin(clampf(_shifting, 0.0, 1.0) * PI)), Vector3.ZERO)
+
+
+## Redraws the navigation screen a few times a second.
+func update_screen(delta: float, route: Route, distance: float, street: String) -> void:
+	_screen_timer -= delta
+	if not visible or _screen_timer > 0.0:
+		return
+	_screen_timer = 0.2
+	_map.route = route
+	_map.show_progress(maxf(distance, 0.1))
+	_street.text = street
+	_left_km.text = "%.1f" % (maxf(route.finish() - fposmod(distance, route.length), 0.0) / 1000.0)
+	_screen.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func aim_mirror(car: Transform3D) -> void:
+	_mirror_camera.global_transform = car * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.25, 1.2))

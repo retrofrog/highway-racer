@@ -1,0 +1,44 @@
+class_name TrafficVehicle
+extends Node3D
+
+var model: CarModel
+var road_position := 0.0         # Metres along the highway.
+var speed := 0.0
+var cruise_speed := 0.0          # What this driver would like to do.
+var patience := 1.0              # Seconds between looking for a better lane.
+var lane := 0
+var from_lane := 0               # Differs from `lane` while changing lanes.
+var next_lane := -1              # Lane being signalled, or -1.
+var lane_timer := 0.0
+var offset := 0.0                # Metres from the lane centre; motorbikes ride between lanes.
+var sideways := 0.0              # Sideways speed now, so motorbikes can lean.
+var kind := ""
+var rng := RandomNumberGenerator.new()
+var wrecked := false
+var was_ahead := true            # Of the player, one step ago.
+var sway := 0.0                  # Everybody wanders a little in their own rhythm.
+var asked := 0.0                 # Seconds it still wants to make room for the player.
+var noticed := false             # Has already decided whether to move over for the player.
+var dawdle := 0.0                # Above 0: not paying attention, going slower.
+var stopping := 0.0              # Seconds until it pulls over. 0 = never.
+var parked := false              # On the shoulder, or on its way there.
+var knocked := false             # A motorbike that was hit: it falls over and slides away.
+var fall := 0.0
+var slide := 0.0
+
+
+func occupies(index: int) -> bool:
+	return not parked and (lane == index or from_lane == index)
+
+
+func half_length() -> float:
+	return model.size.z / 2.0
+
+
+func half_width() -> float:
+	return model.size.x / 2.0
+
+
+## Where it is heading, sideways.
+func target_x() -> float:
+	return Highway.lane_x(lane) + offset

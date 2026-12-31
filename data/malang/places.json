@@ -1,0 +1,258 @@
+[
+{
+"at": 3754.4,
+"side": 1,
+"text": "POLSEK KARANGPLOSO"
+},
+{
+"at": 11422.7,
+"side": -1,
+"text": "MAN 1 BATU"
+},
+{
+"at": 11186.1,
+"side": -1,
+"text": "MASJID PUTIH"
+},
+{
+"at": 7904.8,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 6780.5,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 9416.1,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 9538.5,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 2904.7,
+"side": -1,
+"text": "SPBU"
+},
+{
+"at": 2952.3,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 11780.4,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 5586.6,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 6597.0,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 5663.4,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 9373.7,
+"side": 1,
+"text": "SPBU"
+},
+{
+"at": 10661.0,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 7766.4,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 6938.1,
+"side": -1,
+"text": "MASJID AL FATTAH"
+},
+{
+"at": 6830.7,
+"side": 1,
+"text": "MASJID AL HUDA"
+},
+{
+"at": 3802.6,
+"side": 1,
+"text": "ALUN-ALUN KRANGPLOSO"
+},
+{
+"at": 10591.5,
+"side": -1,
+"text": "KLINIK"
+},
+{
+"at": 10490.0,
+"side": -1,
+"text": "SMP NEGERI 3 BATU"
+},
+{
+"at": 4259.4,
+"side": -1,
+"text": "GSJA EMMANUEL"
+},
+{
+"at": 2195.0,
+"side": -1,
+"text": "GAB KASIH KARUNIA"
+},
+{
+"at": 3704.4,
+"side": 1,
+"text": "GREJA KRISTEN JAWI WETAN"
+},
+{
+"at": 3700.4,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 6778.2,
+"side": -1,
+"text": "SPBU"
+},
+{
+"at": 5657.5,
+"side": -1,
+"text": "Jl. Wijaya Kusuma",
+"street": true
+},
+{
+"at": 3104.4,
+"side": -1,
+"text": "Jl. Zentana",
+"street": true
+},
+{
+"at": 11793.0,
+"side": -1,
+"text": "Jl. Dewi Sartika II",
+"street": true
+},
+{
+"at": 664.3,
+"side": -1,
+"text": "Jl. Tameng",
+"street": true
+},
+{
+"at": 5752.2,
+"side": -1,
+"text": "Jl. Yudhistira",
+"street": true
+},
+{
+"at": 618.1,
+"side": -1,
+"text": "Jl. Pertamanan VI",
+"street": true
+},
+{
+"at": 487.2,
+"side": -1,
+"text": "Jl. Pertamanan IV",
+"street": true
+},
+{
+"at": 6013.0,
+"side": -1,
+"text": "Gg. Artero",
+"street": true
+},
+{
+"at": 8344.6,
+"side": -1,
+"text": "Jl. Mojowangi",
+"street": true
+},
+{
+"at": 2673.2,
+"side": -1,
+"text": "Jl. Prenjak",
+"street": true
+},
+{
+"at": 2756.1,
+"side": -1,
+"text": "Jl. Sawahan",
+"street": true
+},
+{
+"at": 3940.1,
+"side": -1,
+"text": "Jl. Kahuripan",
+"street": true
+},
+{
+"at": 1102.5,
+"side": -1,
+"text": "Jl. Gelatik I",
+"street": true
+},
+{
+"at": 3429.7,
+"side": -1,
+"text": "Jl. Kampung Barj",
+"street": true
+},
+{
+"at": 11864.2,
+"side": -1,
+"text": "Jl. Dewi Sartika IV",
+"street": true
+},
+{
+"at": 1549.5,
+"side": -1,
+"text": "Gg. Garuda",
+"street": true
+},
+{
+"at": 4652.7,
+"side": -1,
+"text": "Jl. Nangka",
+"street": true
+},
+{
+"at": 4746.7,
+"side": -1,
+"text": "Jl. Langsep",
+"street": true
+},
+{
+"at": 7090.8,
+"side": -1,
+"text": "Jl. Diponegoro",
+"street": true
+},
+{
+"at": 1860.1,
+"side": -1,
+"text": "Jl. Bangau",
+"street": true
+},
+{
+"at": 1411.0,
+"side": -1,
+"text": "Jl. Nakulo",
+"street": true
+}
+]

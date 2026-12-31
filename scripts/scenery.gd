@@ -1,0 +1,103 @@
+class_name Scenery
+extends Node3D
+## Time of day and weather for each map: sky, sun, fog, wet roads, lit windows, headlights and rain.
+
+const THEMES := {
+	"sore": {"top": Color(0.20, 0.40, 0.70), "middle": Color(0.55, 0.66, 0.78), "horizon": Color(0.93, 0.80, 0.62), "glow": Color(1.0, 0.62, 0.30),
+		"sun": Vector2(-26, -72), "light": Color(1, 0.88, 0.70), "energy": 1.7, "fog": Color(0.74, 0.68, 0.60), "haze": 0.0021, "wet": 0.62, "clouds": 0.5},
+	"pagi": {"top": Color(0.24, 0.48, 0.80), "middle": Color(0.62, 0.76, 0.88), "horizon": Color(0.95, 0.90, 0.80), "glow": Color(1.0, 0.85, 0.55),
+		"sun": Vector2(-34, 40), "light": Color(1, 0.94, 0.82), "energy": 1.9, "fog": Color(0.80, 0.86, 0.90), "haze": 0.0030, "wet": 0.30, "clouds": 0.42},
+	"siang": {"top": Color(0.06, 0.32, 0.78), "middle": Color(0.30, 0.62, 0.92), "horizon": Color(0.78, 0.90, 0.96), "glow": Color(1.0, 0.95, 0.80),
+		"sun": Vector2(-62, -30), "light": Color(1, 0.98, 0.93), "energy": 2.2, "fog": Color(0.74, 0.86, 0.94), "haze": 0.0013, "wet": 0.10, "clouds": 0.34},
+	"senja": {"top": Color(0.10, 0.12, 0.34), "middle": Color(0.60, 0.28, 0.46), "horizon": Color(1.0, 0.50, 0.24), "glow": Color(1.0, 0.45, 0.20),
+		"sun": Vector2(-9, -75), "light": Color(1, 0.62, 0.38), "energy": 1.5, "fog": Color(0.66, 0.38, 0.34), "haze": 0.0024, "wet": 0.75, "clouds": 0.62,
+		"cloud_dark": Color(0.36, 0.22, 0.38), "cloud_light": Color(1.0, 0.56, 0.40), "windows": 0.9, "lamps": 0.5, "beams": 3.0},
+	"malam": {"top": Color(0.010, 0.014, 0.040), "middle": Color(0.030, 0.034, 0.075), "horizon": Color(0.26, 0.17, 0.16), "glow": Color(0.10, 0.12, 0.20),
+		"sun": Vector2(-50, 130), "light": Color(0.55, 0.65, 1.0), "energy": 0.30, "fog": Color(0.085, 0.072, 0.095), "haze": 0.0032, "wet": 0.92, "clouds": 0.40,
+		"cloud_dark": Color(0.03, 0.03, 0.05), "cloud_light": Color(0.14, 0.11, 0.13), "windows": 1.5, "lamps": 2.6, "beams": 14.0, "stars": 0.9, "disc": 0.12, "ambient": Color(0.46, 0.48, 0.66)},
+	"kabut": {"top": Color(0.44, 0.50, 0.55), "middle": Color(0.60, 0.65, 0.68), "horizon": Color(0.72, 0.75, 0.76), "glow": Color(0.3, 0.3, 0.3),
+		"sun": Vector2(-55, -20), "light": Color(0.86, 0.92, 1.0), "energy": 0.65, "fog": Color(0.68, 0.72, 0.74), "haze": 0.0085, "wet": 1.0, "clouds": 0.95,
+		"cloud_dark": Color(0.46, 0.50, 0.54), "cloud_light": Color(0.70, 0.73, 0.75), "windows": 1.0, "lamps": 0.7, "beams": 4.0, "disc": 0.0, "rain": true},
+}
+
+var _rain: CPUParticles3D
+var _beams: Array[SpotLight3D] = []
+
+
+func apply(info: Dictionary, highway: Highway, environment: Environment, sun: DirectionalLight3D, player: PlayerCar) -> void:
+	var look: Dictionary = THEMES[info.theme]
+	environment.sky.process_mode = Sky.PROCESS_MODE_QUALITY      # Reflections change at once with the map.
+	var sky: ShaderMaterial = environment.sky.sky_material
+	sky.set_shader_parameter("top_color", look.top)
+	sky.set_shader_parameter("middle_color", look.middle)
+	sky.set_shader_parameter("horizon_color", look.horizon)
+	sky.set_shader_parameter("sun_color", look.glow)
+	sky.set_shader_parameter("cloud_dark", look.get("cloud_dark", Color(0.52, 0.53, 0.58)))
+	sky.set_shader_parameter("cloud_light", look.get("cloud_light", Color(1.0, 0.92, 0.80)))
+	sky.set_shader_parameter("cloud_cover", look.clouds)
+	sky.set_shader_parameter("sun_disc", look.get("disc", 1.0))
+	sky.set_shader_parameter("stars", look.get("stars", 0.0))
+	sun.rotation_degrees = Vector3(look.sun.x, look.sun.y, 0)
+	sun.light_color = look.light
+	sun.light_energy = look.energy
+	player.cockpit.set_daylight(sun)
+	environment.fog_light_color = look.fog
+	environment.fog_density = look.haze
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if look.has("ambient") else Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_color = look.get("ambient", Color.WHITE)
+	highway.road_look.set_shader_parameter("wetness", look.wet)
+	highway.road_look.set_shader_parameter("lamp_light", look.get("lamps", 0.0))
+	highway.road_look.set_shader_parameter("lamp_x", Highway.WALL_RIGHT + Highway.MEDIAN / 2.0)
+	var windows: float = look.get("windows", 0.0)
+	for kind: String in ["Upper", "House", "GlassWall"]:
+		highway._city_look[kind].emission_energy_multiplier = windows
+	highway._city_look.Shop.emission_energy_multiplier = 1.6 + windows
+	_light_beams(look.get("beams", 0.0), player)
+	_make_rain(look.get("rain", false), player)
+
+
+func _light_beams(strength: float, player: PlayerCar) -> void:
+	if _beams.is_empty():
+		for side: float in [-0.6, 0.6]:
+			var beam := SpotLight3D.new()
+			beam.position = Vector3(side, 0.7, -2.4)
+			beam.rotation_degrees = Vector3(-3.5, 0, 0)
+			beam.spot_range = 95.0
+			beam.spot_angle = 27.0
+			beam.spot_attenuation = 0.7
+			beam.light_color = Color(1, 0.96, 0.86)
+			beam.light_specular = 0.3
+			player.add_child(beam)
+			_beams.append(beam)
+	for beam in _beams:
+		beam.visible = strength > 0.0
+		beam.light_energy = strength
+
+
+func _make_rain(on: bool, player: PlayerCar) -> void:
+	if _rain == null:
+		_rain = CPUParticles3D.new()
+		_rain.amount = 420
+		_rain.lifetime = 0.55
+		_rain.local_coords = true
+		_rain.position = Vector3(0, 4.5, -11)
+		_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_rain.emission_box_extents = Vector3(11, 3.5, 10)
+		_rain.direction = Vector3(0, -0.55, 1)
+		_rain.spread = 2.0
+		_rain.gravity = Vector3.ZERO
+		_rain.initial_velocity_min = 24.0
+		_rain.initial_velocity_max = 30.0
+		_rain.particle_flag_align_y = true
+		var streak := QuadMesh.new()
+		streak.size = Vector2(0.012, 0.75)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.albedo_color = Color(0.85, 0.90, 0.95, 0.28)
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		streak.material = material
+		_rain.mesh = streak
+		player.add_child(_rain)
+	_rain.emitting = on
+	_rain.visible = on

@@ -1,0 +1,80 @@
+# Highway Racer (working title)
+
+Race real Indonesian roads at up to 480 km/h, from the driver's seat, past the real buildings along them.
+Made with Godot 4.8 and Blender 5.3.
+
+- **Campaign:** six maps of about five to six minutes. Finish one to open the next. Faster times earn bronze, silver or gold and more money. A crash sends you back to the last checkpoint.
+- **Garage:** seven cars that drive differently, and upgrades for engine, tyres, nitro and brakes.
+- **Endless:** one life on any open map; pays per kilometre.
+
+You steer the car itself: with the wheel straight it goes straight on, whatever the road does. Dirt on both sides can be driven, but it is slippery and slower.
+**Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. Minibuses pull over, vehicles stand at the roadside. Nothing keeps a lane open for you, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Every bend can still be held at top speed.
+Running into the back of a vehicle, swerving hard into one, or hitting the kerb hard ends the run. Rubbing along a side or clipping a corner only costs speed. Motorbikes only slow you down. Pass close to traffic to fill the nitro tank and earn money.
+
+- **Play:** double-click `Play.cmd`
+- **Edit:** run `Play.cmd -e`, or import this folder in Godot
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Accelerate | W / Up | Right trigger |
+| Brake | S / Down / Space | Left trigger |
+| Steer | A D / Left Right | Left stick / D-pad |
+| Nitro | Shift | X / right bumper |
+| Horn: drivers ahead make room | H / F | B / left bumper |
+| Look around | Hold right mouse button | Right stick |
+| Next camera: driver's seat, bumper, close, chase, far | C | Back |
+| Mute | M | |
+| Sound settings | O | Y |
+| Menus | Arrows, Enter, mouse, Esc to go back | D-pad or left stick, A, B |
+| Retry after a crash | R or Enter | A |
+| Pause | Esc / P | Start |
+
+A gamepad works everywhere: menus, garage, settings and driving. Triggers and stick are analog, hits, gravel, braking and nitro can be felt (strength under Settings), and the hints on screen change to the buttons of the gamepad. Unplugging it pauses the game.
+
+## Music
+The songs are original phonk, written and played by `blender/music.py`. To drive to your own music, put mp3, ogg or wav files in the folder `my_music`: the game then plays those in random order, and N (or pressing the right stick) skips to the next one. Free phonk that may be used in games can be found on Pixabay, for example. Keep to the licence of every song.
+
+## Changing the game
+- `scripts/ui.gd`: colours, typeface and shapes shared by every screen
+- `scripts/hud.gd`, `game_menu.gd`, `career_menu.gd`, `sound_menu.gd`: the screens. Campaign pictures come from `tests/make_map_pictures.gd`
+- `scripts/cars.gd`: cars, their numbers, prices and upgrades
+- `data/maps.json`: maps, rewards and how sharp the bends are; `scripts/maps.gd`: medal times
+- `scripts/career.gd`: starting money and what everything pays
+- `scripts/scenery.gd`: time of day and weather per map
+- `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, the driver and everything that moves in there
+- `scripts/player_car.gd`: engine, brakes, tyre and steering model
+- `scripts/traffic.gd`: how much traffic (`spacing`), how fast each lane goes (`LANE_SPEED`) and how drivers behave (`TEMPER`); `traffic` in `data/maps.json` makes one map busier
+- `scripts/highway.gd`: road layout (buildings are placed for the current width by `blender/city.py`)
+- `blender/music.py`: the songs, written as notes and chords; `scripts/music.gd`: when the second layer comes in
+- `scripts/game_audio.gd`: sound mix
+- `scripts/motion_blur.gd`: `EXPOSURE` sets how strong the blur is
+- `scripts/game.gd`: flow of a run, crashes, checkpoints, results
+
+## Adding a map
+Add an entry to `data/maps.json` with a start and end coordinate and a theme, then:
+
+    blender -b --factory-startup -P blender/fetch_map.py -- <id>     (needs internet, a few minutes)
+    blender -b --factory-startup -P blender/city.py -- <id>
+
+Real: route shape, building footprints, streets, rivers, place names. Guessed: most building heights, all colours and roofs, and the road width.
+Not real: bends are sharper than on the road, S-bends are added on long straights, and the land is flat.
+
+## Rebuilding the art
+    blender -b --factory-startup -P blender/cars.py -- gt hyper hachi sedan suv sport van truck bus pickup angkot motorbike
+    blender -b --factory-startup -P blender/cockpit.py
+    blender -b --factory-startup -P blender/props.py
+    blender -b --factory-startup -P blender/textures.py
+    blender -b --factory-startup -P blender/town_textures.py
+    blender -b --factory-startup -P blender/sounds.py
+    blender -b --factory-startup -P blender/music.py -- menu surabaya malang bali suramadu jakarta puncak
+
+Each run also saves editable copies in `blender/files/`, and overwrites them, so save hand edits under another name.
+
+## Tests
+    godot_console --headless --path . --script res://tests/run_tests.gd -- basics career traffic
+    ... -- drive-bali-suv     (any map and car, whole route)
+
+## Credits
+All music and sounds are original and generated by the scripts in `blender/`; nothing is sampled.
+Map data (c) OpenStreetMap contributors, ODbL. Keep the credit in the main menu.
+Shop, fuel, food, bank and car brands from the map are replaced by general words; names of public places and landmarks are kept.
