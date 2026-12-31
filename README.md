@@ -36,6 +36,11 @@ A gamepad works everywhere: menus, garage, settings and driving. Triggers and st
 ## Music
 The songs are original phonk, written and played by `blender/music.py`. To drive to your own music, put mp3, ogg or wav files in the folder `my_music`: the game then plays those in random order, and N (or pressing the right stick) skips to the next one. Free phonk that may be used in games can be found on Pixabay, for example. Keep to the licence of every song.
 
+## Making the .exe
+    godot_console --headless --path . --export-release Windows
+
+Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The game appears in `build/Highway Racer/`.
+
 ## Changing the game
 - `scripts/ui.gd`: colours, typeface and shapes shared by every screen
 - `scripts/hud.gd`, `game_menu.gd`, `career_menu.gd`, `sound_menu.gd`: the screens. Campaign pictures come from `tests/make_map_pictures.gd`

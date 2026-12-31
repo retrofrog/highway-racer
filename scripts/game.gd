@@ -31,6 +31,7 @@ var place := 1                   # In the race, 1 is first.
 var countdown := 0.0             # Seconds until the start.
 var _races := 0
 var _tag_wait := 0.0
+var _song_wait := 0.0            # Seconds until the title of an own song is shown, after the start.
 var rubs := 0                     # Soft touches with other vehicles.
 var crashes := 0
 var checkpoint := 0
@@ -326,6 +327,7 @@ func _count_down(delta: float) -> void:
 	if countdown <= 0.0:
 		hud.show_popup("GO!", UI.GREEN, 0.8)
 		audio.play("checkpoint", -8.0)
+		_song_wait = 1.6
 	elif now != before and now <= 3:
 		hud.show_popup(str(now), UI.SIGN, 0.6)
 		audio.play("click", -4.0)
@@ -338,6 +340,10 @@ func _race_on(delta: float) -> void:
 	if countdown > 0.0:
 		race.hold(delta)
 		return
+	if _song_wait > 0.0:
+		_song_wait -= delta
+		if _song_wait <= 0.0:
+			_show_song()
 	race.update(delta, player, distance, highway.route, time + _end_time * float(state == State.FINISHED))
 	if state != State.DRIVING:
 		return
