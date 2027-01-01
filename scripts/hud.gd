@@ -20,6 +20,11 @@ var _board: Board
 var _names: Names
 var _retry: PanelContainer
 var _combo: Combo
+var _facts: HBoxContainer
+var _shape := ""                 # The layout that is on screen now.
+var _popup_size := 1.0
+
+static var full := false         # Setting: everything on screen, or only what you need.
 
 
 func _ready() -> void:
@@ -35,6 +40,7 @@ func _ready() -> void:
 	facts.add_theme_constant_override("separation", 5)
 	UI.place(facts, Control.PRESET_TOP_LEFT, Rect2(30, 22, 700, 44))
 	add_child(facts)
+	_facts = facts
 	_name = UI.chip("", 19, Color(UI.INK, 0.88))
 	_time = UI.chip("", 30, Color(UI.INK, 0.88), UI.PAPER, true)
 	_goal = UI.chip("", 26, UI.SIGN, UI.INK, true)
@@ -98,6 +104,40 @@ func make_narrow() -> void:
 	UI.place(_bend, Control.PRESET_CENTER_TOP, Rect2(-100, 272, 200, 56))
 
 
+## Lays everything out: clean by default, with more in split screen or when chosen in the settings.
+func fit_view(split: bool, seat: bool) -> void:
+	_streaks.visible = _streaks.visible and not seat              # Nothing in front of the windscreen.
+	var shape := "split" if split else "full" if full else "seat" if seat else "clean"
+	if shape == _shape:
+		return
+	_shape = shape
+	var all := split or full
+	for part: Control in [_map, _place, _name, _chase]:
+		part.modulate.a = 1.0 if all else 0.0
+	_route_bar.thin = not all
+	if all:
+		UI.place(_route_bar, Control.PRESET_TOP_LEFT, Rect2(26, 74, 460, 40))
+	else:
+		UI.place(_route_bar, Control.PRESET_TOP_WIDE, Rect2(0, 0, 0, 4))
+	_facts.scale = Vector2.ONE * (1.0 if all else 0.74)
+	_facts.position = Vector2(30, 22) if all else Vector2(22, 16)
+	_dial.small = not all
+	_dial.numbers = all or not seat                               # The car has a real speedometer.
+	_dial.scale = Vector2.ONE * (1.0 if all else 0.60)
+	_dial.pivot_offset = Vector2(372, 176)
+	_dial.queue_redraw()
+	_combo.scale = Vector2.ONE * (1.0 if all else 0.72)
+	_combo.pivot_offset = Vector2(340, 58)
+	UI.place(_combo, Control.PRESET_BOTTOM_RIGHT, Rect2(-372, -262, 340, 58) if all else Rect2(-366, -98 if seat else -158, 340, 58))
+	_popup_size = 1.0 if all else 0.66
+	if not split:
+		UI.place(_popup, Control.PRESET_CENTER_TOP, Rect2(0, 100 if all else 12, 0, 48))
+		UI.place(_bend, Control.PRESET_CENTER_TOP, Rect2(-100, 160 if all else 62, 200, 56))
+		_popup.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_bend.scale = Vector2.ONE * (1.0 if all else 0.62)
+	_bend.pivot_offset = Vector2(100, 0)
+
+
 func setup(route: Route) -> void:
 	_map.route = route
 	_route_bar.route = route
@@ -135,9 +175,9 @@ func show_drive(car: PlayerCar, facts: Array, distance: float) -> void:
 
 
 ## Who is where: on the board at the left in split screen, and above the other car.
-func show_standings(order: Array, player_at: float, camera: Camera3D, board := true) -> void:
+func show_standings(order: Array, player_at: float, camera: Camera3D, board := true, names := true) -> void:
 	_board.visible = board and not order.is_empty()
-	_names.visible = not order.is_empty()
+	_names.visible = names and not order.is_empty()
 	_names.numbered = board
 	if order.is_empty():
 		return
@@ -196,8 +236,8 @@ func show_popup(content: String, color: Color, seconds: float) -> void:
 	if _popup_tween:
 		_popup_tween.kill()
 	_popup_tween = create_tween()
-	_popup.scale = Vector2(1.18, 1.18)
-	_popup_tween.tween_property(_popup, "scale", Vector2.ONE, 0.10)
+	_popup.scale = Vector2.ONE * 1.18 * _popup_size
+	_popup_tween.tween_property(_popup, "scale", Vector2.ONE * _popup_size, 0.10)
 	_popup_tween.tween_interval(seconds)
 	_popup_tween.tween_property(_popup, "modulate:a", 0.0, 0.30)
 
@@ -211,6 +251,8 @@ class Dial extends Control:
 	var revs := 0.0
 	var nitro := 0.0
 	var nitro_on := false
+	var small := false
+	var numbers := true
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -220,7 +262,25 @@ class Dial extends Control:
 		draw_colored_polygon(PackedVector2Array([area.position + Vector2(lean, 0), Vector2(area.end.x, area.position.y) + Vector2(lean, 0),
 			area.end, Vector2(area.position.x, area.end.y)]), paint)
 
+	## Only the speed and the nitro, without a plate behind them.
+	func _draw_small() -> void:
+		var face := UI.font(true)
+		if numbers:
+			var digits := "%d" % roundi(speed)
+			var room := face.get_string_size(digits, HORIZONTAL_ALIGNMENT_LEFT, -1, 104).x
+			var spot := Vector2(size.x - 100 - room, 127)
+			draw_string_outline(face, spot, digits, HORIZONTAL_ALIGNMENT_LEFT, -1, 104, 14, Color(UI.INK, 0.75))
+			draw_string(face, spot, digits, HORIZONTAL_ALIGNMENT_LEFT, -1, 104, UI.PAPER)
+			draw_string_outline(UI.font(false), Vector2(size.x - 92, 127), "KM/H", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color(UI.INK, 0.75))
+			draw_string(UI.font(false), Vector2(size.x - 92, 127), "KM/H", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UI.PAPER)
+		_slab(Rect2(8, 146, size.x - 50, 18), Color(UI.INK, 0.55))
+		if nitro > 0.01:
+			_slab(Rect2(10, 148, (size.x - 54) * nitro, 14), UI.PAPER if nitro_on else UI.RED if nitro < PlayerCar.NITRO_MINIMUM else UI.NITRO)
+
 	func _draw() -> void:
+		if small:
+			_draw_small()
+			return
 		_slab(Rect2(0, 38, size.x - 36, size.y - 38), Color(UI.INK, 0.80))
 		# Revs climb along the top edge and turn red when it is about to change up.
 		var wide := (size.x - 50.0) / BARS
@@ -374,6 +434,7 @@ class BendSign extends Control:
 class RouteBar extends Control:
 	var route: Route
 	var at := 0.0
+	var thin := false            # Only a line along the top of the screen.
 	var racers: Array[Racer] = []
 
 	func _init() -> void:
@@ -383,6 +444,13 @@ class RouteBar extends Control:
 		if route == null:
 			return
 		var share := clampf(fposmod(at, route.length) / route.finish(), 0.0, 1.0)
+		if thin:
+			draw_rect(Rect2(0, 0, size.x, size.y), Color(UI.INK, 0.35))
+			draw_rect(Rect2(0, 0, size.x * share, size.y), UI.SIGN)
+			for racer in racers:
+				if is_instance_valid(racer):
+					draw_rect(Rect2(size.x * clampf(racer.road_position / route.finish(), 0.0, 1.0) - 3.0, 0, 6, size.y), racer.tint)
+			return
 		# The hills of the route, seen from the side.
 		var low := INF
 		var high := -INF

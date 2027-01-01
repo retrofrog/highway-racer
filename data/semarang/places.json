@@ -1,889 +1,905 @@
 [
 {
-"at": 8911.3,
+"at": 8939.1,
 "side": -1,
 "text": "RESTO"
 },
 {
-"at": 2819.1,
+"at": 2823.3,
 "side": -1,
 "text": "RESTO"
 },
 {
-"at": 3065.0,
+"at": 3068.9,
 "side": 1,
 "text": "RESTO"
 },
 {
-"at": 10632.4,
+"at": 10682.4,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 11388.6,
+"at": 11466.4,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 4531.7,
+"at": 4536.1,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 7164.1,
+"at": 7188.8,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 7304.6,
+"at": 7328.8,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 7129.6,
+"at": 7152.7,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 12547.5,
+"at": 12692.4,
 "side": -1,
 "text": "RESTO"
 },
 {
-"at": 10259.4,
+"at": 10309.2,
 "side": 1,
 "text": "SWALAYAN"
 },
 {
-"at": 8828.7,
+"at": 8856.9,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 8034.0,
+"at": 8064.2,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 9160.9,
+"at": 9191.5,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 9127.7,
+"at": 9160.2,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 9440.5,
+"at": 9470.0,
 "side": 1,
 "text": "TK PKBM BUDI LUHUR"
 },
 {
-"at": 13255.0,
+"at": 13395.6,
 "side": 1,
 "text": "KLINIK"
 },
 {
-"at": 9828.9,
+"at": 9870.7,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 9866.7,
+"at": 9921.0,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 9739.4,
+"at": 9783.3,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 8648.6,
+"at": 8677.2,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 1217.7,
+"at": 1221.7,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 1619.6,
+"at": 1623.9,
 "side": -1,
 "text": "KB-TK BINTANG NUSANTARA"
 },
 {
-"at": 1253.2,
+"at": 1257.8,
 "side": 1,
 "text": "WIDYA BUANA"
 },
 {
-"at": 1503.9,
+"at": 1507.5,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 2997.8,
+"at": 3001.8,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 2505.8,
+"at": 2510.1,
 "side": 1,
 "text": "PAUD BERKAT ANAK BANGSA"
 },
 {
-"at": 2056.4,
+"at": 2060.3,
 "side": -1,
 "text": "KLINIK"
 },
 {
-"at": 2713.2,
+"at": 2717.6,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 2869.6,
+"at": 2874.2,
 "side": -1,
 "text": "TK AL MUJAHIDIN"
 },
 {
-"at": 3781.6,
+"at": 3786.1,
 "side": -1,
 "text": "SPBU"
 },
 {
-"at": 4795.2,
+"at": 4801.3,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 4840.9,
+"at": 4844.4,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 3498.1,
+"at": 3502.2,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 3541.2,
+"at": 3545.8,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 3135.1,
+"at": 3140.5,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 5464.1,
+"at": 5471.5,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 4728.8,
+"at": 4734.8,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 4524.6,
+"at": 4530.4,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 3623.6,
+"at": 3627.1,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 10712.8,
+"at": 10765.5,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 9588.1,
+"at": 9633.5,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 2006.5,
+"at": 2010.7,
 "side": -1,
 "text": "POS POLANTAS TERMINAL"
 },
 {
-"at": 5154.7,
+"at": 5160.5,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 5625.8,
+"at": 5639.7,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 10685.6,
+"at": 10735.4,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 12104.5,
+"at": 12218.2,
 "side": 1,
 "text": "RUMAH SAKIT UMUM PUSAT"
 },
 {
-"at": 10738.7,
+"at": 10790.8,
 "side": -1,
 "text": "TAMAN SUDIRMAN"
 },
 {
-"at": 10763.2,
+"at": 10812.9,
 "side": 1,
 "text": "MASJID AL FADILLAH"
 },
 {
-"at": 11504.5,
+"at": 11572.5,
 "side": 1,
 "text": "MASJID AL IKHLAS"
 },
 {
-"at": 7501.5,
+"at": 7525.3,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 7244.7,
+"at": 7268.4,
 "side": -1,
 "text": "SMP TEUKU UMAR SEMARANG"
 },
 {
-"at": 7197.9,
+"at": 7221.6,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 6778.9,
+"at": 6804.5,
 "side": -1,
 "text": "MASJID SHALAHUDDIN"
 },
 {
-"at": 6832.4,
+"at": 6854.8,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 6974.8,
+"at": 6999.8,
 "side": -1,
 "text": "MASJID AL IJAABAH"
 },
 {
-"at": 12294.7,
+"at": 12426.6,
 "side": -1,
 "text": "DIREKTORAT SABHARA SUBDIT"
 },
 {
-"at": 12235.5,
+"at": 12363.3,
 "side": -1,
 "text": "MUSALA AL BAROKAH"
 },
 {
-"at": 12908.1,
+"at": 13052.0,
 "side": 1,
 "text": "MASJID NURUL HIDAYAH"
 },
 {
-"at": 12652.5,
+"at": 12795.6,
 "side": 1,
 "text": "MASJID SEHATI"
 },
 {
-"at": 13047.0,
+"at": 13182.7,
 "side": 1,
 "text": "MUSALA"
 },
 {
-"at": 6743.6,
+"at": 6763.7,
 "side": 1,
 "text": "MUSALA"
 },
 {
-"at": 7543.2,
+"at": 7567.1,
 "side": -1,
 "text": "KLINIK"
 },
 {
-"at": 8777.6,
+"at": 8805.5,
 "side": -1,
 "text": "POLSEK GAJAHMUNGKUR"
 },
 {
-"at": 8791.8,
+"at": 8822.6,
 "side": 1,
 "text": "MASJID BAITUL HIKMAH"
 },
 {
-"at": 8585.8,
+"at": 8614.4,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 10064.4,
+"at": 10115.1,
 "side": 1,
 "text": "KIDDIE LAND KINDERGARTEN"
 },
 {
-"at": 12806.4,
+"at": 12943.0,
 "side": -1,
 "text": "SD NEGERI BARUSARI 02"
 },
 {
-"at": 12763.9,
+"at": 12906.0,
 "side": -1,
 "text": "TK KARTIKA III 10"
 },
 {
-"at": 5075.9,
+"at": 5081.1,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 6381.1,
+"at": 6396.3,
 "side": -1,
 "text": "TK PGRI 74"
 },
 {
-"at": 6409.9,
+"at": 6427.0,
 "side": -1,
 "text": "MASJID AL HIKMAH"
 },
 {
-"at": 6239.7,
+"at": 6255.8,
 "side": 1,
 "text": "MUSALA BAITUSSALAM"
 },
 {
-"at": 542.5,
+"at": 545.2,
 "side": 1,
 "text": "VIHARA BUDDHAGAYA"
 },
 {
-"at": 4828.3,
+"at": 4837.8,
 "side": 1,
 "text": "TK ABA 43"
 },
 {
-"at": 5244.4,
+"at": 5252.6,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 5054.3,
+"at": 5061.4,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 5201.4,
+"at": 5207.0,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 9828.3,
+"at": 9877.6,
 "side": 1,
 "text": "TAMAN DIPONEGORO"
 },
 {
-"at": 3384.8,
+"at": 3389.6,
 "side": -1,
 "text": "SWALAYAN"
 },
 {
-"at": 1043.0,
+"at": 1047.5,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 3659.5,
+"at": 3667.8,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 3214.4,
+"at": 3218.3,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 13204.1,
+"at": 13343.8,
 "side": 1,
 "text": "SD-SMP PANGUDI LUHUR"
 },
 {
-"at": 12206.8,
+"at": 12353.2,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 7444.3,
+"at": 7469.3,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 12921.5,
+"at": 13049.1,
 "side": -1,
 "text": "MASJID BAITURRAHIM"
 },
 {
-"at": 9192.3,
+"at": 9224.2,
 "side": 1,
 "text": "SWALAYAN"
 },
 {
-"at": 7922.7,
+"at": 7938.4,
 "side": -1,
 "text": "MASJID AL - JIHAD"
 },
 {
-"at": 8254.1,
+"at": 8281.9,
 "side": 1,
 "text": "MASJID KALIWIRU"
 },
 {
-"at": 8322.4,
+"at": 8351.5,
 "side": -1,
 "text": "PAUD SRIKANDI IV - TK PL"
 },
 {
-"at": 9627.1,
+"at": 9668.8,
 "side": -1,
 "text": "KB & TK CANDI BARU"
 },
 {
-"at": 7715.4,
+"at": 7744.9,
 "side": 1,
 "text": "YAYASAN BUDI LUHUR"
 },
 {
-"at": 6678.2,
+"at": 6699.0,
 "side": -1,
 "text": "MASJID AL ARQOM"
 },
 {
-"at": 12941.7,
+"at": 13081.2,
 "side": 1,
 "text": "TAMAN KARTIKA AYU"
 },
 {
-"at": 12453.4,
+"at": 12588.7,
 "side": -1,
 "text": "POLRESTABES SEMARANG"
 },
 {
-"at": 13078.0,
+"at": 13212.0,
 "side": -1,
 "text": "RUMAH SAKIT BHAKTI WIRA"
 },
 {
-"at": 12609.6,
+"at": 12616.5,
+"side": -1,
+"text": "RUMAH SAKIT IBU ANAK"
+},
+{
+"at": 12749.3,
 "side": 1,
 "text": "TAMAN KASMARAN KALISARI"
 },
 {
-"at": 12019.6,
+"at": 12141.2,
 "side": 1,
 "text": "GKI GEREFORMEED"
 },
 {
-"at": 12344.2,
+"at": 12478.1,
 "side": 1,
 "text": "MASJID ASY-SYIFA"
 },
 {
-"at": 8262.2,
+"at": 8295.0,
 "side": -1,
 "text": "PANGUDI LUHUR DON BOSKO"
 },
 {
-"at": 11654.0,
+"at": 11740.6,
 "side": -1,
 "text": "RUMAH SAKIT UMUM WILLIAM"
 },
 {
-"at": 9487.2,
+"at": 9527.4,
 "side": -1,
 "text": "SMA IBU KARTINI"
 },
 {
-"at": 5357.2,
+"at": 5366.8,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 5328.0,
+"at": 5335.0,
 "side": -1,
 "text": "KLINIK"
 },
 {
-"at": 2125.6,
+"at": 2131.8,
 "side": -1,
 "text": "MASJID AL AMIN"
 },
 {
-"at": 2197.0,
+"at": 2198.6,
 "side": -1,
 "text": "TK KARTIKA III-8"
 },
 {
-"at": 5660.7,
+"at": 5667.7,
 "side": 1,
 "text": "SATUAN PJR UNIT I GOMBEL"
 },
 {
-"at": 5463.4,
+"at": 5472.4,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 5568.0,
+"at": 5580.1,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 4565.8,
+"at": 4570.5,
 "side": -1,
 "text": "TK PGRI 24 SRONDOL II"
 },
 {
-"at": 4125.8,
+"at": 4130.4,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 3286.3,
+"at": 3292.4,
 "side": 1,
 "text": "MUSALA ASY SYIFA"
 },
 {
-"at": 3674.0,
+"at": 3681.5,
 "side": -1,
 "text": "KLINIK"
 },
 {
-"at": 3524.9,
+"at": 3529.7,
 "side": -1,
 "text": "PAUD-KB-TK TERPADU BUAH"
 },
 {
-"at": 1778.3,
+"at": 1783.0,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 1721.6,
+"at": 1725.0,
 "side": -1,
 "text": "MASJID AL KHASANAH"
 },
 {
-"at": 2851.2,
+"at": 2855.4,
 "side": 1,
 "text": "KLINIK"
 },
 {
-"at": 2764.1,
+"at": 2768.1,
 "side": 1,
 "text": "SD NEGERI SRONDOL WETAN 06"
 },
 {
-"at": 2988.5,
+"at": 2993.1,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 2576.2,
+"at": 2581.3,
 "side": 1,
 "text": "KLINIK"
 },
 {
-"at": 2475.4,
+"at": 2479.5,
 "side": 1,
 "text": "MASJID AL BAROKAH"
 },
 {
-"at": 2449.2,
+"at": 2453.5,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 2232.3,
+"at": 2237.4,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 2045.9,
+"at": 2049.8,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 3091.4,
+"at": 3095.8,
 "side": 1,
 "text": "SWALAYAN"
 },
 {
-"at": 6848.0,
+"at": 6887.8,
 "side": 1,
 "text": "KLINIK"
 },
 {
-"at": 3299.3,
+"at": 3303.1,
 "side": -1,
 "text": "MUSALA BAITUSSHOLIKHIN"
 },
 {
-"at": 4322.8,
+"at": 4328.2,
 "side": -1,
 "text": "PAUD PERMATA BUNDA"
 },
 {
-"at": 5019.3,
+"at": 5025.2,
 "side": -1,
 "text": "MASJID AL BAROKAH"
 },
 {
-"at": 4207.7,
+"at": 4212.6,
 "side": 1,
 "text": "TK SEMESTA"
 },
 {
-"at": 4270.4,
+"at": 4276.3,
 "side": 1,
 "text": "SD BILINGUAL SEMESTA"
 },
 {
-"at": 5619.0,
+"at": 5626.8,
 "side": -1,
 "text": "MUSALA AN-NUR"
 },
 {
-"at": 12674.0,
+"at": 12812.4,
 "side": -1,
 "text": "TAMAN LAPANGAN KALISARI"
 },
 {
-"at": 12266.4,
+"at": 12404.6,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 12174.1,
+"at": 12299.6,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 9726.1,
+"at": 6724.2,
+"side": -1,
+"text": "KOPI"
+},
+{
+"at": 9766.7,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 2742.0,
+"at": 2746.6,
 "side": -1,
 "text": "TRANSMART SETIABUDI"
 },
 {
-"at": 4761.9,
+"at": 4767.5,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 2100.2,
+"at": 2102.1,
 "side": 1,
 "text": "RUMAH SAKIT HERMINA"
 },
 {
-"at": 10374.2,
+"at": 10425.5,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 11847.3,
+"at": 11963.1,
 "side": -1,
 "text": "RSIA GUNUNG SAWO"
 },
 {
-"at": 11687.8,
+"at": 11787.9,
 "side": 1,
 "text": "GEREJA BALA KESELAMATAN"
 },
 {
-"at": 7110.4,
+"at": 7134.1,
 "side": -1,
 "text": "Jl. Karangrejo Raya",
 "street": true
 },
 {
-"at": 10822.1,
+"at": 10876.1,
 "side": -1,
 "text": "Jl. Gajah Mungkur",
 "street": true
 },
 {
-"at": 10213.5,
+"at": 10264.4,
 "side": -1,
 "text": "Jl. Merapi",
 "street": true
 },
 {
-"at": 7370.0,
+"at": 7393.8,
 "side": -1,
 "text": "Jl. Karang Bendo",
 "street": true
 },
 {
-"at": 8385.8,
+"at": 8414.4,
 "side": -1,
 "text": "Jl. Ks Tubun",
 "street": true
 },
 {
-"at": 7710.9,
+"at": 7735.3,
 "side": -1,
 "text": "Jl. Telaga Bodas",
 "street": true
 },
 {
-"at": 7622.4,
+"at": 7646.5,
 "side": -1,
 "text": "Jl. Karangrejo Timur III",
 "street": true
 },
 {
-"at": 5513.5,
+"at": 6943.9,
+"side": -1,
+"text": "Jl. Taman Teuku Umar",
+"street": true
+},
+{
+"at": 5521.1,
 "side": -1,
 "text": "Jl. Ngesrep Barat I",
 "street": true
 },
 {
-"at": 3869.3,
+"at": 3874.2,
 "side": -1,
 "text": "Jl. Potrosari I",
 "street": true
 },
 {
-"at": 6123.9,
+"at": 6139.9,
 "side": -1,
 "text": "Jl. Gombel Golf Semarang",
 "street": true
 },
 {
-"at": 1309.0,
+"at": 1312.4,
 "side": -1,
 "text": "Jl. Waringin",
 "street": true
 },
 {
-"at": 12853.2,
-"side": -1,
-"text": "Jl. Haji Oemar Said Cokroaminoto",
-"street": true
-},
-{
-"at": 12188.0,
-"side": -1,
-"text": "Jl. Gunung Sawo",
-"street": true
-},
-{
-"at": 3478.0,
+"at": 3482.6,
 "side": -1,
 "text": "Jl. Potosari III",
 "street": true
 },
 {
-"at": 11306.3,
+"at": 11371.2,
 "side": -1,
 "text": "Jl. Tampomas I",
 "street": true
 },
 {
-"at": 11571.1,
+"at": 11639.1,
 "side": -1,
 "text": "Jl. Tampomas",
 "street": true
 },
 {
-"at": 7801.4,
+"at": 7826.0,
 "side": -1,
 "text": "Jl. Taman Telaga Bodas",
 "street": true
 },
 {
-"at": 5416.9,
+"at": 11835.3,
+"side": -1,
+"text": "Jl. Gunung Sawo",
+"street": true
+},
+{
+"at": 5424.5,
 "side": -1,
 "text": "Jl. Ngesrep Barat II",
 "street": true
 },
 {
-"at": 1398.3,
+"at": 1401.8,
 "side": -1,
 "text": "Jl. Ungu",
 "street": true
 },
 {
-"at": 1571.3,
+"at": 1575.1,
 "side": -1,
 "text": "Jl. Temugiring Raya",
 "street": true
 },
 {
-"at": 6620.5,
+"at": 6643.0,
 "side": -1,
 "text": "Gg. Kelinci",
 "street": true
 },
 {
-"at": 6473.2,
+"at": 6489.9,
 "side": -1,
 "text": "Jl. Siroyo",
 "street": true
 },
 {
-"at": 1899.4,
+"at": 1903.4,
 "side": -1,
 "text": "Jl. Diponegoro Raya",
 "street": true
 },
 {
-"at": 2312.5,
+"at": 2316.8,
 "side": -1,
 "text": "Jl. Mawar",
 "street": true
 },
 {
-"at": 3180.9,
+"at": 3185.4,
 "side": -1,
 "text": "Jl. Srondol Sari I",
 "street": true
 },
 {
-"at": 3042.1,
+"at": 3046.4,
 "side": -1,
 "text": "Jl. Srondol Sari",
 "street": true
 },
 {
-"at": 9434.9,
+"at": 12993.3,
+"side": -1,
+"text": "Jl. Haji Oemar Said Cokroaminoto",
+"street": true
+},
+{
+"at": 9472.7,
 "side": -1,
 "text": "Jl. Papandayan",
 "street": true
 },
 {
-"at": 5140.3,
+"at": 5147.2,
 "side": -1,
 "text": "Jl. Ngesrep Barat IV",
 "street": true
 },
 {
-"at": 4967.5,
+"at": 4973.7,
 "side": -1,
 "text": "Jl. Ngesrep Barat V",
 "street": true

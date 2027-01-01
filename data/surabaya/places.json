@@ -1,1005 +1,1123 @@
 [
 {
-"at": 1220.7,
+"at": 2526.1,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 10912.3,
+"at": 681.9,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 12329.0,
 "side": 1,
 "text": "RESTO"
 },
 {
-"at": 2012.4,
+"at": 3366.8,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 2923.0,
+"at": 4300.9,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 2190.8,
+"at": 3555.2,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 1502.4,
+"at": 2840.5,
 "side": -1,
 "text": "ATRIUM TUNJUNGAN PLAZA TP"
 },
 {
-"at": 10804.2,
+"at": 12220.5,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 4576.1,
+"at": 5960.2,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 7506.1,
+"at": 1181.3,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 8921.3,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 4994.2,
+"at": 6380.7,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 2777.2,
+"at": 4153.8,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 6934.7,
+"at": 8342.5,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 9689.8,
+"at": 11106.1,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 979.4,
+"at": 2284.3,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 3572.0,
+"at": 4951.7,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 4840.8,
+"at": 6227.7,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 4721.2,
+"at": 6108.4,
 "side": 1,
 "text": "RESTO"
 },
 {
-"at": 3506.2,
+"at": 4885.3,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 3550.3,
+"at": 4930.1,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 5478.8,
+"at": 6866.6,
 "side": -1,
 "text": "SPBU"
 },
 {
-"at": 2243.2,
+"at": 3601.7,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 4688.4,
+"at": 6075.7,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 172.9,
+"at": 1470.4,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 1962.5,
+"at": 3316.6,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 5824.3,
+"at": 7211.9,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 11238.8,
+"at": 12655.6,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 1599.4,
+"at": 2949.7,
 "side": -1,
 "text": "KOPI"
 },
 {
-"at": 2013.3,
+"at": 3367.2,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 2593.0,
+"at": 3970.7,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 5580.0,
+"at": 6968.1,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 8162.5,
+"at": 9579.6,
 "side": 1,
 "text": "TAMAN MAYANGKARA"
 },
 {
-"at": 1283.0,
+"at": 2588.1,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 1534.8,
-"side": -1,
+"at": 2887.9,
+"side": 1,
 "text": "KOPI"
 },
 {
-"at": 4144.7,
+"at": 5530.0,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 3432.1,
+"at": 4810.6,
 "side": -1,
 "text": "KOPI"
 },
 {
-"at": 2662.3,
+"at": 4040.0,
 "side": -1,
 "text": "KOPI"
 },
 {
-"at": 4041.4,
+"at": 5419.6,
 "side": -1,
 "text": "KOPI"
 },
 {
-"at": 2217.2,
-"side": 1,
+"at": 649.6,
+"side": -1,
 "text": "KOPI"
 },
 {
-"at": 11757.2,
+"at": 2894.1,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 13174.2,
 "side": -1,
 "text": "ES DAN MINUMAN"
 },
 {
-"at": 2887.7,
+"at": 4266.1,
 "side": -1,
 "text": "RESTO"
 },
 {
-"at": 11507.1,
+"at": 12922.1,
 "side": -1,
 "text": "SWALAYAN"
 },
 {
-"at": 1869.7,
+"at": 3224.0,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 8978.0,
+"at": 10394.3,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 8334.2,
+"at": 9750.4,
 "side": 1,
 "text": "TOKO ALAT"
 },
 {
-"at": 9412.2,
+"at": 433.8,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 10828.5,
 "side": -1,
 "text": "JX INTERNATIONAL"
 },
 {
-"at": 10228.2,
+"at": 11644.7,
 "side": 1,
 "text": "ATM"
 },
 {
-"at": 3580.6,
+"at": 4960.1,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 1199.5,
+"at": 2504.7,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 10964.3,
+"at": 12381.0,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 9618.1,
+"at": 11034.5,
 "side": 1,
 "text": "RESTO"
 },
 {
-"at": 10275.6,
+"at": 11692.0,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 11643.1,
+"at": 13060.5,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 11392.1,
+"at": 92.4,
+"side": -1,
+"text": "ES DAN MINUMAN"
+},
+{
+"at": 367.2,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 63.4,
+"side": -1,
+"text": "ES DAN MINUMAN"
+},
+{
+"at": 932.3,
+"side": -1,
+"text": "MUSHOLLAH AL BAROKAH"
+},
+{
+"at": 12808.6,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 9440.5,
+"at": 10856.8,
 "side": -1,
 "text": "ATM"
 },
 {
-"at": 1010.5,
+"at": 2315.1,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 1046.6,
+"at": 2352.7,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 1074.4,
+"at": 2380.0,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 1105.5,
+"at": 2410.6,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 1317.0,
+"at": 2622.1,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 1359.5,
+"at": 2664.7,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 1333.7,
+"at": 2639.1,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 1459.7,
+"at": 2761.5,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 1446.2,
+"at": 2756.6,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 1147.1,
+"at": 2452.7,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 1118.3,
+"at": 2423.5,
 "side": -1,
 "text": "KOPI"
 },
 {
-"at": 4110.4,
+"at": 5497.2,
 "side": 1,
 "text": "MASJID"
 },
 {
-"at": 5912.4,
+"at": 7300.1,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 11461.8,
+"at": 12877.6,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 6240.4,
+"at": 7628.1,
 "side": 1,
 "text": "RS KATOLIK VINCENTIUS A"
 },
 {
-"at": 7560.3,
+"at": 8976.1,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 6332.9,
+"at": 7721.3,
 "side": 1,
 "text": "KLINIK UMUM DAN SPESIALIS"
 },
 {
-"at": 5075.2,
+"at": 6461.8,
 "side": -1,
 "text": "LEMBAGA ILMU PENGETAHUAN"
 },
 {
-"at": 12048.5,
+"at": 13465.3,
 "side": 1,
 "text": "TOKO BANGUNAN"
 },
 {
-"at": 1834.2,
+"at": 3188.8,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 10397.6,
+"at": 11812.2,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 2158.7,
+"at": 3529.0,
 "side": 1,
 "text": "THE EMPIRE PALACE"
 },
 {
-"at": 7614.7,
+"at": 9030.4,
 "side": -1,
 "text": "DARMO TRADE CENTER"
 },
 {
-"at": 8421.6,
+"at": 9839.2,
 "side": 1,
 "text": "ROYAL PLAZA"
 },
 {
-"at": 13141.7,
+"at": 14596.8,
 "side": -1,
 "text": "CITY OF TOMORROW"
 },
 {
-"at": 10533.6,
+"at": 1007.1,
+"side": 1,
+"text": "KOMPLEK TUGU PAHLAWAN"
+},
+{
+"at": 11950.3,
 "side": 1,
 "text": "TAMAN PELANGI"
 },
 {
-"at": 10358.3,
+"at": 11774.6,
 "side": -1,
 "text": "POS POLISI DOLOG"
 },
 {
-"at": 861.5,
+"at": 805.2,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 2162.8,
 "side": 1,
 "text": "SMP NEGERI 3 SURABAYA"
 },
 {
-"at": 7260.8,
+"at": 8670.4,
 "side": 1,
 "text": "POLSEK WONOKROMO"
 },
 {
-"at": 5399.2,
+"at": 6787.0,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 5643.2,
+"at": 7033.8,
 "side": -1,
 "text": "SD NEGERI DR. SOETOMO"
 },
 {
-"at": 945.7,
+"at": 2249.2,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 7764.5,
+"at": 549.3,
+"side": 1,
+"text": "GEREJA SANTA PERAWAN MARIA"
+},
+{
+"at": 9181.8,
 "side": -1,
 "text": "GADAI"
 },
 {
-"at": 2214.4,
+"at": 469.8,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 147.2,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 453.4,
+"side": 1,
+"text": "YAYASAN MARDI WIYATA"
+},
+{
+"at": 296.8,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 3573.8,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 9589.5,
+"at": 11005.9,
 "side": 1,
 "text": "RESTO"
 },
 {
-"at": 7806.7,
+"at": 9223.8,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 8590.2,
+"at": 10011.5,
 "side": -1,
 "text": "UNIVERSITAS HANG TUAH"
 },
 {
-"at": 8445.6,
+"at": 9884.2,
 "side": -1,
 "text": "RUMAH SAKIT ANGKATAN LAUT"
 },
 {
-"at": 6469.6,
+"at": 7857.6,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 2577.1,
+"at": 3614.1,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 3954.7,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 2439.1,
+"at": 3816.8,
 "side": -1,
 "text": "TK HARAPAN"
 },
 {
-"at": 2405.1,
+"at": 3782.8,
 "side": -1,
 "text": "MASJID AL-MUKHLASIN"
 },
 {
-"at": 2486.3,
+"at": 3864.0,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 5991.4,
+"at": 7378.8,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 5791.4,
+"at": 7179.0,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 2849.4,
+"at": 4229.6,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 3028.6,
+"at": 4405.8,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 3244.4,
+"at": 4623.5,
 "side": -1,
 "text": "MASJID WAQAF AL MARYAM"
 },
 {
-"at": 1145.8,
+"at": 2449.5,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 1070.6,
+"at": 2373.9,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 5273.6,
+"at": 6661.2,
 "side": 1,
 "text": "KLINIK"
 },
 {
-"at": 5232.5,
+"at": 6620.1,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 5184.8,
+"at": 6572.4,
 "side": 1,
 "text": "KLINIK"
 },
 {
-"at": 5067.8,
+"at": 6457.3,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 4991.9,
+"at": 6381.9,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 2073.3,
+"at": 3426.8,
 "side": 1,
 "text": "TK MAWAR"
 },
 {
-"at": 1284.2,
+"at": 2589.9,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 311.9,
+"at": 1612.1,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 505.6,
+"at": 1805.1,
 "side": -1,
 "text": "SD MUHAMMADIYAH 2"
 },
 {
-"at": 1819.1,
+"at": 3173.4,
 "side": 1,
 "text": "MASJID SYUHADA'"
 },
 {
-"at": 4084.4,
+"at": 5454.6,
 "side": -1,
 "text": "SD/MI MIFTAHUL ULUM"
 },
 {
-"at": 4777.8,
+"at": 6165.3,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 8078.7,
+"at": 72.2,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 9494.5,
 "side": 1,
 "text": "PONDOK PERSANTREN PUTRI NU"
 },
 {
-"at": 4852.8,
+"at": 6240.4,
 "side": -1,
 "text": "TK ISLAM DWI MATRA"
 },
 {
-"at": 4543.5,
+"at": 5932.7,
 "side": -1,
 "text": "TK LINTANG"
 },
 {
-"at": 3711.3,
+"at": 5091.2,
 "side": -1,
 "text": "TK ISLAM TERPADU IHYA"
 },
 {
-"at": 3839.9,
+"at": 5218.9,
 "side": -1,
 "text": "TK SD SMP MARDI SUNU"
 },
 {
-"at": 8639.7,
+"at": 423.0,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 10057.2,
 "side": 1,
 "text": "KB TK SD SMP SMA YAYASAN"
 },
 {
-"at": 6791.3,
+"at": 8217.8,
 "side": -1,
 "text": "MASJID AL FALAH"
 },
 {
-"at": 6728.3,
+"at": 8105.3,
 "side": -1,
 "text": "SD. AL FALAH"
 },
 {
-"at": 6512.5,
+"at": 7900.3,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 6416.3,
+"at": 7802.9,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 8943.0,
+"at": 10359.5,
 "side": 1,
 "text": "MASJID BAITUL HAQ"
 },
 {
-"at": 8792.9,
+"at": 10209.1,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 12144.7,
+"at": 13561.6,
 "side": -1,
 "text": "MASJID AL-MUJAHIDIN"
 },
 {
-"at": 273.0,
+"at": 1234.6,
+"side": 1,
+"text": "SMP WACHID HASYIM"
+},
+{
+"at": 1576.3,
 "side": 1,
 "text": "MASJID ASY SYAKUR"
 },
 {
-"at": 473.9,
+"at": 1774.6,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 372.1,
+"at": 1670.3,
 "side": 1,
 "text": "MASJID AN NUR"
 },
 {
-"at": 11559.5,
+"at": 198.0,
+"side": 1,
+"text": "POLRESTABES KREMBANGAN"
+},
+{
+"at": 12975.6,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 11312.6,
+"at": 12729.1,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 10877.8,
+"at": 12294.4,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 11347.0,
+"at": 12763.5,
 "side": 1,
 "text": "TK BUDI 1"
 },
 {
-"at": 11067.6,
+"at": 12484.1,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 2385.7,
+"at": 3762.9,
 "side": 1,
 "text": "GK ST. VINCENTINUSA PAULO"
 },
 {
-"at": 4003.4,
+"at": 5383.8,
 "side": 1,
 "text": "MASJID BAITUN NUUR"
 },
 {
-"at": 3610.9,
+"at": 4992.5,
 "side": 1,
 "text": "MASJID DARUL IBADAH"
 },
 {
-"at": 8675.8,
+"at": 10091.1,
 "side": -1,
 "text": "TK TRIBHAKTI"
 },
 {
-"at": 8038.6,
+"at": 9455.0,
 "side": 1,
 "text": "SMP & SMA KHADIJAH"
 },
 {
-"at": 5852.6,
+"at": 7240.4,
 "side": 1,
 "text": "KLINIK"
 },
 {
-"at": 8886.4,
+"at": 10303.1,
 "side": -1,
 "text": "SD NEGERI MARGOREJO 1"
 },
 {
-"at": 8927.6,
+"at": 10343.4,
 "side": -1,
 "text": "TK AL HIDAYAH"
 },
 {
-"at": 9308.8,
+"at": 10725.2,
 "side": -1,
 "text": "MASJID AL JIHAD"
 },
 {
-"at": 6182.4,
+"at": 7570.0,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 6275.4,
+"at": 7663.0,
 "side": -1,
 "text": "RUMAH SAKIT WILLIAM BOOTH"
 },
 {
-"at": 11397.3,
+"at": 12813.8,
 "side": 1,
 "text": "SD NEGERI GAYUNGAN I-422"
 },
 {
-"at": 5883.0,
+"at": 7270.7,
 "side": 1,
 "text": "SD HANG TUAH 1"
 },
 {
-"at": 10180.9,
+"at": 11598.2,
 "side": 1,
 "text": "RUMAH SAKIT BHAYANGKARA"
 },
 {
-"at": 6379.2,
+"at": 7767.1,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 6627.5,
+"at": 8015.2,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 6586.8,
+"at": 7974.5,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 6552.1,
+"at": 7939.8,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 6846.0,
+"at": 8414.1,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 7010.1,
-"side": -1,
-"text": "BANK"
-},
-{
-"at": 12272.8,
+"at": 13689.9,
 "side": 1,
 "text": "BANK"
 },
 {
-"at": 5122.1,
+"at": 6509.7,
 "side": -1,
 "text": "KLINIK"
 },
 {
-"at": 4172.1,
+"at": 5561.1,
 "side": -1,
 "text": "PAUD FLAMBOYAN"
 },
 {
-"at": 12319.5,
+"at": 13736.3,
 "side": -1,
 "text": "SMK NEGERI 3 SURABAYA"
 },
 {
-"at": 9905.9,
+"at": 11322.3,
 "side": -1,
 "text": "UNIVERSITAS ISLAM NEGERI"
 },
 {
-"at": 11149.8,
+"at": 12566.9,
 "side": -1,
 "text": "BRILIAN STADIUM"
 },
 {
-"at": 10066.7,
+"at": 7404.3,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 11483.0,
 "side": 1,
 "text": "KEPOLISIAN DAERAH JAWA"
 },
 {
-"at": 4936.8,
+"at": 6325.0,
 "side": -1,
 "text": "BANK"
 },
 {
-"at": 874.5,
+"at": 2179.8,
 "side": -1,
 "text": "POS POLISI"
 },
 {
-"at": 8136.8,
+"at": 9553.0,
 "side": 1,
 "text": "TAMAN MAYANGKARA"
 },
 {
-"at": 9774.2,
+"at": 11190.5,
 "side": 1,
 "text": "UNIVERSITAS BHAYANGKARA"
 },
 {
-"at": 1010.3,
+"at": 2316.6,
 "side": -1,
 "text": "TUNJUNGAN ELECTRONIC"
 },
 {
-"at": 11758.3,
+"at": 13174.8,
 "side": 1,
 "text": "TRANS ICON MALL"
 },
 {
-"at": 9829.3,
+"at": 11245.7,
 "side": -1,
 "text": "MASJID RAYA ULUL ALBAB"
 },
 {
-"at": 7316.7,
+"at": 8732.5,
 "side": -1,
 "text": "Jl. Jembatan Wonokromo",
 "street": true
 },
 {
-"at": 1761.9,
+"at": 3116.2,
 "side": -1,
 "text": "Plemahan Besar",
 "street": true
 },
 {
-"at": 4332.7,
+"at": 5719.8,
 "side": -1,
 "text": "Jl. Kupang Praupan II",
 "street": true
 },
 {
-"at": 4287.3,
+"at": 5674.3,
 "side": -1,
 "text": "Jl. Kupang Praupan I",
 "street": true
 },
 {
-"at": 5998.7,
+"at": 7386.4,
 "side": -1,
 "text": "Jl. Kapuas",
 "street": true
 },
 {
-"at": 3153.6,
+"at": 4532.7,
 "side": -1,
 "text": "Jl. Wonorejo I",
 "street": true
 },
 {
-"at": 7263.6,
+"at": 8678.6,
 "side": -1,
 "text": "Jl. Raya Darmo",
 "street": true
 },
 {
-"at": 1706.8,
+"at": 1043.1,
+"side": -1,
+"text": "Jl. Kramat Gantung",
+"street": true
+},
+{
+"at": 800.7,
+"side": -1,
+"text": "Jl. Kebon Rojo",
+"street": true
+},
+{
+"at": 3061.1,
 "side": -1,
 "text": "Jl. Mergoyoso Gg. II",
 "street": true
 },
 {
-"at": 5423.0,
+"at": 991.5,
+"side": -1,
+"text": "Jl. Pahlawan",
+"street": true
+},
+{
+"at": 6810.6,
 "side": -1,
 "text": "Jl. Dokter Soetomo",
 "street": true
 },
 {
-"at": 3995.9,
-"side": -1,
-"text": "Jl. Tempel Sukorejo III",
-"street": true
-},
-{
-"at": 2781.4,
+"at": 4159.3,
 "side": -1,
 "text": "Jl. Kedung Klinter Tengah II",
 "street": true
 },
 {
-"at": 668.8,
+"at": 1973.0,
 "side": -1,
 "text": "Jl. Gemblongan VI",
 "street": true
 },
 {
-"at": 60.8,
+"at": 1360.0,
 "side": -1,
 "text": "Jl. Kraton III",
 "street": true
 },
 {
-"at": 12251.9,
+"at": 13668.8,
 "side": -1,
 "text": "Jl. Menanggal Timur",
 "street": true
 },
 {
-"at": 113.7,
+"at": 1413.0,
 "side": -1,
 "text": "Jl. Kraton II",
 "street": true
 },
 {
-"at": 7392.6,
+"at": 8808.2,
 "side": -1,
 "text": "Jl. Jagir Lapangan",
 "street": true
 },
 {
-"at": 8190.4,
+"at": 5511.8,
+"side": -1,
+"text": "Jl. Pasar Kembang",
+"street": true
+},
+{
+"at": 9607.1,
 "side": -1,
 "text": "Jl. Bendul Merisi",
 "street": true
 },
 {
-"at": 2108.6,
+"at": 3462.9,
 "side": -1,
 "text": "Jl. Kedung Turi II",
 "street": true
 },
 {
-"at": 7457.5,
+"at": 8873.0,
 "side": -1,
 "text": "Jl. Jagir Wonokromo",
 "street": true
 },
 {
-"at": 2317.3,
+"at": 3694.9,
 "side": -1,
 "text": "Jl. Kedung Rukem I",
 "street": true
 },
 {
-"at": 3936.2,
+"at": 5315.9,
 "side": -1,
 "text": "Jl. Tempel Sukorejo II",
 "street": true
 },
 {
-"at": 804.8,
+"at": 2108.8,
 "side": -1,
 "text": "Jl. Gemblongan II",
 "street": true
 },
 {
-"at": 739.0,
+"at": 2043.2,
 "side": -1,
 "text": "Jl. Gemblongan IV",
 "street": true
 },
 {
-"at": 210.7,
+"at": 1510.1,
 "side": -1,
 "text": "Jl. Carikan Gg. IV",
 "street": true
 },
 {
-"at": 556.9,
+"at": 1860.9,
 "side": -1,
 "text": "Akses PLN",
 "street": true

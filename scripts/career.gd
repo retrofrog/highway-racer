@@ -14,6 +14,9 @@ var money := START_MONEY
 var car := "sedan"
 var map := "surabaya"
 var garage := {"sedan": {}}      # Owned cars and their upgrade levels.
+var finished := {}               # Maps that were driven to the end, on any version of their road.
+var roads := {}                  # Which version of the road each best time belongs to.
+var old_times := {}              # Best times on roads that have changed since. Kept, but no longer the ones to beat.
 var sky := {}                    # Time of day and weather you chose for a map.
 var player_name := ""            # On ghosts you send to friends.
 var times := {}                  # Best time per map in seconds. Present once finished.
@@ -28,6 +31,14 @@ func _init() -> void:
 	map = file.get_value("career", "map", "surabaya")
 	garage = file.get_value("career", "garage", {"sedan": {}})
 	times = file.get_value("career", "times", {})
+	finished = file.get_value("career", "finished", {})
+	roads = file.get_value("career", "roads", {})
+	old_times = file.get_value("career", "old_times", {})
+	for id: String in times.keys():
+		finished[id] = true
+		if roads.get(id) != Maps.road_of(id):
+			old_times[id] = times[id]
+			times.erase(id)
 	sky = file.get_value("career", "sky", {})
 	player_name = str(file.get_value("career", "player_name", ""))
 	if not garage.has(car) or not Cars.LIST.has(car):
@@ -38,7 +49,7 @@ func _init() -> void:
 
 func save() -> void:
 	var file := ConfigFile.new()
-	for key: String in ["money", "car", "map", "garage", "times", "sky", "player_name"]:
+	for key: String in ["money", "car", "map", "garage", "times", "finished", "roads", "old_times", "sky", "player_name"]:
 		file.set_value("career", key, get(key))
 	var error := file.save(path)
 	if error != OK:
@@ -88,7 +99,7 @@ func is_open(id: String) -> bool:
 	var before := ""
 	for info: Dictionary in Maps.all():
 		if info.id == id:
-			return before == "" or times.has(before) or times.has(id)
+			return before == "" or finished.has(before) or finished.has(id) or times.has(before) or times.has(id)
 		before = info.id
 	return false
 
@@ -130,6 +141,8 @@ func finish(id: String, time: float, crashes: int, near_misses: int, beaten := f
 	pay.total = pay.reward + pay.clean + pay.near + pay.ghost
 	if pay.record:
 		times[id] = time
+		roads[id] = Maps.road_of(id)
+	finished[id] = true
 	money += pay.total
 	save()
 	return pay

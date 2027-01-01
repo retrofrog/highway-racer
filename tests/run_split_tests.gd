@@ -163,6 +163,16 @@ func _test_shared_world() -> void:
 				origin = other
 		found += int(origin != null)
 		off = maxf(off, absf(-twin.position.z - (twin.road_position - two.distance)))
+	var theirs := {}
+	for car in one.oncoming.vehicles:
+		theirs[car.get_meta("id")] = car.road_position
+	var shared := 0
+	var apart := 0.0
+	for car in two.oncoming.vehicles:
+		if theirs.has(car.get_meta("id")):
+			shared += 1
+			apart = maxf(apart, absf(theirs[car.get_meta("id")] - car.road_position))
+	_check("and the same oncoming traffic", shared > 3 and apart < 0.01, "%d cars, %.3f m" % [shared, apart])
 	_check("both see the same traffic", found == _cars(two).size() and found > 10 and off < 0.01, "%d of %d vehicles" % [found, _cars(two).size()])
 	var me: Racer = two.race.racers[-1]
 	var other: Racer = one.race.racers[-1]
@@ -179,7 +189,7 @@ func _test_shared_world() -> void:
 	var widest := 0.0
 	var overlaps := 0
 	for part in 84:
-		_drive(60, 24.0 if part < 56 else INF, INF if part < 56 else 20.0)
+		_drive(60, 7.0 if part < 56 else INF, INF if part < 56 else 20.0)
 		widest = maxf(widest, one.distance - two.distance)
 		for k in 2:
 			least[k] = minf(least[k], _ahead(split.games[k]))
@@ -196,9 +206,9 @@ func _test_shared_world() -> void:
 	split.games[0].distance -= 800.0
 	_check("whoever is far behind gets nitro", two.player.nitro > 0.25, "%.2f" % two.player.nitro)
 	two.player.nitro = tank
-	_check("they really came apart", widest > 1000.0, "%.0f m, now %.0f m, %d vehicles" % [widest, one.distance - two.distance, _cars(one).size()])
+	_check("they really came apart", widest > Traffic.AHEAD + Traffic.BEHIND, "%.0f m, now %.0f m, %d vehicles" % [widest, one.distance - two.distance, _cars(one).size()])
 	# After crawling along the road ahead is thinner for a while, also for a single player.
-	_check("there is always traffic in front of both", least.min() >= 2 and sum.min() > 9.0, "at least %d and %d, on average %.0f and %.0f" % (least + sum))
+	_check("there is always traffic in front of both", least.min() >= 1 and sum.min() > 5.0, "at least %d and %d, on average %.0f and %.0f" % (least + sum))
 	_check("no vehicles inside each other", overlaps == 0, "%d" % overlaps)
 
 

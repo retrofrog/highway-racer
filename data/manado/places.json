@@ -1,570 +1,478 @@
 [
 {
-"at": 11500.5,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 10829.3,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 9632.3,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3624.1,
+"at": 3018.4,
 "side": 1,
 "text": "SPN KAROMBASAN"
 },
 {
-"at": 9552.4,
-"side": 1,
-"text": "SPBU"
-},
-{
-"at": 3756.6,
+"at": 3159.1,
 "side": -1,
 "text": "BALAI KERAJAAN"
 },
 {
-"at": 1229.1,
+"at": 584.8,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 6044.3,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 2769.7,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 823.6,
-"side": 1,
-"text": "KLINIK"
-},
-{
-"at": 564.7,
+"at": 5827.0,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 2955.9,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 7548.3,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 671.9,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 5213.6,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 2959.5,
-"side": 1,
-"text": "SWALAYAN"
-},
-{
-"at": 263.2,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 3185.7,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 5106.3,
-"side": -1,
-"text": "SEKOLAH TINGGI AGAMA"
-},
-{
-"at": 715.9,
-"side": 1,
-"text": "SEKOLAH TINGGI AGAMA"
-},
-{
-"at": 561.7,
-"side": -1,
-"text": "ATM"
-},
-{
-"at": 3037.9,
-"side": -1,
-"text": "RESTO"
-},
-{
-"at": 3102.6,
-"side": 1,
-"text": "KOPI"
-},
-{
-"at": 3133.6,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 2999.2,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 7848.9,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 7955.0,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 7534.0,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 5162.5,
-"side": -1,
-"text": "DEALER MOBIL"
-},
-{
-"at": 919.6,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 416.1,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 638.0,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 7073.1,
-"side": -1,
-"text": "POLSEK PINELENG"
-},
-{
-"at": 7911.4,
-"side": 1,
-"text": "GEREJA SANTO FRANSISKUS"
-},
-{
-"at": 6847.3,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 8705.7,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 7644.9,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 5591.5,
-"side": -1,
-"text": "SEKOLAH CITRA KASIH"
-},
-{
-"at": 7504.3,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 6107.6,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 5621.9,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 7455.9,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 6570.2,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 6078.7,
-"side": -1,
-"text": "TOKO BANGUNAN"
-},
-{
-"at": 7470.7,
-"side": 1,
-"text": "MESJID IMAM BONJOL"
-},
-{
-"at": 5567.8,
-"side": 1,
-"text": "DEALER MOBIL"
-},
-{
-"at": 4816.4,
-"side": 1,
-"text": "GPDI WINANGUN"
-},
-{
-"at": 4694.9,
+"at": 9474.0,
 "side": 1,
 "text": "SPBU"
 },
 {
-"at": 2423.2,
-"side": -1,
-"text": "GEREJA"
-},
-{
-"at": 2669.0,
+"at": 2152.5,
 "side": 1,
-"text": "WARUNG MAKAN"
+"text": "HOTEL"
 },
 {
-"at": 2696.3,
+"at": 174.7,
 "side": 1,
-"text": "MINIMARKET"
+"text": "KLINIK"
 },
 {
-"at": 164.1,
-"side": 1,
-"text": "KANTOR KURIA KEUSKUPAN"
-},
-{
-"at": 107.6,
-"side": -1,
-"text": "GEREJA KATEDRAL HATI"
-},
-{
-"at": 2613.2,
-"side": 1,
-"text": "POS POLISI PATUNG DR. SAM"
-},
-{
-"at": 2481.2,
-"side": 1,
-"text": "SWALAYAN"
-},
-{
-"at": 522.1,
-"side": 1,
-"text": "TOKO BANGUNAN"
-},
-{
-"at": 379.9,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 345.0,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 190.7,
-"side": 1,
-"text": "SD"
-},
-{
-"at": 188.5,
-"side": -1,
-"text": "GEREJA"
-},
-{
-"at": 535.0,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 56.7,
-"side": -1,
-"text": "GOLDEN GATE EDUCATION"
-},
-{
-"at": 2674.0,
-"side": -1,
-"text": "MASJID AL IKHLAS ASGAB"
-},
-{
-"at": 3461.8,
-"side": 1,
-"text": "INSTALASI HYPERBARIC"
-},
-{
-"at": 3423.1,
-"side": 1,
-"text": "RUMAH SAKIT BHAYANGKARA"
-},
-{
-"at": 5075.5,
-"side": 1,
-"text": "GMAHK WINANGUN"
-},
-{
-"at": 2153.0,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 2576.7,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 2123.7,
-"side": 1,
-"text": "SMP"
-},
-{
-"at": 2090.9,
-"side": 1,
-"text": "GEREJA"
-},
-{
-"at": 2839.5,
-"side": 1,
-"text": "SEKOLAH DIAN HARAPAN"
-},
-{
-"at": 1998.9,
-"side": -1,
-"text": "SD"
-},
-{
-"at": 1530.0,
-"side": -1,
-"text": "BANK"
-},
-{
-"at": 1907.3,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 1716.3,
-"side": 1,
-"text": "GRAHA FILADELFIA"
-},
-{
-"at": 1770.6,
-"side": 1,
-"text": "GEREJA BAPTIS IMAN"
-},
-{
-"at": 1877.8,
-"side": 1,
-"text": "GSJA ANUGRAH"
-},
-{
-"at": 1555.4,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 1770.7,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 2245.8,
+"at": 5781.7,
 "side": -1,
 "text": "SWALAYAN"
 },
 {
-"at": 2302.0,
+"at": 2341.6,
 "side": -1,
-"text": "SMA"
+"text": "WARUNG MAKAN"
 },
 {
-"at": 2100.6,
+"at": 5281.7,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 2204.8,
+"at": 6185.6,
 "side": -1,
-"text": "HOTEL"
+"text": "MINIMARKET"
 },
 {
-"at": 3238.5,
+"at": 6379.5,
 "side": 1,
-"text": "SMP/ SMA SYALOOM"
+"text": "TOKO BANGUNAN"
 },
 {
-"at": 3788.6,
+"at": 4644.8,
 "side": -1,
-"text": "GEREJA PANTEKOSTA"
+"text": "MINIMARKET"
 },
 {
-"at": 3270.2,
+"at": 2343.7,
+"side": 1,
+"text": "SWALAYAN"
+},
+{
+"at": 6251.0,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 2572.1,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 6053.9,
 "side": -1,
 "text": "TOKO BANGUNAN"
 },
 {
-"at": 3073.5,
+"at": 4532.3,
 "side": -1,
-"text": "MINIMARKET"
+"text": "SEKOLAH TINGGI AGAMA"
 },
 {
-"at": 3315.7,
+"at": 67.4,
+"side": 1,
+"text": "SEKOLAH TINGGI AGAMA"
+},
+{
+"at": 2424.5,
 "side": -1,
-"text": "GEREJA ADVENT KAROMBASA"
+"text": "RESTO"
 },
 {
-"at": 1427.0,
+"at": 2492.0,
 "side": 1,
-"text": "GEREJA"
+"text": "KOPI"
 },
 {
-"at": 1978.2,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 1190.7,
-"side": 1,
-"text": "GEREJA GMIM ABRAHAM SARIO"
-},
-{
-"at": 788.8,
+"at": 2520.9,
 "side": 1,
 "text": "MINIMARKET"
 },
 {
-"at": 932.1,
+"at": 2382.9,
+"side": 1,
+"text": "ATM"
+},
+{
+"at": 4591.6,
 "side": -1,
+"text": "DEALER MOBIL"
+},
+{
+"at": 270.9,
+"side": 1,
+"text": "ATM"
+},
+{
+"at": 5425.0,
+"side": -1,
+"text": "TK CITRA KASIH"
+},
+{
+"at": 5063.0,
+"side": -1,
+"text": "SEKOLAH CITRA KASIH"
+},
+{
+"at": 5030.6,
+"side": 1,
 "text": "HOTEL"
 },
 {
-"at": 1235.4,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 1027.2,
+"at": 5497.1,
 "side": 1,
-"text": "GEREJA GMIM EKKLESIA"
+"text": "GEREJA GMIM YESUS"
 },
 {
-"at": 1093.1,
-"side": 1,
-"text": "GEREJA GGP GLORIA PATRI"
-},
-{
-"at": 3379.6,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 3774.5,
-"side": 1,
-"text": "POLSEK URBAN WANEA"
-},
-{
-"at": 4484.5,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 4051.0,
-"side": 1,
-"text": "GEREJA HATI KUDUS YESUS,"
-},
-{
-"at": 1400.8,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 4708.6,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 1834.9,
-"side": 1,
-"text": "KGPM TESALOMIKA"
-},
-{
-"at": 1372.3,
-"side": 1,
-"text": "SMK PELAYARAN TPURNA BAKTI"
-},
-{
-"at": 7721.8,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 5506.0,
+"at": 5001.1,
 "side": 1,
 "text": "DEALER MOBIL"
 },
 {
-"at": 5379.0,
+"at": 4247.5,
+"side": 1,
+"text": "GPDI WINANGUN"
+},
+{
+"at": 4123.2,
+"side": 1,
+"text": "SPBU"
+},
+{
+"at": 1785.6,
+"side": -1,
+"text": "GEREJA"
+},
+{
+"at": 2047.1,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 2076.5,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 5611.8,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 8479.2,
+"at": 1997.3,
+"side": 1,
+"text": "POS POLISI PATUNG DR. SAM"
+},
+{
+"at": 1844.1,
+"side": 1,
+"text": "SWALAYAN"
+},
+{
+"at": 2065.4,
+"side": -1,
+"text": "MASJID AL IKHLAS ASGAB"
+},
+{
+"at": 2849.1,
+"side": 1,
+"text": "INSTALASI HYPERBARIC"
+},
+{
+"at": 2808.3,
+"side": 1,
+"text": "RUMAH SAKIT BHAYANGKARA"
+},
+{
+"at": 4503.1,
+"side": 1,
+"text": "GMAHK WINANGUN"
+},
+{
+"at": 1516.0,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 1971.1,
+"side": 1,
+"text": "TOKO BANGUNAN"
+},
+{
+"at": 1488.4,
+"side": 1,
+"text": "SMP"
+},
+{
+"at": 1450.0,
+"side": 1,
+"text": "GEREJA"
+},
+{
+"at": 2219.5,
+"side": 1,
+"text": "SEKOLAH DIAN HARAPAN"
+},
+{
+"at": 1361.7,
+"side": -1,
+"text": "SD"
+},
+{
+"at": 889.5,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 1269.3,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 1082.8,
+"side": 1,
+"text": "GRAHA FILADELFIA"
+},
+{
+"at": 1133.7,
+"side": 1,
+"text": "GEREJA BAPTIS IMAN"
+},
+{
+"at": 1240.0,
+"side": 1,
+"text": "GSJA ANUGRAH"
+},
+{
+"at": 909.3,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 1133.2,
 "side": -1,
 "text": "MINIMARKET"
 },
 {
-"at": 1624.3,
+"at": 1609.3,
+"side": -1,
+"text": "SWALAYAN"
+},
+{
+"at": 1665.2,
+"side": -1,
+"text": "SMA"
+},
+{
+"at": 1462.5,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 1567.9,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 6256.4,
+"side": -1,
+"text": "DEALER MOBIL"
+},
+{
+"at": 10452.4,
+"side": -1,
+"text": "SDN 115 MANADO"
+},
+{
+"at": 10248.9,
+"side": -1,
+"text": "GPDI BETHANI"
+},
+{
+"at": 2624.0,
+"side": 1,
+"text": "SMP/ SMA SYALOOM"
+},
+{
+"at": 3192.2,
+"side": -1,
+"text": "GEREJA PANTEKOSTA"
+},
+{
+"at": 2658.5,
+"side": -1,
+"text": "TOKO BANGUNAN"
+},
+{
+"at": 2460.8,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 2703.1,
+"side": -1,
+"text": "GEREJA ADVENT KAROMBASA"
+},
+{
+"at": 782.6,
+"side": 1,
+"text": "GEREJA"
+},
+{
+"at": 1341.6,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 548.8,
+"side": 1,
+"text": "GEREJA GMIM ABRAHAM SARIO"
+},
+{
+"at": 140.0,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 283.6,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 586.1,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 386.5,
+"side": 1,
+"text": "GEREJA GMIM EKKLESIA"
+},
+{
+"at": 443.7,
+"side": 1,
+"text": "GEREJA GGP GLORIA PATRI"
+},
+{
+"at": 2765.3,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 3167.6,
+"side": 1,
+"text": "POLSEK URBAN WANEA"
+},
+{
+"at": 3894.9,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 3562.0,
+"at": 3462.6,
+"side": 1,
+"text": "GEREJA HATI KUDUS YESUS,"
+},
+{
+"at": 754.5,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 4132.8,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 10391.0,
+"side": -1,
+"text": "SDN 115 MANADO"
+},
+{
+"at": 1197.7,
+"side": 1,
+"text": "KGPM TESALOMIKA"
+},
+{
+"at": 725.9,
+"side": 1,
+"text": "SMK PELAYARAN TPURNA BAKTI"
+},
+{
+"at": 4937.4,
+"side": 1,
+"text": "DEALER MOBIL"
+},
+{
+"at": 4809.9,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 984.5,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 2949.8,
 "side": -1,
 "text": "KOPI"
 },
 {
-"at": 1119.3,
+"at": 470.9,
 "side": -1,
 "text": "Jl. Katamso",
 "street": true
 },
 {
-"at": 3949.0,
+"at": 10098.8,
+"side": -1,
+"text": "Jl. Daan Mogot",
+"street": true
+},
+{
+"at": 3349.6,
 "side": -1,
 "text": "Jl. Baru",
 "street": true
 },
 {
-"at": 2524.3,
+"at": 7333.0,
+"side": -1,
+"text": "Jl. 14 Pebruari",
+"street": true
+},
+{
+"at": 1890.6,
 "side": -1,
 "text": "Arnold Mononutu",
+"street": true
+},
+{
+"at": 7119.3,
+"side": -1,
+"text": "Jl. Mangga 3",
 "street": true
 }
 ]

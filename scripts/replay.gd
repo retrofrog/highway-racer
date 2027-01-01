@@ -10,11 +10,14 @@ const SHOT_TIME := 6.0
 enum Shot { LEFT, RIGHT, LOW, FRONT, SKY }
 
 var _me: Array[PackedFloat32Array] = []  # Distance, x, direction, speed, revs, gas, nitro, brakes, steering, gear.
+var _at := PackedFloat32Array()          # When each of them was. Frames are never exactly a tenth apart.
 var _ids: Array[PackedInt64Array] = []
 var _cars: Array[PackedFloat32Array] = []
 var _looks := {}                         # Id to [kind, paint, look].
 var _twins := {}
+var clock := 0.0                         # Of the oncoming traffic when the drive began.
 var _now := 0.0
+var _spot := 0
 var _shot := Shot.SKY
 var _shot_left := 0.0
 var _stand := 0.0                        # Where on the road the camera stands.
@@ -23,12 +26,15 @@ var _rng := RandomNumberGenerator.new()
 
 
 func length() -> float:
-	return maxf(0.0, _me.size() - 1) * EVERY
+	return _at[-1] if _at.size() > 1 else 0.0
 
 
 func record(now: float, distance: float, car: PlayerCar, traffic: Traffic) -> void:
+	if _me.is_empty() and traffic.oncoming:
+		clock = traffic.oncoming.clock - now
 	if now + 0.0001 < _me.size() * EVERY:
 		return
+	_at.append(now)
 	_me.append(PackedFloat32Array([distance, car.position.x, car.rotation.y, car.speed, car.rpm, car.throttle, car.boost, car.braking, car.steering, car.gear]))
 	var ids := PackedInt64Array()
 	var cars := PackedFloat32Array()
@@ -49,6 +55,7 @@ func start(traffic: Traffic) -> void:
 	traffic.clear()
 	_twins.clear()
 	_now = 0.0
+	_spot = 0
 	_shot_left = 0.0
 	_rng.randomize()
 
@@ -58,11 +65,14 @@ func play(delta: float, car: PlayerCar, traffic: Traffic) -> float:
 	_now += delta
 	if _now >= length():
 		return -1.0
-	var i := mini(floori(_now / EVERY), _me.size() - 2)
-	var part := _now / EVERY - i
+	while _spot < _me.size() - 2 and _at[_spot + 1] <= _now:
+		_spot += 1
+	var i := _spot
+	var part := clampf((_now - _at[i]) / maxf(_at[i + 1] - _at[i], 0.001), 0.0, 1.0)
 	var here := _me[i]
 	var next := _me[i + 1]
-	var distance := lerpf(here[0], next[0], part)
+	var step := _at[i + 1] - _at[i]
+	var distance := Ghost._curve(here[0], next[0], here[3] * step, next[3] * step, part)
 	car.position.x = lerpf(here[1], next[1], part)
 	car.speed = lerpf(here[3], next[3], part)
 	car.rpm = lerpf(here[4], next[4], part)
@@ -102,7 +112,7 @@ func _show_traffic(i: int, part: float, delta: float, distance: float, traffic: 
 		var b: int = later[id] * PARTS
 		var from := _cars[i]
 		var to := _cars[i + 1]
-		twin.road_position = lerpf(from[a], to[b], part)
+		twin.road_position = Ghost._curve(from[a], to[b], from[a + 3] * (_at[i + 1] - _at[i]), to[b + 3] * (_at[i + 1] - _at[i]), part)
 		twin.position.x = lerpf(from[a + 1], to[b + 1], part)
 		twin.sideways = lerpf(from[a + 2], to[b + 2], part)
 		twin.speed = lerpf(from[a + 3], to[b + 3], part)
@@ -134,7 +144,7 @@ func film(delta: float, camera: ChaseCamera, car: PlayerCar, highway: Highway, d
 	var wide := 50.0
 	match _shot:
 		Shot.LEFT, Shot.RIGHT:
-			spot = highway.frame_at(_stand) * Vector3((-Highway.EDGE - 1.6) if _shot == Shot.LEFT else Highway.EDGE + 1.4, _height, 0)
+			spot = highway.frame_at(_stand) * Vector3(highway.route.line_at(Route.Line.EDGE_LEFT, _stand) - 0.9 if _shot == Shot.LEFT else highway.route.line_at(Route.Line.EDGE_RIGHT, _stand) + 0.9, _height, 0)
 			# Zooms in on a car that is far away.
 			wide = clampf(rad_to_deg(2.0 * atan(5.0 / maxf(spot.distance_to(eyes), 1.0))), 9.0, 62.0)
 		Shot.LOW:

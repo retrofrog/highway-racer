@@ -22,8 +22,12 @@ void sky() {
 	vec2 uv = dir.xz / (h + 0.16) * 0.10;
 	float c = textureLod(cloud_tex, uv, 0.0).r * 0.7 + textureLod(cloud_tex, uv * 2.7 + 0.3, 0.0).r * 0.3;
 	float cover = smoothstep(0.75 - cloud_cover * 0.5, 0.97 - cloud_cover * 0.5, c) * smoothstep(0.02, 0.16, dir.y);
-	vec3 lit = mix(cloud_dark, cloud_light, smoothstep(0.75, 0.5, c) * 0.7 + pow(s, 4.0) * 0.4);
-	col = mix(col, lit, cover * 0.8);
+	// Lit on the side of the sun: compare with the cloud a little further that way.
+	vec2 to_sun = normalize(LIGHT0_DIRECTION.xz + vec2(0.0001)) * 0.016;
+	float beyond = textureLod(cloud_tex, uv + to_sun, 0.0).r * 0.7 + textureLod(cloud_tex, (uv + to_sun) * 2.7 + 0.3, 0.0).r * 0.3;
+	float bright = clamp(0.5 + (c - beyond) * 5.5, 0.0, 1.0) * 0.65 + smoothstep(0.80, 0.5, c) * 0.35;
+	vec3 lit = mix(cloud_dark, cloud_light, bright + pow(s, 4.0) * 0.4);
+	col = mix(col, lit, cover * 0.88);
 	// Leave the sun disc out of reflections, where it would show as a hard blob.
 	if (!AT_CUBEMAP_PASS) {
 		col += vec3(1.0, 0.80, 0.55) * smoothstep(0.9988, 0.9993, s) * 5.0 * sun_disc * (1.0 - cover);

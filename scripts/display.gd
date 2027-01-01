@@ -20,6 +20,7 @@ static func load_settings() -> void:
 	full_screen = bool(file.get_value("display", "full_screen", GameAudio.settings_path == "user://settings.cfg"))
 	size = clampi(int(file.get_value("display", "size", _nearest(_screen().y))), 0, SIZES.size() - 1)
 	quality = clampi(int(file.get_value("display", "quality", 2)), 0, 2)
+	Hud.full = bool(file.get_value("display", "full_hud", false))
 
 
 static func save_settings() -> void:
@@ -28,6 +29,7 @@ static func save_settings() -> void:
 	file.set_value("display", "full_screen", full_screen)
 	file.set_value("display", "size", size)
 	file.set_value("display", "quality", quality)
+	file.set_value("display", "full_hud", Hud.full)
 	file.save(GameAudio.settings_path)
 
 

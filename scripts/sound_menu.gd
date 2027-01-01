@@ -81,6 +81,7 @@ func _build_panel() -> void:
 	_choice_row(column, "Screen", ["FULL SCREEN", "WINDOW"], func() -> int: return 0 if Display.full_screen else 1, func(i: int) -> void: Display.full_screen = i == 0)
 	_choice_row(column, "Resolution", range(Display.SIZES.size()).map(Display.size_name), func() -> int: return Display.size, func(i: int) -> void: Display.size = i)
 	_choice_row(column, "Graphics", Display.QUALITIES, func() -> int: return Display.quality, func(i: int) -> void: Display.quality = i)
+	_choice_row(column, "Info on screen", ["CLEAN", "EVERYTHING"], func() -> int: return int(Hud.full), func(i: int) -> void: Hud.full = i == 1)
 	_shake = _slider_row(column, "Vibration", "Controller vibration")
 	_shake.value_changed.connect(_on_vibration)
 	var buttons := HBoxContainer.new()

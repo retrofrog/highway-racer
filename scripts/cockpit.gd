@@ -39,6 +39,9 @@ var _shifting := 0.0             # 1 at the moment of a gear change, then down t
 var _charm := Vector2.ZERO       # Swing of the charm under the mirror.
 var _charm_speed := Vector2.ZERO
 var _light: DirectionalLight3D
+var _reading: OmniLight3D        # Soft light from the roof, so the interior is never black.
+var _glow: OmniLight3D           # From the dashboard, in the colour of the trim.
+var _night := false
 var _right_foot := 0.0           # 0 on the gas, 1 on the brake.
 
 
@@ -64,13 +67,42 @@ func _ready() -> void:
 	_light.rotation = Vector3(-0.85, PI - 0.5, 0)
 	_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_light)
+	_reading = _inner_light(Vector3(0.0, 1.16, 0.10), 1.9)
+	_glow = _inner_light(Vector3(0.05, 0.62, -0.28), 1.1)
 	_pose(0.0)
+
+
+func _inner_light(at: Vector3, reach: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.position = at
+	light.omni_range = reach
+	light.light_cull_mask = LAYER
+	light.light_specular = 0.25
+	add_child(light)
+	return light
 
 
 func set_daylight(sun: DirectionalLight3D) -> void:
 	sun.light_cull_mask = 0xFFFFF & ~LAYER
 	_light.light_color = sun.light_color
-	_light.light_energy = maxf(sun.light_energy * 0.42, 0.22)
+	_light.light_energy = maxf(sun.light_energy * 0.55, 0.40)
+	_night = sun.light_energy < 0.7
+	_reading.light_color = Color(1.0, 0.90, 0.78) if _night else Color(1.0, 0.97, 0.92)
+	_reading.light_energy = 0.62 if _night else 0.50
+	_light_trim()
+
+
+## At night the trim glows softly, and throws its colour on the knees and the doors.
+func _light_trim() -> void:
+	if _accent.is_empty():
+		return
+	var color := _accent[0].albedo_color
+	var bright := Color.from_hsv(color.h, minf(color.s, 0.85), 1.0) if color.s > 0.2 else Color(1.0, 0.75, 0.5)
+	_accent[0].emission_enabled = _night
+	_accent[0].emission = bright
+	_accent[0].emission_energy_multiplier = 0.07
+	_glow.light_color = bright
+	_glow.light_energy = 0.28 if _night else 0.0
 
 
 ## Materials: contact shadows from the model, plus grain, weave and stitching too fine to model.
@@ -216,7 +248,8 @@ func set_car(id: String, color: Color) -> void:
 	_paint.albedo_color = color
 	var trim: Array = TRIMS.get(id, TRIMS.gt)
 	_accent[0].albedo_color = trim[0]
-	_leather[0].albedo_color = trim[1]
+	_leather[0].albedo_color = trim[1].lightened(0.06)
+	_light_trim()
 
 
 func show_view(on: bool) -> void:

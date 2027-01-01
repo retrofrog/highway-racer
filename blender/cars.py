@@ -29,13 +29,25 @@ CARS = {
     'van': dict(l=5.2, zb=.27, wheel=.35, wheelw=.23, axles=(1.72, -1.55), front_r=.12, rear_r=.06,
         st=[(-2.6, .97, 1.12, 1.14), (-1.5, .995, 1.14, 1.16), (1.2, .995, 1.12, 1.16), (1.95, .98, 1.04, 1.12), (2.35, .94, .88, .98), (2.6, .88, .76, .84)],
         cab=dict(z0=1.12, z1=2.17, f0=2.12, f1=1.22, r0=-2.56, r1=-2.5, w0=.955, w1=.83, pillars=(.20,), panel=.24)),
+    'hatch': dict(l=3.8, zb=.19, wheel=.30, wheelw=.19, axles=(1.20, -1.20), front_r=.13, rear_r=.10,
+        st=[(-1.9, .81, .95, 1.0), (-1.2, .855, .97, 1.02), (0, .86, .94, 1.0), (.8, .855, .91, 1.0), (1.4, .84, .82, .92), (1.9, .76, .62, .72)],
+        cab=dict(z0=.95, z1=1.50, f0=1.10, f1=.38, r0=-1.72, r1=-1.38, w0=.755, w1=.60, pillars=(.52,))),
+    'mpv': dict(l=4.4, zb=.20, wheel=.31, wheelw=.20, axles=(1.38, -1.34), front_r=.14, rear_r=.08,
+        st=[(-2.2, .83, 1.0, 1.04), (-1.3, .875, 1.01, 1.06), (0, .88, .98, 1.04), (1.0, .875, .95, 1.04), (1.7, .86, .84, .95), (2.2, .78, .62, .72)],
+        cab=dict(z0=.99, z1=1.67, f0=1.42, f1=.62, r0=-2.10, r1=-1.86, w0=.775, w1=.63, pillars=(.36, .70))),
+    'dcab': dict(l=5.2, zb=.30, wheel=.38, wheelw=.25, axles=(1.62, -1.48), front_r=.12, rear_r=.05,
+        st=[(-2.6, .90, 1.08, 1.10), (-1.0, .925, 1.09, 1.11), (.2, .93, 1.06, 1.10), (1.2, .93, 1.04, 1.11), (2.0, .915, .98, 1.05), (2.6, .85, .80, .90)],
+        cab=dict(z0=1.06, z1=1.76, f0=1.30, f1=.62, r0=-.95, r1=-.72, w0=.825, w1=.68, pillars=(.50,)), cladding=True),
 }
 
 
 def materials():
     mat('Paint', (.7, .05, .05), .25, .4)
     mat('Glass', (.012, .016, .022), .04, .3)
+    mat('Window', (.03, .04, .05), .04)          # See-through in the game.
     mat('Trim', (.012, .012, .014), .5)
+    mat('Lining', (.055, .055, .060), .9); mat('Seat', (.035, .035, .040), .75); mat('Skin', (.42, .26, .17), .7); mat('Hair', (.015, .012, .010), .6)
+    mat('Shirt', (.22, .27, .36), .85); mat('Helmet', (.85, .85, .82), .2, .1); mat('Suit', (.30, .03, .03), .7)
     mat('Tyre', (.012, .012, .013), .85)
     mat('Rim', (.55, .56, .6), .25, .9)
     mat('Chrome', (.75, .76, .8), .12, 1)
@@ -231,8 +243,50 @@ def cabin(k):
         for i in range(n):
             f = bm.faces.new((a[i], a[(i+1) % n], b[(i+1) % n], b[i]))
             f.material_index = slot[kinds[i]] if 1 <= li <= 4 else 0
-    bm.faces.new(V[-1]); bm.faces.new(V[0][::-1])
-    return finish(bm, 'Cabin', [MATS['Paint'], MATS['Glass'], MATS['Trim']], 45)
+    bm.faces.new(V[-1]); floor = bm.faces.new(V[0][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.faces.remove(floor)
+    # Roof and pillars as seen from inside: the same faces, turned round, a little further in.
+    solid = [f for f in bm.faces if f.material_index != 1 and f.calc_center_median().z > k['z0'] + .03]
+    inner = [f for f in bmesh.ops.duplicate(bm, geom=solid)['geom'] if isinstance(f, bmesh.types.BMFace)]
+    mid = Vector((0, (k['f1'] + k['r1'])/2, k['z0']))
+    for v in {v for f in inner for v in f.verts}: d = mid - v.co; d.z = -abs(d.z)*.35; v.co += d.normalized()*.016
+    bmesh.ops.reverse_faces(bm, faces=inner)
+    for f in inner: f.material_index = 3
+    shell = finish(bm, 'Cabin', [MATS['Paint'], MATS['Window'], MATS['Trim'], MATS['Lining']], 45, recalc=False)
+    return shell
+
+
+def ball(at, r, m, squash=1.0, seg=14):
+    return lathe([(-math.cos(a)*r*squash, math.sin(a)*r) for a in [math.pi*i/8 for i in range(9)]], MATS[m], 'Z', seg, at)
+
+
+def inside(sh, k, race=False, rows=1):
+    """What you see through the windows: seats, dashboard, wheel and a driver on the right."""
+    H = k['z1'] - .035 - k['z0']; lerp = lambda a, b, v: a + (b - a)*v
+    ys = [k['r0'] + (k['f0'] - k['r0'])*i/20 for i in range(21)]
+    deck = max([sh.at(y, 7).z for y in ys if k['r1'] - .2 < y < k['f1'] + .35] + [k['z0'] + .01]) + .012; v = max(0, (deck - k['z0'])/H)
+    yf, yr, w = lerp(k['f0'], k['f1'], v) - .09, lerp(k['r0'], k['r1'], v) + .09, lerp(k['w0'], k['w1'], v) - .035
+    out = [rbox((2*w, yf - yr, .02), (0, (yf + yr)/2, deck), MATS['Lining'], .004, 1)]
+    head = (.36 if w > .62 else .30, max(k['f1'] - .42, (k['f1'] + k['r1'])/2 - .06) if k['f1'] - k['r1'] > 1.1 else (k['f1'] + k['r1'])/2 + .04, k['z1'] - .165)
+    x, y, z = head; top = z - .02
+    for i in range(rows + 1):                     # Front seats, then a bench for every other row.
+        back = y - .20 - i*.82
+        if back < yr + .10: break
+        under = k["z0"] + H*min(1, max(0, (back - .12 - k["r0"])/(k["r1"] - k["r0"]))) - .05      # Below the sloping rear window.
+        top_ = min(top, under - .02); rest = min(top + .07, k["z1"] - .11)
+        for s in ((1, -1) if i == 0 else (1, 0, -1)):
+            px = (x if i == 0 else .42)*s; lean = Matrix.Rotation(.16, 3, 'X')
+            out.append(rbox((.46 if i == 0 else .40, .13, max(.06, top_ - deck + .02)), (px, back, (top_ + deck)/2 - .02), MATS['Suit'] if race and i == 0 else MATS['Seat'], .05, 2, lean)); (rest + .08 < under) and out.append(rbox((.25, .09, .15), (px, back - .02, rest), MATS['Seat'], .035, 2))
+    out.append(rbox((2*w - .04, .34, .10), (0, yf - .20, deck + .035), MATS['Trim'], .04, 2))                          # Dashboard, hooded in front of the driver.
+    out.append(rbox((.34, .16, .07), (x, yf - .34, deck + .095), MATS['Trim'], .03, 2)); wy, wz = min(y + .44, yf - .40), deck + .10
+    ring = lathe([(-.012, .165), (-.012, .185), (.012, .185), (.012, .165), (-.012, .165)], MATS['Trim'], 'Y', 20); ring.data.transform(Matrix.Translation((x, wy, wz)) @ Matrix.Rotation(-.35, 4, 'X')); out += [ring, rbox((.33, .02, .03), (x, wy, wz), MATS['Trim'], .006, 1)]
+    out.append(ball((x, y, z), .105, 'Helmet' if race else 'Skin', 1.18))
+    if race: out.append(rbox((.16, .05, .065), (x, y + .085, z + .015), MATS['Glass'], .02, 2))
+    else: out.append(ball((x, y - .016, z + .028), .108, 'Hair', 1.08))
+    cloth = MATS['Suit' if race else 'Shirt']
+    if z - .13 > deck: out.append(rbox((.42, .21, max(.08, z - .14 - deck)), (x, y - .03, (z - .14 + deck)/2), cloth, .07, 3))
+    for s in (1, -1): out.append(rbox((.085, max(.12, wy - y), .085), (x + .17*s, (wy + y)/2, wz + .02), cloth, .035, 2))
+    out.append(rbox((.20, .03, .055), (0, lerp(k['f0'], k['f1'], .86) - .10, k['z1'] - .085), MATS['Trim'], .012, 2))          # Mirror.
+    return out
 
 
 def wheel(r, w, right, spokes=5, name='Wheel', rim='Rim', thin=1.0):
@@ -288,15 +342,15 @@ def car(kind):
     c = CARS[kind]
     sh, l, k = Shell(c), c['l'], c['cab']
     back, front = -l/2, l/2
-    parts = [cut_arches(sh.body(), c), cabin(k)]
+    parts = [cut_arches(sh.body(), c), cabin(k)] + inside(sh, k, kind == 'sport', {'van': 3, 'angkot': 3, 'suv': 2, 'mpv': 2}.get(kind, 1))
     P = parts.append
     X = parts.extend
     zr = sh.at(-l/2 + .15, 7).z                     # Height of the tail.
     zf = sh.at(l/2 - .02, 7).z
     # Panel gaps follow the bodywork.
-    doors = {'sport': (.62, -.62), 'sedan': (.92, -.12, -1.0), 'suv': (.98, -.02, -.98), 'van': (1.45, .42), 'angkot': (1.10, .25)}[kind]
+    doors = {'sport': (.62, -.62), 'sedan': (.92, -.12, -1.0), 'suv': (.98, -.02, -.98), 'van': (1.45, .42), 'angkot': (1.10, .25), 'hatch': (.88, -.18, -1.05), 'mpv': (1.12, .10, -.95), 'dcab': (1.12, .18, -.72)}[kind]
     for y in doors: X(sh.patch(y - .006, y + .006, .9, 4.9, 'Trim', .003, 1, 14))
-    hood = {'sport': 1.0, 'sedan': 1.1, 'suv': 1.2, 'van': 2.12, 'angkot': 1.72}[kind]
+    hood = {'sport': 1.0, 'sedan': 1.1, 'suv': 1.2, 'van': 2.12, 'angkot': 1.72, 'hatch': 1.18, 'mpv': 1.50, 'dcab': 1.38}[kind]
     X(sh.patch(hood, front - .3, 5.35, 5.40, 'Trim', .003, 10, 1))
     for y in doors[:-1]:
         p = sh.at(y - .72, 4.0); X(both((.03, .17, .028), p.x + .006, p.y, p.z, 'Trim' if kind != 'sedan' else 'Chrome', .01))
@@ -355,16 +409,20 @@ def car(kind):
             X(both((.05, 1.9, .12), .925, .02, c['zb'] + .06, 'Trim', .02))
             X(both((.035, 1.7, .035), .60, -.75, k['z1'] + .012, 'Chrome', .012))
             P(rbox((1.2, .22, .03), (0, k['r1'] - .1, k['z1'] - .03), MATS['Paint'], .012))
+        if kind == 'dcab':                                  # The bed: a dark tray with a bar behind the cab.
+            P(rbox((1.62, 1.50, .03), (0, -1.78, zr + .012), MATS['Trim'], .01)); X(both((.05, 1.55, .07), .84, -1.78, zr + .035, 'Trim', .015)); P(rbox((1.66, .05, .07), (0, -2.52, zr + .035), MATS['Trim'], .015))
+            X(both((.06, .08, .46), .72, -1.10, 1.32, 'Trim', .025)); P(rbox((1.50, .08, .06), (0, -1.10, 1.55), MATS['Trim'], .025))
+            P(rbox((.70, .55, .30), (.25, -2.05, zr + .16), mat('Tarp', (.05, .16, .34), .7), .04)); P(rbox((.5, .6, .24), (-.45, -1.75, zr + .13), mat('Crate', (.30, .17, .08), .85), .02))
         if kind == 'van':
             P(rbox((.012, .012, 1.65), (0, back + .015, 1.2), MATS['Trim'], .003))
             X(sh.patch(-2.4, 1.3, 2.75, 2.95, 'Trim', .006, 20, 1))
     P(rbox((.46, .02, .115), (0, back - .02, plate_z), MATS['Plate'], .008))
     P(rbox((1.5 if kind != 'angkot' else 1.3, l*.8, .1), (0, 0, c['zb'] + .03), MATS['Trim'], .02))
     join(parts, 'Body')
-    place_wheels(c['wheel'], c['wheelw'], {'sedan': .885, 'angkot': .785}.get(kind, .93), c['axles'], 5 if kind == 'sport' else 7)
+    place_wheels(c['wheel'], c['wheelw'], {'sedan': .885, 'angkot': .785, 'hatch': .845, 'mpv': .865, 'dcab': .915}.get(kind, .93), c['axles'], 5 if kind == 'sport' else 7)
 
 
-def truck():
+def truck(load='box'):
     l, back, front = 10.0, -5.0, 5.0
     T, M = [], MATS
     P, X = T.append, T.extend
@@ -383,18 +441,36 @@ def truck():
     P(rbox((.95, 9.3, .26), (0, -.2, .78), M['Trim'], .03))
     X(both((.05, 3.6, .55), 1.13, .75, .75, 'Paint', .02))
     X(both((.50, .03, .52), .88, -4.42, .52, 'Trim', .005))
-    # Cargo box with frame, ribs and rear doors.
-    P(rbox((2.36, 7.65, 2.48), (0, -1.12, 2.22), M['Cargo'], .03))
-    for z in (1.01, 3.44): X(both((.05, 7.7, .11), 1.17, -1.12, z, 'Chrome', .015))
-    for i in range(9): X(both((.02, .05, 2.3), 1.185, -4.6 + .87*i, 2.22, 'Cargo', .005))
-    X(both((.10, .06, 2.5), 1.13, -4.95, 2.22, 'Chrome', .015))
-    P(rbox((2.36, .06, .12), (0, -4.95, 3.42), M['Chrome'], .015))
-    P(rbox((2.36, .08, .16), (0, -4.95, .98), M['Trim'], .02))
-    P(rbox((.025, .03, 2.25), (0, -4.955, 2.2), M['Trim'], .004))
-    for x in (.22, .72): X(both((.035, .04, 2.2), x, -4.965, 2.2, 'Chrome', .012))
-    for z in (1.35, 2.2, 3.05): X(both((.20, .03, .06), 1.0, -4.965, z, 'Trim', .01))
-    X(both((.16, .045, .05), .46, -4.97, 1.75, 'Trim', .01))
-    for i in range(8): P(rbox((.26, .02, .06), (-1.015 + .29*i, -4.992, .98), M['Lens' if i % 2 else 'Plate'], .004))
+    if load == 'box':
+        # Cargo box with frame, ribs and rear doors.
+        P(rbox((2.36, 7.65, 2.48), (0, -1.12, 2.22), M['Cargo'], .03))
+        for z in (1.01, 3.44): X(both((.05, 7.7, .11), 1.17, -1.12, z, 'Chrome', .015))
+        for i in range(9): X(both((.02, .05, 2.3), 1.185, -4.6 + .87*i, 2.22, 'Cargo', .005))
+        X(both((.10, .06, 2.5), 1.13, -4.95, 2.22, 'Chrome', .015))
+        P(rbox((2.36, .06, .12), (0, -4.95, 3.42), M['Chrome'], .015))
+        P(rbox((2.36, .08, .16), (0, -4.95, .98), M['Trim'], .02))
+        P(rbox((.025, .03, 2.25), (0, -4.955, 2.2), M['Trim'], .004))
+        for x in (.22, .72): X(both((.035, .04, 2.2), x, -4.965, 2.2, 'Chrome', .012))
+        for z in (1.35, 2.2, 3.05): X(both((.20, .03, .06), 1.0, -4.965, z, 'Trim', .01))
+        X(both((.16, .045, .05), .46, -4.97, 1.75, 'Trim', .01))
+        for i in range(8): P(rbox((.26, .02, .06), (-1.015 + .29*i, -4.992, .98), M['Lens' if i % 2 else 'Plate'], .004))
+    elif load == 'dump':                                         # An open steel tray full of sand.
+        sand, steel_ = mat('Sand', (.46, .35, .20), .95), mat('Tray', (.62, .42, .05), .55, .2)
+        P(rbox((2.30, 6.6, .14), (0, -1.50, 1.10), steel_, .02)); X(both((.07, 6.6, 1.05), 1.13, -1.50, 1.62, 'Trim', .02)); [P(rbox((.03, 6.5, .95), (1.175*s, -1.50, 1.62), steel_, .01)) for s in (1, -1)]
+        for i in range(8): [P(rbox((.05, .10, 1.05), (1.19*s, -4.6 + .88*i, 1.62), steel_, .015)) for s in (1, -1)]
+        P(rbox((2.30, .08, 1.15), (0, -4.80, 1.66), steel_, .02)); P(rbox((2.30, .10, 1.60), (0, 1.84, 1.85), steel_, .02)); P(rbox((2.30, .85, .08), (0, 2.25, 2.66), steel_, .02, 1, Matrix.Rotation(.10, 3, 'X')))
+        bm = bmesh.new(); g = [[bm.verts.new((-1.08 + .27*a, -4.72 + .59*b, 1.95 + .42*math.sin(math.pi*a/8)*math.sin(math.pi*b/11) + .05*math.sin(a*2.3 + b*1.7))) for a in range(9)] for b in range(12)]
+        for p_, q_ in zip(g, g[1:]):
+            for a in range(8): bm.faces.new((p_[a], p_[a+1], q_[a+1], q_[a]))
+        P(finish(bm, 'sand', [sand], 60))
+    else:                                                        # A tank on saddles, with a ladder and a catwalk.
+        tank, band = mat('Tank', (.78, .79, .80), .25, .6), mat('TankBand', (.72, .06, .05), .4)
+        ring = lambda y0, y1, r, m, grow=0: [lathe([(y0, 0), (y0, r*.72), (y0 + .16, r), (y1 - .16, r), (y1, r*.72), (y1, 0)], m, 'Y', 28)]
+        for o in ring(-4.85, 2.55, 1.02, tank): o.data.transform(Matrix.Translation((0, 0, 2.02)) @ Matrix.Diagonal((1.10, 1, .92, 1))); P(o)
+        o = lathe([(-4.70, 1.025), (2.40, 1.025)], band, 'Y', 28); o.data.transform(Matrix.Translation((0, 0, 2.02)) @ Matrix.Diagonal((1.10, 1, .30, 1))); P(o)
+        for y in (-4.0, -1.2, 1.6): P(rbox((1.9, .22, .55), (0, y, 1.10), M['Trim'], .03))
+        P(rbox((.42, 6.2, .04), (0, -1.2, 2.99), M['Trim'], .01)); [P(lathe([(2.96, .24), (3.10, .24), (3.12, 0)], M['Chrome'], 'Z', 16, (0, y, 0))) for y in (-3.2, -1.2, .8)]
+        X(both((.03, .03, 1.7), .22, -4.90, 2.05, 'Chrome', .008)); [P(rbox((.44, .03, .03), (0, -4.90, 1.35 + .28*a), M['Chrome'], .006)) for a in range(6)]
     # Underride bar with lamps.
     P(rbox((2.2, .10, .16), (0, -4.90, .62), M['Trim'], .02))
     X(both((.42, .06, .15), .86, -4.955, .78, 'Lens', .02))
@@ -425,7 +501,7 @@ def bus():
     join(T, 'Body'); place_wheels(.48, .28, 1.2, (3.6, -3.0), 8)
 
 
-def pickup():
+def pickup(closed=False):
     """Small cab-over pickup, loaded with sacks and crates under a net."""
     M, T = MATS, []; P, X = T.append, T.extend; R = lambda a: Matrix.Rotation(a, 3, 'X'); front, back = 2.25, -2.25
     sack, wood, tarp = mat('Sack', (.52, .44, .30), .9), mat('Crate', (.30, .17, .08), .85), mat('Tarp', (.05, .16, .34), .7)
@@ -436,12 +512,27 @@ def pickup():
     X(both((.13, .06, .20), .86, 1.98, 1.32, 'Trim', .02)); X(both((.02, .012, .66), .815, .80, .80, 'Trim', .002)); X(both((.02, .16, .03), .815, 1.0, .92, 'Trim', .008))
     P(rbox((1.68, 2.95, .09), (0, -.76, .72), M['Paint'], .02)); X(both((.05, 2.95, .36), .815, -.76, .92, 'Paint', .015)); P(rbox((1.68, .05, .36), (0, back + .03, .92), M['Paint'], .015)); P(rbox((1.6, .05, .55), (0, .68, 1.02), M['Trim'], .01))
     X([o for i in range(5) for o in both((.02, .05, .32), .845, -2.0 + .62*i, .92, 'Trim', .006)]); P(rbox((1.0, 4.1, .16), (0, -.1, .48), M['Trim'], .03))
-    X([rbox((.46, .72, .24), (-.52 + .52*i, -.05 - .74*j, .90 + .22*k + .012*((i*7 + j*3 + k) % 3)), sack, .10, 3, Matrix.Rotation(.10*((i + 2*j + k) % 3 - 1), 3, 'Z')) for i in range(3) for j in range(2) for k in range(2 if j == 0 else 3)])
-    X([rbox((.66, .56, .42), (-.38 + .76*i, -1.86, .98), wood, .012) for i in range(2)]); P(rbox((.70, .60, .40), (-.36, -1.85, 1.39), wood, .012)); P(rbox((1.50, .80, .05), (0, .0, 1.27), tarp, .02, 2, R(.05)))
+    if not closed:
+        X([rbox((.46, .72, .24), (-.52 + .52*i, -.05 - .74*j, .90 + .22*k + .012*((i*7 + j*3 + k) % 3)), sack, .10, 3, Matrix.Rotation(.10*((i + 2*j + k) % 3 - 1), 3, 'Z')) for i in range(3) for j in range(2) for k in range(2 if j == 0 else 3)])
+        X([rbox((.66, .56, .42), (-.38 + .76*i, -1.86, .98), wood, .012) for i in range(2)]); P(rbox((.70, .60, .40), (-.36, -1.85, 1.39), wood, .012)); P(rbox((1.50, .80, .05), (0, .0, 1.27), tarp, .02, 2, R(.05)))
+    else:
+        P(rbox((1.84, 3.05, 1.72), (0, -.74, 1.66), M['Cargo'], .03)); X(both((.03, 3.07, .08), .925, -.74, .84, 'Chrome', .01)); X(both((.03, 3.07, .08), .925, -.74, 2.49, 'Chrome', .01))
+        P(rbox((.02, .03, 1.6), (0, back - .012, 1.66), M['Trim'], .004)); X(both((.03, .035, 1.6), .25, back - .018, 1.66, 'Chrome', .01)); X(both((.14, .03, .05), .80, back - .018, 1.2, 'Trim', .008)); X(both((.14, .03, .05), .80, back - .018, 2.1, 'Trim', .008))
+        X(sum([both((.012, .8, .8), .928, -.9, 1.75, 'Stripe', .004)], []))
     P(rbox((1.66, .10, .16), (0, back + .02, .52), M['Trim'], .03)); X(both((.14, .04, .26), .72, back - .01, .62, 'Lens', .015)); P(rbox((.42, .02, .11), (0, back - .035, .54), M['Plate'], .006))
     join(T, 'Body'); join(both((.11, .03, .10), .72, back - .035, .67, 'Brake', .008), 'BrakeLight')
     for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')): join([rbox((.11, .03, .07), (.72*s, back - .035, .55), M['Amber'], .008), rbox((.10, .04, .08), (.76*s, front, .60), M['Amber'], .01)], n)
     place_wheels(.30, .19, .80, (1.42, -1.25), 6)
+
+
+def boxvan():
+    """The little box lorry that brings everything to every shop."""
+    pickup(True)
+
+
+def taxi():
+    car('sedan'); body = bpy.data.objects['Body']; k = CARS['sedan']['cab']; sign = mat('TaxiSign', (.95, .93, .85), .4, 0, 1.2)
+    join([body, rbox((.46, .16, .14), (0, -.32, k['z1'] + .065), sign, .03), rbox((.50, .20, .03), (0, -.32, k['z1'] + .005), MATS['Trim'], .01)], 'Body')
 
 
 def motorbike():
@@ -471,7 +562,7 @@ def gt(kind='gt'):
     gloss, rimd, caliper = mat('GlossBlack', (.008, .008, .010), .12, .3), mat('RimDark', (.10, .10, .115), .25, .9), mat('Caliper', (.85, .55, .02), .4)
     drl = mat('DayLight', (.85, .93, 1), .2, 0, 6)
     cab = cabin(k); cab.data.materials[0] = gloss
-    parts = [cut_arches(sh.body(), c), cab]; P, X = parts.append, parts.extend
+    parts = [cut_arches(sh.body(), c), cab] + inside(sh, k, True, 0); P, X = parts.append, parts.extend
     side = lambda y, t: sh.at(y, t)
     # Panel gaps, door handles, fuel cap.
     for y in (.70, -.62): X(sh.patch(y - .005, y + .005, .9, 4.9, 'Trim', .003, 1, 14))
@@ -539,7 +630,7 @@ def hachi():
     for f in bm.faces:
         if f.material_index == 0 and f.calc_center_median().z < .50: f.material_index = 2
     bm.to_mesh(body.data); bm.free()
-    parts = [body, cabin(k)]
+    parts = [body, cabin(k)] + inside(sh, k, True, 1)
     P, X = parts.append, parts.extend
     for y in (.70, -.52): X(sh.patch(y - .006, y + .006, .9, 4.9, 'Trim', .003, 1, 14))
     X(sh.patch(.95, 1.98, 5.42, 5.46, 'Trim', .003, 10, 1))
@@ -568,7 +659,7 @@ def hachi():
     place_wheels(c['wheel'], c['wheelw'], .80, c['axles'], 8, 'RimDark', .85)
 
 
-BUILDERS = {'hachi': hachi, 'pickup': pickup, 'gt': gt, 'hyper': lambda: gt('hyper'), 'truck': truck, 'bus': bus, 'motorbike': motorbike}
+BUILDERS = {'hachi': hachi, 'pickup': pickup, 'gt': gt, 'hyper': lambda: gt('hyper'), 'truck': truck, 'dumptruck': lambda: truck('dump'), 'tanker': lambda: truck('tank'), 'boxvan': boxvan, 'taxi': taxi, 'bus': bus, 'motorbike': motorbike}
 for kind in sys.argv[sys.argv.index('--') + 1:]:
     clear()
     materials()

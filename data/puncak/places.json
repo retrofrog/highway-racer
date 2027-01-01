@@ -1,389 +1,127 @@
 [
 {
-"at": 3512.6,
-"side": -1,
-"text": "RESTO"
-},
-{
-"at": 4245.7,
+"at": 584.0,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 3709.2,
+"at": 45.1,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 4738.4,
+"at": 1083.5,
 "side": 1,
 "text": "HOTEL"
 },
 {
-"at": 3896.0,
+"at": 233.4,
 "side": -1,
 "text": "HOTEL"
 },
 {
-"at": 2462.7,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 54.7,
+"at": 9985.7,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 98.9,
+"at": 138.4,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 207.5,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 652.2,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 12616.5,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 58.9,
-"side": -1,
-"text": "ATM"
-},
-{
-"at": 459.0,
-"side": -1,
-"text": "ATM"
-},
-{
-"at": 408.1,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1190.5,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 406.1,
-"side": 1,
-"text": "KOPI"
-},
-{
-"at": 608.4,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1293.8,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1258.2,
-"side": -1,
-"text": "ATM"
-},
-{
-"at": 578.8,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1234.7,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 2692.5,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2210.1,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1799.6,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2040.9,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1576.0,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1838.7,
-"side": -1,
-"text": "ATM"
-},
-{
-"at": 1734.1,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1866.4,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1906.3,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2091.7,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2140.0,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2306.0,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2334.4,
-"side": 1,
-"text": "KOPI"
-},
-{
-"at": 2414.9,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2434.2,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2750.5,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3191.5,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2885.3,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3675.2,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3800.6,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2946.9,
-"side": -1,
-"text": "ATM"
-},
-{
-"at": 2992.3,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3428.2,
-"side": 1,
-"text": "KOPI"
-},
-{
-"at": 3487.8,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3616.4,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3247.9,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3659.8,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 4312.0,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 4371.0,
+"at": 710.2,
 "side": -1,
 "text": "SPBU"
 },
 {
-"at": 4782.2,
+"at": 1123.9,
 "side": 1,
 "text": "KOPI"
 },
 {
-"at": 5067.9,
+"at": 1420.8,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 5258.5,
+"at": 1615.9,
 "side": 1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 5818.1,
+"at": 2181.5,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 5143.9,
+"at": 1499.9,
 "side": -1,
 "text": "SD NEGERI TUGU SELATAN 01"
 },
 {
-"at": 6334.9,
+"at": 2741.7,
 "side": 1,
 "text": "SD NEGERI TUGU SELATAN 02"
 },
 {
-"at": 5421.8,
+"at": 1779.2,
 "side": -1,
 "text": "SMK NEGERI 1 PUNCAK"
 },
 {
-"at": 5569.6,
+"at": 1925.0,
 "side": -1,
 "text": "SMP PGRI TUGU 207"
 },
 {
-"at": 696.0,
-"side": 1,
-"text": "SMAS CISARUA"
-},
-{
-"at": 760.2,
-"side": -1,
-"text": "SD PERMATA BANGSA"
-},
-{
-"at": 11256.7,
+"at": 8431.3,
 "side": -1,
 "text": "POS PENGAMANAN SEGAR ALAM"
 },
 {
-"at": 4964.6,
+"at": 1312.9,
 "side": -1,
 "text": "MASJID NURUL IMAN"
 },
 {
-"at": 9104.4,
+"at": 5914.5,
 "side": 1,
 "text": "MASJID ATTA'AWUN"
 },
 {
-"at": 7879.9,
+"at": 4481.7,
 "side": -1,
 "text": "SATLANTAS POLRES BOGOR"
 },
 {
-"at": 506.6,
-"side": -1,
-"text": "KLINIK"
-},
-{
-"at": 847.8,
+"at": 1098.2,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 1060.0,
-"side": 1,
-"text": "KLINIK"
-},
-{
-"at": 1159.0,
-"side": 1,
-"text": "MASJID AL FURQON"
-},
-{
-"at": 1519.2,
-"side": 1,
-"text": "MASJID JAMI' RIYADUS"
-},
-{
-"at": 2046.7,
-"side": 1,
-"text": "MASJID SAED SALAM ABDUL"
-},
-{
-"at": 2085.7,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2791.7,
-"side": -1,
-"text": "MASJID AL MUQSITH"
-},
-{
-"at": 3203.0,
-"side": -1,
-"text": "KLINIK"
-},
-{
-"at": 4757.5,
+"at": 1205.3,
 "side": -1,
 "text": "WARUNG MAKAN"
 },
 {
-"at": 4855.5,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 10698.9,
+"at": 7805.0,
 "side": 1,
 "text": "POS 8B SATLANTAS POLRES"
 },
 {
-"at": 10806.4,
+"at": 7925.3,
 "side": 1,
 "text": "WARUNG MAKAN"
-},
-{
-"at": 3053.5,
-"side": -1,
-"text": "Jl. Simpati",
-"street": true
-},
-{
-"at": 2669.2,
-"side": -1,
-"text": "Gg. Seksi",
-"street": true
 }
 ]

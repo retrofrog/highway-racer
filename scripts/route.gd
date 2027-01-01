@@ -1,76 +1,265 @@
 class_name Route
 extends RefCounted
-## One of the roads in data/maps.json, made from OpenStreetMap by blender/route.py.
-## Stored as the sharpness at every 40 m. It changes evenly in between, so there are no sudden steps. Bends are sharper than in reality, to be worth driving; `shape` is the true map. Past the end it starts over, for endless mode.
+## One of the roads in data/maps.json, made from OpenStreetMap by blender/route.py: its exact line, its lanes, its width
+## and its heights. Past the end it starts over, for endless mode.
+##
+## Bends are stored as the sharpness at every 10 m and change evenly in between. Everything else is stored per chunk of
+## 40 m. x runs across the road, right is positive, measured from the line of the map: the middle of our side on a road
+## with a median or a one-way street, the middle of the whole road where both directions share it.
 
 const CHUNK := 40.0
+const NODE := 10.0
 const _AT := [0.0694318442, 0.3300094782, 0.6699905218, 0.9305681558]
 const _SHARE := [0.1739274226, 0.3260725774, 0.3260725774, 0.1739274226]
+enum Kind { ONE_WAY, TWO_WAY, DIVIDED }
+enum Line { EDGE_LEFT, LEFT, RIGHT, OTHER_LEFT, OTHER_RIGHT, EDGE_RIGHT }
+const TOWN := 1                       # Flags of a chunk.
+const BRIDGE := 2
+const TUNNEL := 4
 
-var bends: Array[float] = []          # Sharpness at the start of each chunk, radians per metre. Right is positive.
+var bends: Array[float] = []          # Sharpness at every node, radians per metre. Right is positive.
+var chunks := 0                       # How many of 40 m.
 var checkpoints: Array[Dictionary] = []   # {at, name}; the last one is the finish.
 var grades: Array[float] = []         # Slope at the start of each chunk, metres up per metre. Up is positive.
-var climb := 0.0                   # Metres climbed in all.
-var level := 0.0                   # Height of the start above the sea, in metres.
+var climb := 0.0                      # Metres climbed in all.
+var level := 0.0                      # Height of the start above the sea, in metres.
 var length := 0.0
-var sea := Vector2.ZERO            # Part of the route on a bridge over the sea, from and to in metres.
+var sea := Vector2.ZERO               # Part of the route on a bridge over the sea, from and to in metres.
 var shape := PackedVector2Array()     # The route seen from above, north up, for the map.
-var _bearings: Array[float] = []      # Compass bearing at the start of each chunk.
+var lines: Array[PackedFloat32Array] = []    # The six lines across the road (see Line) at the start of each chunk.
+var lanes: Array[PackedInt32Array] = []      # Kind, our lanes, oncoming lanes and flags of each chunk.
+var openings: Array[PackedFloat32Array] = [] # Side streets: metres into the chunk and half width, left and right.
+var room := PackedVector2Array()      # How far the land reaches on the left and right of every node, before it meets the road again.
+var _poses: Array[Transform3D] = []   # Every node, seen from the start. Forward is -Z.
+var _bearings: Array[float] = []      # Compass bearing at every node.
 var _full_turn := 0.0
 var _heights: Array[float] = [0.0]    # Height at the start of each chunk; the last one is the end of a lap.
+var _corner := PackedFloat32Array()   # How fast ordinary drivers are at each node, because of the bends ahead.
+var _tables := {}                     # Travel times of oncoming traffic, by speed.
 
 
 func _init(map := "surabaya") -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/route.json" % map))
 	var bearing: float = data.start_bearing
 	for degrees: float in data.bends:
-		bends.append(deg_to_rad(degrees) / CHUNK)
+		bends.append(deg_to_rad(degrees) / NODE)
+	chunks = bends.size() / 4
+	length = chunks * CHUNK
+	var pose := Transform3D.IDENTITY
 	for i in bends.size():
 		_bearings.append(bearing)
-		bearing += turn_of(i)
-		_full_turn += turn_of(i)
+		_poses.append(pose)
+		var curve := curve_of(i)
+		var turn := rad_to_deg((curve.x + curve.y) / 2.0 * NODE)
+		bearing += turn
+		_full_turn += turn
+		pose = pose * arc(curve, NODE)
+	_poses.append(pose)
 	for point: Array in data.map:
 		shape.append(Vector2(point[0], point[1]))
-	for slope: float in data.get("grades", []):
+	for slope: float in data.grades:
 		grades.append(slope)
-	grades.resize(bends.size())
-	for i in bends.size():
+	for i in chunks:
 		_heights.append(_heights[i] + _climb(slope_of(i), CHUNK))
+		lines.append(PackedFloat32Array(data.lines[i]))
+		lanes.append(PackedInt32Array(data.lanes[i]))
+		openings.append(PackedFloat32Array(data.openings[i]))
+	for pair: Array in data.room:
+		room.append(Vector2(pair[0], pair[1]))
 	climb = data.get("climb", 0.0)
 	level = data.get("level", 0.0)
 	sea = Vector2(data.sea[0], data.sea[1])
-	length = bends.size() * CHUNK
 	for point: Dictionary in data.checkpoints:
 		checkpoints.append(point)
+	_find_corner_speeds()
 
 
 func finish() -> float:
 	return checkpoints[-1].at
 
 
-## Sharpness at both ends of a chunk.
-func curve_of(chunk: int) -> Vector2:
-	return Vector2(bends[posmod(chunk, bends.size())], bends[posmod(chunk + 1, bends.size())])
+# ---------------------------------------------------------------- across the road
+
+## The six lines at a distance, see Line.
+func lines_at(distance: float) -> PackedFloat32Array:
+	var chunk := floori(distance / CHUNK)
+	var part := distance / CHUNK - chunk
+	var a := lines[posmod(chunk, chunks)]
+	var b := lines[posmod(chunk + 1, chunks)]
+	return PackedFloat32Array([lerpf(a[0], b[0], part), lerpf(a[1], b[1], part), lerpf(a[2], b[2], part), lerpf(a[3], b[3], part), lerpf(a[4], b[4], part), lerpf(a[5], b[5], part)])
+
+
+func line_at(line: Line, distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return lerpf(lines[posmod(chunk, chunks)][line], lines[posmod(chunk + 1, chunks)][line], distance / CHUNK - chunk)
+
+
+func _lanes_of(distance: float) -> PackedInt32Array:
+	return lanes[posmod(floori(distance / CHUNK), chunks)]
+
+
+func kind_at(distance: float) -> Kind:
+	return _lanes_of(distance)[0] as Kind
+
+
+func lanes_at(distance: float) -> int:
+	return _lanes_of(distance)[1]
+
+
+func other_lanes_at(distance: float) -> int:
+	return _lanes_of(distance)[2]
+
+
+func has(flag: int, distance: float) -> bool:
+	return _lanes_of(distance)[3] & flag > 0
+
+
+## Middle of one of our lanes, counted from the left.
+func lane_x(lane: float, distance: float) -> float:
+	var left := line_at(Line.LEFT, distance)
+	return left + (lane + 0.5) * (line_at(Line.RIGHT, distance) - left) / lanes_at(distance)
+
+
+func lane_width(distance: float) -> float:
+	return (line_at(Line.RIGHT, distance) - line_at(Line.LEFT, distance)) / lanes_at(distance)
+
+
+## Middle of an oncoming lane. 0 is the slow one, at the far side.
+func other_lane_x(lane: float, distance: float) -> float:
+	var right := line_at(Line.OTHER_RIGHT, distance)
+	return right - (lane + 0.5) * (right - line_at(Line.OTHER_LEFT, distance)) / maxi(1, other_lanes_at(distance))
+
+
+## How far to the right you can drive: across the oncoming lanes if nothing is in between.
+func drivable_right(distance: float) -> float:
+	return line_at(Line.EDGE_RIGHT, distance) if kind_at(distance) != Kind.DIVIDED else line_at(Line.RIGHT, distance) + 0.25
+
+
+## Is there land of this stretch of road at `x`, or does another stretch begin before that?
+func has_land(x: float, distance: float) -> bool:
+	var spot := room[posmod(roundi(distance / NODE), room.size())]
+	return x > -spot.x and x < spot.y
+
+
+func paved_right(distance: float) -> float:
+	return line_at(Line.OTHER_RIGHT, distance) if kind_at(distance) != Kind.DIVIDED else line_at(Line.RIGHT, distance)
+
+
+# ---------------------------------------------------------------- bends
+
+## Sharpness at both ends of a node.
+func curve_of(node: int) -> Vector2:
+	return Vector2(bends[posmod(node, bends.size())], bends[posmod(node + 1, bends.size())])
 
 
 ## Degrees turned within a chunk.
 func turn_of(chunk: int) -> float:
-	var curve := curve_of(chunk)
-	return rad_to_deg((curve.x + curve.y) / 2.0 * CHUNK)
+	var sum := 0.0
+	for i in 4:
+		var curve := curve_of(chunk * 4 + i)
+		sum += (curve.x + curve.y) / 2.0
+	return rad_to_deg(sum * NODE)
 
 
 ## Sharpness at a distance, in radians per metre. Right is positive.
 func bend_at(distance: float) -> float:
-	var chunk := floori(distance / CHUNK)
-	var curve := curve_of(chunk)
-	return lerpf(curve.x, curve.y, distance / CHUNK - chunk)
+	var node := floori(distance / NODE)
+	var curve := curve_of(node)
+	return lerpf(curve.x, curve.y, distance / NODE - node)
 
 
 func bearing_at(distance: float) -> float:
-	var chunk := floori(distance / CHUNK)
-	var laps := floori(float(chunk) / bends.size())
-	return _bearings[posmod(chunk, bends.size())] + laps * _full_turn + rad_to_deg(_angle(curve_of(chunk), distance - chunk * CHUNK))
+	var node := floori(distance / NODE)
+	var laps := floori(float(node) / bends.size())
+	return _bearings[posmod(node, bends.size())] + laps * _full_turn + rad_to_deg(_angle(curve_of(node), distance - node * NODE))
 
+
+## Where a spot on the road is, seen from the start of the route. Level; heights are apart.
+func pose_at(distance: float) -> Transform3D:
+	var node := floori(distance / NODE)
+	var pose := _pose_of(node)
+	var along := distance - node * NODE
+	return pose if along < 0.0001 else pose * arc(curve_of(node), along)
+
+
+func _pose_of(node: int) -> Transform3D:
+	var size := bends.size()
+	if node >= 0 and node <= size:
+		return _poses[node]
+	var laps := floori(float(node) / size)
+	var lap := _poses[size] if laps > 0 else _poses[size].affine_inverse()
+	var pose := Transform3D.IDENTITY
+	for i in absi(laps):
+		pose = pose * lap
+	return pose * _poses[node - laps * size]
+
+
+## Where you are after driving `along` metres from a node. Forward is -Z. shaders/road.gdshaderinc does the same.
+static func arc(curve: Vector2, along: float) -> Transform3D:
+	var middle := Vector2.ZERO
+	for i in 4:
+		var angle := _angle(curve, along * _AT[i])
+		middle += Vector2(sin(angle), -cos(angle)) * _SHARE[i]
+	middle *= along
+	return Transform3D(Basis(Vector3.UP, -_angle(curve, along)), Vector3(middle.x, 0, middle.y))
+
+
+static func _angle(curve: Vector2, along: float) -> float:
+	return curve.x * along + (curve.y - curve.x) * along * along / (2.0 * NODE)
+
+
+# ---------------------------------------------------------------- how fast others drive here
+
+## Ordinary drivers take a bend with 0.42 g and brake for it in time.
+func _find_corner_speeds() -> void:
+	var size := bends.size()
+	_corner.resize(size)
+	for i in size:
+		_corner[i] = minf(70.0, sqrt(4.2 / maxf(absf(bends[i]), 0.00001)))
+	for pass_ in 2:
+		for i in range(size - 1, -1, -1):
+			_corner[i] = minf(_corner[i], sqrt(_corner[(i + 1) % size] ** 2 + 2.0 * 2.6 * NODE))
+
+
+func corner_speed(distance: float) -> float:
+	var node := floori(distance / NODE)
+	return lerpf(_corner[posmod(node, _corner.size())], _corner[posmod(node + 1, _corner.size())], distance / NODE - node)
+
+
+## The fastest that a given grip allows here, with enough room to brake for every bend within sight.
+func safe_speed(distance: float, grip: float, grip_fast: float, braking: float) -> float:
+	var safe := INF
+	for i in 26:
+		var away := i * NODE
+		var k := absf(bend_at(distance + away))
+		if k < 0.0004:
+			continue
+		var bend_speed := (grip_fast + sqrt(grip_fast * grip_fast + 4.0 * k * grip)) / (2.0 * k)
+		safe = minf(safe, sqrt(bend_speed * bend_speed + 2.0 * braking * maxf(0.0, away - 4.0)))
+	return safe
+
+
+## Seconds that oncoming traffic with this cruising speed needs from every node back to the start, bends included.
+func travel_times(cruise: float) -> PackedFloat32Array:
+	if _tables.has(cruise):
+		return _tables[cruise]
+	var size := bends.size()
+	var speed := PackedFloat32Array()
+	speed.resize(size + 1)
+	for i in size + 1:
+		speed[i] = minf(cruise, sqrt(4.2 / maxf(absf(bends[i % size]), 0.00001)))
+	for i in range(1, size + 1):
+		speed[i] = minf(speed[i], sqrt(speed[i - 1] ** 2 + 2.0 * 2.4 * NODE))         # Braking before the bend...
+	for i in range(size - 1, -1, -1):
+		speed[i] = minf(speed[i], sqrt(speed[i + 1] ** 2 + 2.0 * 1.3 * NODE))         # ...and picking up again after it.
+	var times := PackedFloat32Array([0.0])
+	for i in size:
+		times.append(times[i] + NODE * 2.0 / (speed[i] + speed[i + 1]))
+	_tables[cruise] = times
+	return times
+
+
+# ---------------------------------------------------------------- hills
 
 ## Slope at both ends of a chunk.
 func slope_of(chunk: int) -> Vector2:
@@ -93,13 +282,15 @@ func hollow_at(distance: float) -> float:
 ## Height above the start of the route. Laps carry on where the last one ended.
 func height_at(distance: float) -> float:
 	var chunk := floori(distance / CHUNK)
-	var laps := floori(float(chunk) / bends.size())
-	return laps * _heights[-1] + _heights[posmod(chunk, bends.size())] + _climb(slope_of(chunk), distance - chunk * CHUNK)
+	var laps := floori(float(chunk) / chunks)
+	return laps * _heights[-1] + _heights[posmod(chunk, chunks)] + _climb(slope_of(chunk), distance - chunk * CHUNK)
 
 
 static func _climb(slope: Vector2, along: float) -> float:
 	return slope.x * along + (slope.y - slope.x) * along * along / (2.0 * CHUNK)
 
+
+# ---------------------------------------------------------------- along the route
 
 ## Index of the last checkpoint reached.
 func checkpoint_before(distance: float) -> int:
@@ -112,19 +303,5 @@ func checkpoint_before(distance: float) -> int:
 
 func map_point(distance: float) -> Vector2:
 	var place := fposmod(distance, length) / CHUNK
-	var i := mini(int(place), bends.size() - 1)
+	var i := mini(int(place), chunks - 1)
 	return shape[i].lerp(shape[i + 1], place - i)
-
-
-## Where you are after driving `along` metres into a chunk. Forward is -Z. shaders/bend.gdshaderinc does the same.
-static func arc(curve: Vector2, along: float) -> Transform3D:
-	var middle := Vector2.ZERO
-	for i in 4:
-		var angle := _angle(curve, along * _AT[i])
-		middle += Vector2(sin(angle), -cos(angle)) * _SHARE[i]
-	middle *= along
-	return Transform3D(Basis(Vector3.UP, -_angle(curve, along)), Vector3(middle.x, 0, middle.y))
-
-
-static func _angle(curve: Vector2, along: float) -> float:
-	return curve.x * along + (curve.y - curve.x) * along * along / (2.0 * CHUNK)

@@ -354,6 +354,7 @@ func start() -> void:
 	# The first view makes the traffic for both, so it starts first.
 	first.partner = games[1]
 	games[1].traffic.source = first
+	games[1].oncoming.source = games[0].oncoming
 	for game in games:
 		game.new_round(Game.Mode.JOURNEY)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN

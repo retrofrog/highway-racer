@@ -14,5 +14,8 @@ for i in range(0, len(at), 90):
     url = 'https://api.open-meteo.com/v1/elevation?latitude=%s&longitude=%s' % (','.join('%.5f' % v for v in lat[i:i+90]), ','.join('%.5f' % v for v in lon[i:i+90]))
     with urllib.request.urlopen(urllib.request.Request(url, None, {'User-Agent': 'highway-racer-route-tool/1.0'}), timeout=40) as r: high += json.load(r)['elevation']
     time.sleep(1.5)
-json.dump({'note': 'Heights from Open-Meteo.com, Copernicus DEM GLO-90', 'every': 120, 'metres': high}, open(os.path.join(R.ROOT, 'blender', 'osm', R.MAP + '_height.json'), 'w'))
+extra = {}
+if R.MARK.get('place'):                                # The ground the landmark stands on.
+    with urllib.request.urlopen(urllib.request.Request('https://api.open-meteo.com/v1/elevation?latitude=%.5f&longitude=%.5f' % tuple(R.MARK['place']), None, {'User-Agent': 'highway-racer-route-tool/1.0'}), timeout=40) as r: extra['landmark'] = json.load(r)['elevation'][0]
+json.dump({**extra, 'note': 'Heights from Open-Meteo.com, Copernicus DEM GLO-90', 'every': 120, 'metres': high}, open(os.path.join(R.ROOT, 'blender', 'osm', R.MAP + '_height.json'), 'w'))
 print('HEIGHT %s: %d points, %.0f to %.0f m, starts at %.0f, ends at %.0f' % (R.MAP, len(high), min(high), max(high), high[0], high[-1]))

@@ -194,8 +194,8 @@ func _map_tile(info: Dictionary, number: int) -> Button:
 	var name := UI.text(info.name, 20, UI.PAPER if open else Color(UI.PAPER, 0.45), true)
 	name.position = Vector2(9, 6)
 	strip.add_child(name)
-	var note: String = "LOCKED" if not open else Maps.MEDALS[medal] if medal > 0 else "FINISHED" if career.times.has(info.id) else "NEW"
-	var line := UI.text(note, 16, Color(UI.PAPER, 0.45) if not open else UI.MEDALS[medal] if medal > 0 else UI.DIM if career.times.has(info.id) else UI.GREEN)
+	var note: String = "LOCKED" if not open else Maps.MEDALS[medal] if medal > 0 else "FINISHED" if career.finished.has(info.id) else "NEW"
+	var line := UI.text(note, 16, Color(UI.PAPER, 0.45) if not open else UI.MEDALS[medal] if medal > 0 else UI.DIM if career.finished.has(info.id) else UI.GREEN)
 	line.position = Vector2(9, 33)
 	strip.add_child(line)
 	var badge := UI.chip(str(number), 21, UI.INK if open else Color(UI.INK, 0.7), UI.PAPER, true)
@@ -257,8 +257,8 @@ func _next_rival() -> void:
 
 
 func _ask_name() -> void:
-	if Ghost.load_for(_looking, Maps.length_of(_looking)) == null:
-		_tell("FINISH THIS MAP FIRST, THEN YOU CAN SEND YOUR GHOST")
+	if Ghost.load_for(_looking, Maps.length_of(_looking), career.car) == null:
+		_tell("FINISH THIS MAP WITH THIS CAR FIRST, THEN YOU CAN SEND YOUR GHOST")
 		return
 	_naming = LineEdit.new()
 	_naming.text = career.player_name
@@ -289,7 +289,7 @@ func _share(name_: String) -> void:
 	_stop_naming()
 	career.player_name = Ghost._clean(name_)
 	career.save()
-	var ghost := Ghost.load_for(_looking, Maps.length_of(_looking))
+	var ghost := Ghost.load_for(_looking, Maps.length_of(_looking), career.car)
 	var path := ghost.share(career.player_name) if ghost else ""
 	if path == "":
 		_tell("COULD NOT WRITE THE FILE")
@@ -351,13 +351,13 @@ func _draw_map_card() -> void:
 	elif rival:
 		var same := _friends.filter(func(one: Ghost) -> bool: return one.who == rival.who and one.time == rival.time)
 		rival = same[0] if not same.is_empty() else null
-	var ghost := rival if rival else Ghost.load_for(info.id, Maps.length_of(info.id))
+	var ghost := rival if rival else Ghost.load_for(info.id, Maps.length_of(info.id), career.car)
 	var picks := HBoxContainer.new()
 	picks.add_theme_constant_override("separation", 14)
 	UI.place(picks, Control.PRESET_TOP_LEFT, Rect2(60, 308, 700, 36))
 	card.add_child(picks)
 	picks.add_child(_choice("T", WEATHER[career.sky_of(info.id)], UI.INK, UI.PAPER, _next_sky))
-	var rival_name := "NO GHOST YET" if ghost == null else "%s  %s" % ["MY GHOST" if ghost.who == "" else ghost.who, Scores.clock(ghost.time)]
+	var rival_name := "NO GHOST WITH %s" % Cars.LIST[career.car].name if ghost == null else "%s  %s" % ["MY %s" % Cars.LIST[ghost.car].name if ghost.who == "" else "%s  %s" % [ghost.who, Cars.LIST[ghost.car].name], Scores.clock(ghost.time)]
 	if not _friends.is_empty():
 		rival_name += "   %d / %d" % [_friends.find(rival) + 2, _friends.size() + 1]
 	picks.add_child(_choice("G", rival_name, UI.INK if ghost == null else Race.FRIEND_PAINT if rival else UI.NITRO, UI.PAPER if ghost == null else UI.INK, _next_rival))

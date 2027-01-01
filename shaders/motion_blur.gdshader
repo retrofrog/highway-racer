@@ -9,7 +9,7 @@ uniform vec3 step_back;          // How far the world moved past during the expo
 uniform float turn;              // How far the camera turned during the exposure, in radians.
 uniform mat4 to_car;             // Camera space to the car's own space.
 uniform float tall = 1.7;         // Height of the car and its cockpit.
-uniform float most = 0.10;       // Longest smear, as a share of the screen.
+uniform float most = 0.045;       // Longest smear, as a share of the screen.
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0);
@@ -43,9 +43,10 @@ void fragment() {
 	}
 	vec3 sum = sharp.rgb;
 	float count = 1.0;
-	float jitter = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-	for (int i = 1; i <= 6; i++) {
-		vec2 uv = SCREEN_UV + smear * (float(i) + jitter) / 6.0;
+	// Evenly spread noise, so the smear is smooth instead of grainy.
+	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+	for (int i = 1; i <= 8; i++) {
+		vec2 uv = SCREEN_UV + smear * (float(i) + jitter) / 8.0;
 		if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
 			continue;
 		}

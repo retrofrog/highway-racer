@@ -45,7 +45,7 @@ const HEAVIEST := 1.45
 ## A hard crash does not stop the race. The cars share their momentum, by weight, and the engine needs a moment.
 const STUN_TIME := 1.0           # Seconds without engine power, while the car snakes.
 const GHOST_TIME := 1.8          # Seconds in which nothing else can be hit, so one crash does not become three.
-const MASSES := {"sedan": 1250.0, "suv": 1800.0, "angkot": 1200.0, "van": 1900.0, "pickup": 1900.0, "truck": 9000.0, "bus": 11000.0, "motorbike": 220.0}
+const MASSES := {"sedan": 1250.0, "suv": 1800.0, "angkot": 1200.0, "van": 1900.0, "pickup": 1900.0, "truck": 9000.0, "dumptruck": 12000.0, "tanker": 14000.0, "boxvan": 2600.0, "dcab": 2000.0, "mpv": 1350.0, "hatch": 1000.0, "taxi": 1250.0, "bus": 11000.0, "motorbike": 220.0}
 
 const NITRO_OVER := 1.20         # Nitro goes this far past the top speed.
 const NITRO_REFILL := 0.008      # Tank refilled per second without near misses.
@@ -74,6 +74,10 @@ var load := 1.0                  # Weight on the wheels: 1 on a level road, more
 var climb := 0.0                 # Slope the car itself stands at. Follows the road through the suspension.
 var crashed := false
 var scraping := false
+var wall_left := -8.0             # How far across the road you can go here, and how far it is paved. Set by the game.
+var wall_right := 8.0
+var paved_left := -5.0
+var paved_right := 5.0
 var wall_impact := 0.0           # Speed into the kerb this step, for the game to judge.
 var model: CarModel
 var cockpit: Cockpit
@@ -177,7 +181,7 @@ func reset() -> void:
 	braking = 0.0
 	_flames.show_boost(0.0)
 	_spin = 0.0
-	position = Vector3(Highway.lane_x(1), 0, 0)
+	position = Vector3.ZERO
 	rotation = Vector3.ZERO
 	model.rotation = Vector3.ZERO
 	model.position = Vector3.ZERO
@@ -260,13 +264,13 @@ func _steer(delta: float, steer: float) -> void:
 	rate *= sqrt(car.steer)
 	_wheel_speed += ((steer - steering) * rate - 2.0 * _wheel_speed) * rate * delta
 	steering = clampf(steering + _wheel_speed * delta, -1.0, 1.0)
-	rough = move_toward(rough, clampf((absf(position.x) - Highway.EDGE + 0.6) / 1.2, 0.0, 1.0), delta * 8.0)
+	rough = move_toward(rough, clampf((maxf(paved_left - position.x, position.x - paved_right) + 0.5) / 0.9, 0.0, 1.0), delta * 8.0)
 	var grip := grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST) * lerpf(1.0, car.dirt, rough) * (1.0 - 0.07 * brake_force)
 	var turning := wheel_force(steering) * minf(grip, speed * speed / TURN_CIRCLE)
 	side_acceleration = lerpf(side_acceleration, turning, 1.0 - exp(-TYRE_LAG * delta))
 	sliding = move_toward(sliding, clampf((absf(side_acceleration) / grip - 0.6) / 0.4, 0.0, 1.0), delta * 6.0)
 	# Metres gained along the middle of the road: less when pointing sideways, more on the inside of a bend.
-	travelled = speed * cos(heading) * delta / maxf(0.4, 1.0 - bend * position.x)
+	travelled = speed * cos(heading) * delta / maxf(0.3, 1.0 - bend * position.x)
 	heading += side_acceleration / maxf(speed, 3.0) * delta - bend * travelled
 	heading -= clampf(heading, -0.03, 0.03) * STEADY * (1.0 - absf(steering)) * delta
 	heading = clampf(heading, -MOST_ANGLE, MOST_ANGLE)
@@ -292,8 +296,7 @@ func steer_for(x: float) -> float:
 		/ (2.0 * (1.0 - FINE_CONTROL)), 0.0, 1.0)
 
 
-## Highest speed at which full steering still holds a bend. Above the top speed of the car for every bend
-## in the game, so only nitro can make you too fast.
+## Highest speed at which full steering still holds a bend.
 func hold_speed(curve: float) -> float:
 	var k := maxf(absf(curve), 0.0001)
 	var slow: float = car.grip * 0.9
@@ -383,14 +386,14 @@ func _slide(delta: float) -> void:
 
 
 func _hit_kerb(delta: float) -> void:
-	var low := Highway.WALL_LEFT + model.size.x / 2.0
-	var high := Highway.WALL_RIGHT - model.size.x / 2.0
+	var low := wall_left + model.size.x / 2.0
+	var high := wall_right - model.size.x / 2.0
 	var touching := position.x <= low or position.x >= high
 	wall_impact = absf(side_velocity) if touching and not scraping else 0.0
 	scraping = touching
 	if scraping:
 		position.x = clampf(position.x, low, high)
-		if heading * position.x > 0.0:
+		if (position.x <= low and heading < 0.0) or (position.x >= high and heading > 0.0):
 			heading = 0.0
 		side_velocity = 0.0
 		if speed > 12.0:

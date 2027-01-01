@@ -32,22 +32,25 @@ ambient_light_energy = 1.0
 tonemap_mode = 3
 tonemap_white = 6.0
 ssr_enabled = true
-ssr_max_steps = 160
+ssr_max_steps = 72
 ssr_fade_in = 0.1
 ssr_fade_out = 1.5
 ssr_depth_tolerance = 1.0
 ssao_enabled = true
 ssao_radius = 1.2
-ssao_intensity = 2.2
+ssao_intensity = 2.6
 glow_enabled = true
 glow_intensity = 0.7
-glow_bloom = 0.04
+glow_bloom = 0.05
 glow_hdr_threshold = 1.1
 fog_enabled = true
 fog_light_color = Color(0.74, 0.68, 0.60, 1)
 fog_sun_scatter = 0.06
 fog_density = 0.0021
 fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.14
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -79,7 +82,7 @@ script = ExtResource("4")
 
 [node name="Camera" type="Camera3D" parent="World"]
 current = true
-far = 1200.0
+far = 4500.0
 script = ExtResource("5")
 
 [node name="HUD" type="CanvasLayer" parent="."]

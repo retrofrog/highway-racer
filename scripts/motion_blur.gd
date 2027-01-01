@@ -2,7 +2,7 @@ class_name MotionBlur
 extends MeshInstance3D
 ## Full-screen motion blur, attached to the game camera. See shaders/motion_blur.gdshader.
 
-const EXPOSURE := 1.0 / 55.0     # Seconds. Longer smears more.
+const EXPOSURE := 1.0 / 105.0    # Seconds. Longer smears more.
 
 var _look: ShaderMaterial
 var _last_yaw := 0.0

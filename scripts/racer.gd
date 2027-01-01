@@ -62,9 +62,9 @@ func follow(time: float) -> void:
 ## See-through where it would hide the road from you. A ghost always is.
 func fade_for(player: PlayerCar, player_at: float) -> void:
 	var before := road_position - player_at
-	var close := before > -6.0 and before < 13.0 and absf(position.x - player.position.x) < 1.9
+	var close := before > -6.0 and before < (35.0 if ghost else 13.0) and absf(position.x - player.position.x) < (2.6 if ghost else 1.9)
 	var blinks := driver != null and driver.player.ghost > 0.0 and fmod(driver.player.ghost, 0.24) > 0.12
-	model.set_fade((0.75 if close else 0.5) if ghost else 0.65 if close else 0.45 if blinks else 0.0)
+	model.set_fade(lerpf(0.86, 0.55, clampf((before - 8.0) / 40.0, 0.0, 1.0) if absf(position.x - player.position.x) < 2.6 and before > -6.0 else 1.0) if ghost else 0.65 if close else 0.45 if blinks else 0.0)
 
 
 ## How it stands on the road, for drawing.
