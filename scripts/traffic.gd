@@ -8,9 +8,9 @@ extends Node3D
 ## Speeding up and braking follow the Intelligent Driver Model, choosing a lane follows the idea of MOBIL; both
 ## come from traffic research.
 
-const AHEAD := 520.0
+const AHEAD := 1000.0
 const BEHIND := 130.0
-const MOST := 80                 # Vehicles at once.
+const MOST := 170                 # Vehicles at once.
 const LEAST_CLEAR := 22.0        # And never less than this, whatever happens.
 const CLEAR := 36.0              # Metres that are always free between the first and the last of those who fill all lanes together.
 const FLOW := 24.0               # m/s, 86 km/h. New traffic comes in at about this speed.
@@ -68,7 +68,7 @@ func clear() -> void:
 
 ## Average metres between vehicles on three lanes. Room to race in, a little less of it towards the end.
 func spacing(distance: float) -> float:
-	return lerpf(56.0, 48.0, clampf(distance / 16000.0, 0.0, 1.0)) / (density * level)
+	return lerpf(41.0, 34.0, clampf(distance / 11000.0, 0.0, 1.0)) / (density * level)
 
 
 ## Traffic lights send traffic off in waves: under 1 is a pack, over 1 is open road.
@@ -223,7 +223,7 @@ func show_one(vehicle: TrafficVehicle, highway: Highway) -> void:
 	vehicle.model.show_at(absf(vehicle.position.z))
 	if vehicle is Racer:
 		var ahead := -vehicle.position.z
-		vehicle.visible = ahead > -115.0 and ahead < 650.0 and not (vehicle.ghost and vehicle.out_of_race())
+		vehicle.visible = ahead > -115.0 and ahead < 1100.0 and not (vehicle.ghost and vehicle.out_of_race())
 		if not vehicle.visible:
 			return
 	var frame := highway.frame_at(vehicle.road_position)

@@ -15,6 +15,7 @@ const CRASH_MENU_DELAY := 1.6     # R or Enter retries at once, before the menu 
 const HARD_REAR := 14.0           # Running into the back of a vehicle this much faster than it (50 km/h).
 const HARD_SWERVE := 8.0          # Swerving into the side of a vehicle this fast. Slower rubs only cost speed.
 const HARD_WALL := 6.0            # Speed straight into the kerb or median...
+const WRONG_WAY_NITRO := 0.075   # Of the tank per second.
 const WALL_SPEED := 22.0          # ...while driving at least this fast (80 km/h).
 const BIKE_SLOWDOWN := 0.72       # Speed kept after hitting a motorbike.
 ## Near misses in a row. Each must follow within this many seconds; a hard crash ends it.
@@ -51,6 +52,13 @@ var crashes := 0
 var checkpoint := 0
 var scores: Scores
 var career: Career
+var achievements: Achievements
+var _toast: Toast
+var _last_pass := {}             # The vehicle passed just before this one, to tell a gap between two.
+var _dirt_metres := 0.0
+var _metres := 0.0
+var _wrong_way := false
+var _wrong_way_said := 0.0       # Not again before this moment.
 var _result := {}                # Medal and record of the last run, for the result screen.
 var split: SplitScreen           # Set when this is one of two views; see there.
 var seat: Seat                   # Who drives, in split screen.
@@ -87,6 +95,9 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_pad)
 	scores = Scores.new()
 	career = Career.new()
+	achievements = Achievements.new()
+	_toast = Toast.new()
+	add_child(_toast)
 	menu.setup(highway.route)
 	career_menu.setup(career)
 	career_menu.closed.connect(show_main_menu)
@@ -100,9 +111,13 @@ func _ready() -> void:
 
 
 func _ready_for_split() -> void:
+	highway.reach = 36
 	manual = true
 	scores = Scores.new()
 	career = Career.new()
+	achievements = Achievements.new()
+	_toast = Toast.new()
+	add_child(_toast)
 	menu.setup(highway.route)
 	career_menu.setup(career)
 	sound_menu.setup(audio)
@@ -126,6 +141,7 @@ func load_map(id: String) -> void:
 	var sky := split.sky_of(id) if split else career.sky_of(id)
 	if highway.map.id != id or hud.route() != highway.route or sky != _sky:
 		highway.load_map(info)
+		player.set_ground(highway.dirt_color())
 		hud.setup(highway.route)
 		_sky = sky
 		scenery.apply(sky, highway, $Environment.environment, $Sun, player)
@@ -150,6 +166,7 @@ func use_car(id: String) -> void:
 
 
 func show_main_menu() -> void:
+	_keep_achievements()
 	audio.music.play_song("menu")
 	race.clear()
 	camera.showing_garage = false
@@ -168,11 +185,17 @@ func show_main_menu() -> void:
 		["Garage", _open_career.bind(false)],
 		["Endless", new_round.bind(Mode.ENDLESS)],
 		["Two players", _open_split],
+		["Achievements", _open_achievements],
 		["Settings", sound_menu.open],
 		["Quit", get_tree().quit],
 	], [["%d / %d MEDALS" % [medals, Maps.all().size()], UI.INK, UI.PAPER]],
 		Cars.LIST[career.car].name, "%s     Endless best %.1f km" % [info.route, scores.endless_distance / 1000.0])
 	camera.show_off(player, highway.frame_at(LOOK_AHEAD).origin)
+
+
+func _open_achievements() -> void:
+	menu.close()
+	career_menu.open_achievements(achievements)
 
 
 func _open_split() -> void:
@@ -207,6 +230,9 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 	mode = new_mode
 	time = 0.0
 	near_misses = 0
+	_last_pass = {}
+	_wrong_way = false
+	_wrong_way_said = 0.0
 	best_combo = 0
 	_end_combo()
 	_recover = 0.0
@@ -421,6 +447,9 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 		if state == State.DRIVING:
 			for overtake in overtakes:
 				_overtook(overtake)
+			_watch_wrong_way(delta)
+			if not split:
+				_watch_achievements()
 			if mode == Mode.JOURNEY:
 				_check_progress()
 	else:
@@ -574,6 +603,7 @@ func _check_progress() -> void:
 		_result.beaten = beaten
 		_result.behind = time - race.ghost.time if race.ghost else 0.0
 		_record = _result.record
+		_finish_achievements()
 		_recording.finish(time, distance, player)
 		if faster:
 			_recording.save()
@@ -586,17 +616,88 @@ func _check_progress() -> void:
 		hud.show_popup(highway.route.checkpoints[reached].name + ("   " + difference(gap) if gap != 0.0 else ""), UI.SIGN if gap == 0.0 else UI.GREEN if gap < 0.0 else UI.RED, 1.8)
 
 
+func _finish_achievements() -> void:
+	achievements.reach("first", 1)
+	achievements.reach("trip", Maps.all().filter(func(info: Dictionary) -> bool: return career.finished.has(info.id)).size())
+	var gold := Maps.all().filter(func(info: Dictionary) -> bool: return career.medal(info.id) == 3).size()
+	achievements.reach("gold_1", gold)
+	achievements.reach("gold_all", gold)
+	achievements.mark("cars", career.car)
+	if _result.medal == 3 and career.car == "angkot":
+		achievements.reach("angkot", 1)
+	if crashes == 0:
+		achievements.reach("clean", 1)
+		if highway.map.id == "alpine":
+			achievements.reach("clean_hard", 1)
+	if _result.beaten:
+		achievements.reach("ghost" if race.ghost.who == "" else "friend", 1)
+	if audio.raining:
+		achievements.reach("storm", 1)
+	_keep_achievements()
+
+
+## What adds up while driving is written down when a drive ends, not sixty times a second.
+func _keep_achievements() -> void:
+	if split:
+		return
+	achievements.add("far", _metres / 1000.0)
+	achievements.add("dirt", _dirt_metres / 1000.0)
+	_metres = 0.0
+	_dirt_metres = 0.0
+	achievements.save()
+	_toast.show_all(achievements.fresh)
+
+
+## Racing against the traffic is dangerous, so it fills the tank.
+func _watch_wrong_way(delta: float) -> void:
+	var wrong := player.position.x > player.other_left and player.speed > 20.0
+	if wrong:
+		player.add_nitro(delta * WRONG_WAY_NITRO)
+		if not split:
+			achievements.add("wrong_way", player.travelled / 1000.0)
+		if not _wrong_way and time > _wrong_way_said:
+			hud.show_popup("WRONG WAY!  MORE NITRO", UI.RED, 1.1)
+			_wrong_way_said = time + 12.0
+	_wrong_way = wrong
+
+
+func _watch_achievements() -> void:
+	_metres += player.travelled
+	if player.rough > 0.8:
+		_dirt_metres += player.travelled
+	achievements.reach("speed_360", floorf(player.speed * 3.6))
+	if mode == Mode.ENDLESS:
+		achievements.reach("endless_10", distance / 1000.0)
+		achievements.reach("endless_25", distance / 1000.0)
+	if not achievements.fresh.is_empty():
+		_toast.show_all(achievements.fresh)
+
+
 func _overtook(overtake: Dictionary) -> void:
 	var gap: float = overtake.gap
 	var closing: float = overtake.closing
 	var side := signf(overtake.vehicle.position.x - player.position.x)
 	audio.play_pass(side, gap, closing)
+	if gap < 4.0 and closing > 8.0:
+		# The air it pushes aside hits you, a lorry more than a car.
+		camera.gust(side, clampf(closing / 60.0, 0.1, 1.5) * (1.0 - gap / 4.0) * (clampf(overtake.vehicle.model.size.y / 1.7, 0.8, 2.0) if overtake.vehicle.model else 1.0))
 	if gap < NEAR_MISS_GAP and closing > NEAR_MISS_CLOSING:
 		near_misses += 1
 		# The closer the pass, the bigger the refill: 16% to 30% of the tank.
 		combo += 1
 		combo_left = COMBO_TIME
 		best_combo = maxi(best_combo, combo)
+		if not split:
+			for id: String in ["near_100", "near_1000"]:
+				achievements.add(id)
+			achievements.reach("combo_10", combo)
+			achievements.reach("combo_20", combo)
+			if _last_pass and time - _last_pass.at < 0.40 and _last_pass.side != side:
+				achievements.add("thread_1")
+				achievements.add("thread_50")
+				_last_pass = {}
+			else:
+				_last_pass = {"at": time, "side": side}
 		# A combo fills the tank faster, up to twice as fast.
 		player.add_nitro((0.16 + 0.14 * clampf(1.0 - gap / NEAR_MISS_GAP, 0.0, 1.0)) * (0.75 + 0.25 * multiplier()))
 		if combo in COMBO_STEPS and combo > 1:
@@ -673,10 +774,14 @@ func _wall_side() -> float:
 ## How wide the road is here, for the car.
 func _measure_road() -> void:
 	var lines := highway.route.lines_at(distance)
-	player.wall_left = lines[Route.Line.EDGE_LEFT]
-	player.paved_left = lines[Route.Line.EDGE_LEFT] - 1.0        # The emergency lane is asphalt, too.
+	var limits := highway.route.limits_at(distance, player.position.x)
+	player.wall_left = limits.x
+	player.paved_left = lines[Route.Line.EDGE_LEFT]              # The emergency lane is asphalt, too.
+	player.open_land = highway.route.dirt_at(distance) > 0.5
 	player.paved_right = highway.route.paved_right(distance)
-	player.wall_right = highway.route.drivable_right(distance)
+	player.wall_right = limits.y
+	player.other_left = lines[Route.Line.OTHER_LEFT] if highway.route.kind_at(distance) == Route.Kind.DIVIDED else INF
+	player.other_right = lines[Route.Line.EDGE_RIGHT]
 
 
 func _touch_wall() -> void:
@@ -722,6 +827,7 @@ func _crash(hit: TrafficVehicle, impact: float) -> void:
 	state = State.CRASHED
 	_final_distance = distance
 	_record = scores.add_endless(distance, near_misses)
+	_keep_achievements()
 	if hit:
 		hit.wrecked = true
 		hit.speed = (hit.speed + player.speed) / 2.0

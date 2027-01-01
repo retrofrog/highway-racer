@@ -136,7 +136,9 @@ func update(delta: float, car: PlayerCar, state: Game.State) -> void:
 	_mix(delta, "engine_high", engine * sqrt(high) * 0.85, rpm / 5400.0)
 	_filter.cutoff_hz = lerpf(_filter.cutoff_hz, lerpf(1300.0, 7500.0, load_), minf(1.0, delta * 9.0))
 
-	_mix(delta, "wind", 0.80 * fast * fast, 0.7 + 0.75 * fast)
+	# From the seat you hear the air tear at the windows.
+	var seat := 1.0 + (0.55 * fast if car.cockpit.visible else 0.0)
+	_mix(delta, "wind", (0.80 * fast * fast) * seat, 0.7 + 0.75 * fast)
 	_mix(delta, "road", 0.28 * minf(fast * 1.6, 1.0), 0.7 + 0.45 * fast)
 	_mix(delta, "nitro_loop", 0.20 * car.boost if running else 0.0, 0.9 + 0.2 * car.boost)
 	_mix(delta, "scrape", 0.8 * minf(1.0, speed / 30.0) if car.scraping and moving else 0.0, 0.85 + 0.3 * fast)

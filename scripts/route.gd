@@ -14,6 +14,7 @@ const _SHARE := [0.1739274226, 0.3260725774, 0.3260725774, 0.1739274226]
 enum Kind { ONE_WAY, TWO_WAY, DIVIDED }
 enum Line { EDGE_LEFT, LEFT, RIGHT, OTHER_LEFT, OTHER_RIGHT, EDGE_RIGHT }
 const TOWN := 1                       # Flags of a chunk.
+const DIRT := 14.0                    # Metres of open dirt beside the road.
 const BRIDGE := 2
 const TUNNEL := 4
 
@@ -30,6 +31,8 @@ var lanes: Array[PackedInt32Array] = []      # Kind, our lanes, oncoming lanes a
 
 var room := PackedVector2Array()      # How far the land reaches on the left and right of every node, before it meets the road again.
 var lift := PackedFloat32Array()     # How high the road is above the land beside it, at the start of each chunk.
+var crossing := PackedFloat32Array()  # 1 where you can cross to the other side, 0 where you cannot.
+var dirt := PackedFloat32Array()      # Width of the dirt at the start of each chunk.
 var peaks: Array = []                # Mountains: name, metres east, south and up from the start, and radius.
 var _poses: Array[Transform3D] = []   # Every node, seen from the start. Forward is -Z.
 var _bearings: Array[float] = []      # Compass bearing at every node.
@@ -73,6 +76,7 @@ func _init(map := "sakura") -> void:
 	for point: Dictionary in data.checkpoints:
 		checkpoints.append(point)
 	_find_corner_speeds()
+	_find_dirt(map)
 
 
 func finish() -> float:
@@ -131,9 +135,60 @@ func other_lane_x(lane: float, distance: float) -> float:
 	return right - (lane + 0.5) * (right - line_at(Line.OTHER_LEFT, distance)) / maxi(1, other_lanes_at(distance))
 
 
-## How far to the right you can drive: across the oncoming lanes if nothing is in between.
+## How far you can drive to the left and right from x. Between the directions lies open dirt: you can cross it and race
+## against the traffic. Bridges, tunnels and gates have something in the middle there, so you stay on the side you are on.
+func limits_at(distance: float, x: float) -> Vector2:
+	var open := dirt_at(distance)
+	var left := line_at(Line.EDGE_LEFT, distance) - open
+	if kind_at(distance) != Kind.DIVIDED:
+		return Vector2(left, line_at(Line.EDGE_RIGHT, distance))
+	var right := line_at(Line.EDGE_RIGHT, distance) + open
+	var chunk := floori(distance / CHUNK)
+	var free := lerpf(crossing[posmod(chunk, chunks)], crossing[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+	if free > 0.999:
+		return Vector2(left, right)
+	var half := (line_at(Line.OTHER_LEFT, distance) - line_at(Line.RIGHT, distance)) / 2.0
+	var middle := line_at(Line.RIGHT, distance) + half
+	# It closes gently, so nobody is pushed aside at once.
+	var closed := lerpf(half - 0.25, -1.1, free)
+	return Vector2(left, middle - closed) if x < middle else Vector2(middle + closed, right)
+
+
 func drivable_right(distance: float) -> float:
-	return line_at(Line.EDGE_RIGHT, distance) if kind_at(distance) != Kind.DIVIDED else line_at(Line.RIGHT, distance) + 0.25
+	return limits_at(distance, 0.0).y
+
+
+func drivable_left(distance: float) -> float:
+	return line_at(Line.EDGE_LEFT, distance) - dirt_at(distance)
+
+
+## Metres of open dirt beside the road. Nothing fences it off: it ends where the land rises.
+func dirt_at(distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return lerpf(dirt[posmod(chunk, chunks)], dirt[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+
+
+## Bridges, tunnels and the gates over the road have none. It narrows over 120 m before them.
+func _find_dirt(map: String) -> void:
+	var mark: Dictionary = Maps.find(map).get("landmark", {})
+	var gate := -INF
+	if absf(mark.get("x", 1000.0)) < 30.0:
+		gate = mark.at
+	var full := PackedByteArray()
+	for i in chunks:
+		var built := lanes[i][3] & (TUNNEL | BRIDGE) > 0 or lift[i] > 0.05 or lift[posmod(i + 1, lift.size())] > 0.05
+		full.append(1 if built or absf((i + 0.5) * CHUNK - gate) < 45.0 else 0)
+	for i in chunks:
+		var free := 0
+		while free < 3 and full[posmod(i + free, chunks)] == 0 and full[posmod(i - 1 - free, chunks)] == 0:
+			free += 1
+		crossing.append(free / 3.0)
+		# In a tight bend there is only so much land before the next stretch of road.
+		var land := minf(room[i * 4].x + lines[i][Line.EDGE_LEFT], room[i * 4].y - lines[i][Line.EDGE_RIGHT]) - 3.0
+		dirt.append(minf(DIRT * free / 3.0, maxf(land, 0.0)))
+	for again in 2:
+		for i in chunks:
+			dirt[i] = minf(dirt[i], minf(dirt[posmod(i - 1, chunks)], dirt[posmod(i + 1, chunks)]) + DIRT / 3.0)
 
 
 func lift_at(distance: float) -> float:

@@ -6,7 +6,7 @@ sys.argv = sys.argv[:1] + ['--']
 from cars import *
 
 clear(); materials(); V = Vector
-suit, band, glove, shell, visor, dark, belt = mat('Suit2', (.60, .12, .05), .75), mat('Band', (.86, .84, .78), .7), mat('Glove2', (.40, .27, .15), .65), mat('Shell', (.88, .88, .86), .22), mat('Visor', (.02, .03, .05), .05, .5), mat('Rubber', (.03, .03, .035), .7), mat('Strap', (.05, .05, .06), .8)
+suit, band, glove, shell, visor, dark, belt = mat('Suit2', (.60, .12, .05), .75), mat('Band', (.86, .84, .78), .7), mat('Glove2', (.30, .31, .33), .7), mat('Shell', (.010, .010, .012), .18, .1), mat('Visor', (.16, .19, .24), .04, .8), mat('Rubber', (.03, .03, .035), .7), mat('Strap', (.05, .05, .06), .8)
 
 
 def tube(points, radii, m, seg=12, flat=1.0):

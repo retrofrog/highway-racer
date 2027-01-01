@@ -232,6 +232,7 @@ func show_popup(content: String, color: Color, seconds: float) -> void:
 	UI.set_chip(_popup, content)
 	(_popup.get_child(0) as Label).add_theme_color_override("font_color", color)
 	_popup.modulate.a = 1.0 if content != "" else 0.0
+	_popup.reset_size()                                            # Or it stays as wide as the longest text so far.
 	_popup.pivot_offset = _popup.size / 2.0
 	if _popup_tween:
 		_popup_tween.kill()

@@ -33,8 +33,9 @@ func _run() -> void:
 				times[car] = [game.time, game.crashes, game.near_misses]
 			for car: String in cars:
 				print("BALANCE %s %s %s %.1f %d %d" % [map, luck, car, times[car][0], times[car][1], times[car][2]])
-	for file in [GameAudio.settings_path, Scores.path, Career.path]:
-		DirAccess.remove_absolute(file)
+	for file in [GameAudio.settings_path, Scores.path, Career.path, Career.path.get_basename() + "_achievements.cfg"]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
 	var ghosts := Career.path.get_basename() + "_ghosts"
 	if DirAccess.dir_exists_absolute(ghosts):
 		for file in DirAccess.get_files_at(ghosts):

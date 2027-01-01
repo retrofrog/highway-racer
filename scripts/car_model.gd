@@ -34,7 +34,7 @@ static var _halos := {}                 # Glare round the lamps, by kind.
 static var _halo_look: ShaderMaterial
 static var night := false               # Lamps are on. Scenery sets it.
 
-const FAR := 62.0                # Metres from which the simple one is shown.
+const FAR := 90.0                # Metres from which the simple one is shown.
 
 var size: Vector3
 var _wheels: Array[Node3D] = []

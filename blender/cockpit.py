@@ -17,7 +17,7 @@ carpet, carbon, alu = mat('Carpet', (.022, .022, .025), 1), mat('Carbon', (.020,
 stitch, tick, needle = mat('Stitch', (.75, .12, .08), .8), mat('Tick', (.95, .95, .9), .5, 0, 1.2), mat('Needle', (1, .16, .05), .4, 0, 3)
 glow, button, belt = mat('Glow', (.10, .55, 1), .4, 0, 1.6), mat('Button', (.055, .057, .064), .45), mat('Belt', (.016, .016, .018), .85)
 jacket, jeans, skin = mat('Jacket', (.52, .10, .05), .8), mat('Jeans', (.045, .080, .160), .9), mat('Skin', (.40, .235, .145), .6)
-cuffs, glove, pad, shoe, sole = mat('Cuff', (.82, .80, .74), .8), mat('Glove', (.40, .27, .15), .6), mat('GlovePad', (.10, .10, .115), .6), mat('Shoe', (.62, .61, .58), .7), mat('Sole', (.80, .79, .74), .8)
+cuffs, glove, pad, shoe, sole = mat('Cuff', (.82, .80, .74), .8), mat('Glove', (.30, .31, .33), .7), mat('GlovePad', (.10, .10, .115), .6), mat('Shoe', (.62, .61, .58), .7), mat('Sole', (.80, .79, .74), .8)
 T = []; P, X = T.append, T.extend
 
 
@@ -91,7 +91,7 @@ P(loft([[(x, y - bow(x)*.8, z) for y, z in ((.422, .817), (.414, .806), (.414, .
 P(loft([[(x, y - bow(x)*.8, z) for y, z in ((.424, .765), (.420, .74), (.424, .69), (.418, .655), (.40, .63), (.405, .60), (.45, .565), (.62, .55))] for x in xs], dash))
 P(loft([[(x, .4185 - bow(x)*.8, z) for z in (.8215, .8180)] for x in xs], glow))                # Thin light line.
 X([loft([[(x, .420 - bow(x)*.8 + .006, z) for z in (.857, .853)] for x in part], stitch) for part in ([x for x in xs if x < .14], [x for x in xs if x > .58])])
-P(rbox((1.6, .03, .5), (0, .80, .40), carpet, .01)); P(rbox((1.7, 2.2, .03), (0, -.2, .17), carpet, .01))
+P(rbox((1.6, .03, .5), (0, .80, .40), carpet, .01)); P(rbox((1.7, 2.75, .03), (0, -.475, .17), carpet, .01))
 P(rbox((.40, .008, .004), (-.42, .4155, .742), M['Trim'], .001)); P(rbox((.40, .008, .004), (-.42, .409, .640), M['Trim'], .001)); P(rbox((.07, .010, .014), (-.42, .412, .728), alu, .004))
 # Instrument hood and cluster.
 arc = lambda rx, rz, y, zc=.862: [(DX + rx*math.cos(a), y, zc + rz*math.sin(a)) for a in [math.pi*(-.06 + 1.12*i/28) for i in range(29)]]
@@ -146,11 +146,10 @@ for s in (1, -1):
     P(rbox((.05, .50, .10), (.78*s, .05, .33), dash, .02, 3))                  # Door pocket with a bottle.
     # Pillars and roof rail.
     a, b = V((.775*s, .93, .885)), V((.60*s, .10, 1.335)); d = b - a
-    P(tube([a, a.lerp(b, .5) + V((.012*s, 0, .018)), b], [.034, .030, .030], lining, 12, 1.25)); P(tube([b, (.585*s, -.35, 1.37), (.57*s, -1.0, 1.32), (.66*s, -1.55, 1.05)], [.030, .032, .036, .05], lining, 12))
+    P(tube([a, a.lerp(b, .5) + V((.012*s, 0, .018)), b], [.034, .030, .030], lining, 12, 1.25)); P(tube([b, (.588*s, -.30, 1.355), (.585*s, -.60, 1.345)], [.030, .030, .030], lining, 12))
     P(tube([(.585*s, -.42, 1.36), (.70*s, -.44, 1.12), (.79*s, -.45, .90)], [.034, .040, .052], lining, 12)); P(tube([(.59*s, .02, 1.325), (.565*s, -.02, 1.295), (.565*s, -.16, 1.295), (.59*s, -.20, 1.33)], .009, M['Trim'], 10))
 P(rbox((.045, .045, .17), (-.775, .12, .40), mat('Bottle', (.25, .50, .62), .15), .02, 3))
 # Roof, visors, light, header.
-P(loft([[(x, y, 1.385 - .055*(abs(x)/.6)**2.5 - .06*max(0, (y + .02)/.14) - .10*max(0, (-.75 - y)/.5)) for x in [-.60 + .1*i for i in range(13)]] for y in (.12, .04, -.1, -.35, -.6, -.85, -1.1, -1.25)], lining))
 P(tube([(-.60, .115, 1.325), (0, .135, 1.338), (.60, .115, 1.325)], .022, lining, 12)); X([rbox((.40, .13, .016), (.33*s, .045, 1.333), lining, .007, 3, R(.22)) for s in (1, -1)]); P(rbox((.16, .09, .02), (0, -.06, 1.372), M['Trim'], .008)); X([rbox((.05, .05, .006), (.035*s, -.06, 1.360), tick, .003) for s in (1, -1)])
 P(tube([(0, .115, 1.32), (.035, .20, 1.285), (.06, .265, 1.262)], .008, M['Trim'], 10)); P(rbox((.285, .030, .086), (.07, .29, 1.225), M['Trim'], .016, 4))
 
@@ -162,8 +161,6 @@ def seat(x, wide=.27, y=0.0):
     P(rbox((.25, .10, .17), c((0, -.565, 1.075)), leather, .045, 4, R(.12))); X([tube([c((.05*s, -.54, .93)), c((.05*s, -.56, 1.02))], .007, alu, 8) for s in (1, -1)])
     P(rbox((wide*.62, .132, .44), c((0, -.468, .69)), accent, .045, 4, R(.20))); X([rbox((wide*1.0, .006, .004), c((0, -.398 - .0185*i, .52 + .09*i)), stitch, 0, 1, R(.20)) for i in range(5)])
     X([rbox((wide*.62, .10, .012), c((0, -.24 + .13*i, .432 + .013*i)), accent, .005, 2, R(.10)) for i in range(4)]); P(rbox((.44, .46, .10), c((0, -.14, .25)), M['Trim'], .02))
-seat(DX); seat(-DX)
-P(rbox((1.30, .46, .16), (0, -1.05, .40), leather, .06, 4)); P(rbox((1.30, .16, .52), (0, -1.32, .70), leather, .06, 4, R(.30))); X([rbox((.24, .09, .15), (.36*s, -1.42, 1.02), leather, .04, 4) for s in (1, -1)]); P(rbox((1.34, .40, .03), (0, -1.62, .93), carpet, .01)); X([rbox((.40, .166, .40), (.36*s, -1.318, .70), accent, .05, 4, R(.30)) for s in (1, -1)])
 # Seat belt: from the pillar over the right shoulder to the buckle on the left hip.
 def strap(pts, w=.024):
     rows = []; pts = [V(p) for p in pts]
@@ -172,6 +169,7 @@ def strap(pts, w=.024):
         rows.append([p - a*w, p + a*w, p + a*w + n*.003, p - a*w + n*.003])
     return loft(rows, belt, 'belt', True, 30)
 P(rbox((.05, .05, .10), (.225, -.34, .47), M['Trim'], .01)); P(rbox((.03, .012, .02), (.225, -.312, .505), M['Lens'], .003)); P(strap([(.735, -.45, 1.08), (.64, -.40, 1.04), (.565, -.335, .985)]))
+strap_ = lambda pts: strap([(x, y, z) for x, y, z in pts], .022)
 # Pedals.
 for x, w, z in ((.475, .055, .33), (.375, .075, .36), (.275, .065, .36)):
     P(rbox((w, .014, .11), (x, .665, z), alu, .006, 2, R(-.55))); X([rbox((w*.8, .006, .006), (x, .652 + .011*i, z - .024 + .019*i), M['Trim'], .002, 1, R(-.55)) for i in range(4)]); P(tube([(x, .68, z + .03), (x, .76, z + .16)], .010, M['Trim'], 8))
@@ -228,9 +226,122 @@ ringpos = lambda a, r, y: V((math.cos(a)*r, y, math.sin(a)*r)); rim = .178
 paddles = lambda m: [rbox((.045, .005, .075), (s*.105, .032, .045), m, .003, 2, R(-.25*s, 'Y')) for s in (1, -1)]
 keys = lambda m, n=2: [rbox((.013, .006, .013), (s*(.072 + .018*i), -.012, .013 - .019*j), m, .003) for s in (1, -1) for i in range(n) for j in range(2)]
 knob = lambda prof, m: lathe(prof, m, 'Z', 24, (0, 0, .140))
+# ---------------------------------------------------------------- the cabin round you: doors, seats, roof and what is behind you
+def wallx(s, y, z): return s*(.815 - .03*max(0, (z - .75)/.2) + .02*math.sin(max(0, min(1, (z - .3)/.4))*math.pi) - .020)
+sheet = mat('Sheet', (.20, .205, .215), .45, .6); glass_ = mat('RearGlass', (.10, .13, .16), .08, .4); seal = mat('Seal', (.012, .012, .014), .8); plaid = mat('Plaid', (.20, .19, .18), .95)
+
+
+def card(m, z0=.625, z1=.765, y0=-.80, y1=.40, out=.010, edge=None):      # A panel on both doors.
+    for s in (1, -1):
+        ys = [y0 + (y1 - y0)*i/14 for i in range(15)]; zs = [z0 + (z1 - z0)*i/5 for i in range(6)]
+        P(loft([[(wallx(s, y, z) - s*(out + .006*math.sin(math.pi*i/5)), y, z) for i, z in enumerate(zs)] for y in ys], m))
+        if edge: X([tube([(wallx(s, y, z) - s*(out + .001), y, z) for y in ys], .0028, edge, 6) for z in (z0, z1)])
+
+
+def sill(m, knob=True):                                      # Top of the door, rubber along the glass, and the lock.
+    for s in (1, -1):
+        P(rbox((.060, 1.34, .020), (.792*s, .10, .917), m, .008, 3)); P(rbox((.012, 1.34, .012), (.822*s, .10, .930), seal, .003))
+        if knob: P(lathe([(0, .0045), (.030, .0045), (.034, .0065), (.042, .005), (.043, 0)], M['Trim'], 'Z', 10, (.792*s, -.36, .924)))
+
+
+def crank():                                                 # Windows are wound by hand.
+    for s in (1, -1):
+        x = wallx(s, .20, .56); P(lathe([(-.010, 0), (-.010, .020), (.010, .024)], chrome, 'X', 18, (x - .012*s, .20, .56), flip=s < 0)); P(tube([(x - .026*s, .20, .56), (x - .034*s, .145, .590)], .006, chrome, 8)); P(ball((x - .048*s, .140, .593), .015, M['Trim'], 12))
+
+
+def frames(m, r=.017):                                       # Window frames, so the roof rests on something.
+    for s in (1, -1):
+        P(tube([(.775*s, .90, .915), (.735*s, .70, 1.030), (.672*s, .40, 1.195), (.612*s, .12, 1.315), (.596*s, -.15, 1.345), (.596*s, -.42, 1.345)], r, m, 10))
+        P(tube([(.792*s, .62, .925), (.735*s, .60, 1.075)], .009, m, 8))                        # Small triangle window in front.
+
+
+def roof(m, back, low, drop=.10, bows=0):
+    ys = [.12, .04, -.1, -.35, -.6, -.85, back]; zr = lambda x, y: 1.385 - .055*(abs(x)/.6)**2.5 - .06*max(0, (y + .02)/.14) - drop*max(0, (-.60 - y)/max(.1, -.60 - back))
+    P(loft([[(x, y, zr(x, y)) for x in [-.60 + .1*i for i in range(13)]] for y in ys], m))
+    X([tube([(x, y, zr(x, y) - .006) for x in [-.58 + .116*i for i in range(11)]], .009, sheet, 6) for y in [-.25 - .35*i for i in range(bows)]]); return zr
+
+
+def tail(m, back, y1, z1=.955, pillar=None, pane=True):      # Side walls, thick rear pillars, shelf and rear window, closed all the way.
+    zr = 1.385 - .055 - .10; pillar = pillar or lining
+    for s in (1, -1):
+        ys = [-.95 + (y1 + .95)*i/8 for i in range(9)]; w = lambda y: .815 - .085*((-.95 - y)/(-.95 - y1))
+        P(loft([[(s*(w(y) + (.0 if z < .80 else -.02)), y, z) for z in (.17, .45, .62, .80, .93, z1)] for y in ys], m))
+        P(loft([[(s*(.590 - .020*u), -.95 + (back + .95)*u, 1.315 - .085*u) for u in (0, .33, .66, 1)], [(s*(.640 - .010*u), -.98 + (back + .84 + .0)*u - .10*u, 1.16 - .03*u) for u in (0, .33, .66, 1)], [(s*(.735 - .02*u), -1.06 + (y1 + 1.06)*u, z1 + .005) for u in (0, .33, .66, 1)]], pillar))
+        P(rbox((.05, -.95 - y1, .022), (.765*s, (-.95 + y1)/2, z1), M['Trim'], .008, 2))
+    P(tube([(-.57, back, zr - .004), (0, back - .01, zr + .050), (.57, back, zr - .004)], .024, pillar, 10)); P(rbox((1.44, .05, .05), (0, y1 + .01, z1 - .005), M['Trim'], .014, 3))
+    if pane: X([tube([(-.60 + .012*i, back - .004 + (y1 - back)*t, zr + .03 + (z1 - zr)*t) for i in range(0, 101, 10)], .0011, mat('Heater', (.35, .16, .08), .6), 4) for t in (.25, .42, .59, .76)])
+
+
+def shelf(m, y0, y1, z=.935): P(rbox((1.46, y0 - y1, .025), (0, (y0 + y1)/2, z), m, .008, 2)); X([lathe([(0, .052), (.006, .060), (.010, .052), (.006, 0)], M['Trim'], 'Z', 24, (.46*s, (y0 + y1)/2, z + .012)) for s in (1, -1)])
+
+
+def rear_bench(m, insert, heads=(1, -1)):
+    P(rbox((1.30, .46, .16), (0, -1.05, .40), m, .06, 4)); P(rbox((1.34, .16, .56), (0, -1.30, .70), m, .06, 4, R(.22))); X([rbox((.24, .09, .15), (.36*s, -1.385, 1.045), m, .04, 4) for s in heads]); X([rbox((.42, .166, .40), (.34*s, -1.298, .70), insert, .05, 4, R(.22)) for s in (1, -1)]); X([rbox((.42, .36, .012), (.34*s, -1.04, .480), insert, .005, 2) for s in (1, -1)])
+    X([rbox((.030, .020, .050), (x, -1.20, .485), M['Lens'] if i % 2 else M['Trim'], .005) for i, x in enumerate((-.12, -.06, .06, .12))]); P(rbox((1.50, .60, .10), (0, -1.08, .27), M['Trim'], .02))
+
+
+def bucket(x, shell_, pad_, line, slots=True):               # One-piece racing seat with wings and harness.
+    c = lambda q: (q[0] + x, q[1], q[2])
+    P(rbox((.44, .50, .10), c((0, -.12, .335)), shell_, .04, 4, R(.10))); P(rbox((.34, .46, .07), c((0, -.11, .405)), pad_, .030, 4, R(.10))); X([rbox((.055, .46, .17), c((.215*s, -.12, .42)), shell_, .025, 4, R(.10) @ R(.22*s, 'Y')) for s in (1, -1)])
+    P(rbox((.42, .07, .78), c((0, -.525, .78)), shell_, .034, 4, R(.17))); P(rbox((.31, .07, .46), c((0, -.478, .66)), pad_, .030, 4, R(.17))); P(rbox((.25, .06, .14), c((0, -.545, 1.06)), pad_, .028, 4, R(.17)))
+    X([rbox((.05, .18, .40), c((.215*s, -.445, .72)), shell_, .022, 4, R(.17) @ R(-.30*s, 'Z')) for s in (1, -1)]); X([rbox((.045, .14, .17), c((.165*s, -.500, 1.06)), shell_, .020, 4, R(.17) @ R(-.25*s, 'Z')) for s in (1, -1)])
+    if slots: X([rbox((.060, .085, .024), c((.075*s, -.530, .935)), seal, .008, 2, R(.17)) for s in (1, -1)])
+    X([tube([c((.155*s, -.10, .445)), c((.150*s, -.40, .50)), c((.130*s, -.478, .86))], .004, line, 6) for s in (1, -1)]); P(rbox((.40, .50, .06), c((0, -.12, .245)), steel, .01))
+
+
+def plain(x, m, stripe):                                     # The simplest seat there is.
+    c = lambda q: (q[0] + x, q[1], q[2]); P(rbox((.44, .48, .14), c((0, -.12, .37)), m, .055, 4, R(.08))); P(rbox((.43, .12, .60), c((0, -.47, .70)), m, .055, 4, R(.18))); P(rbox((.26, .08, .13), c((0, -.565, 1.065)), m, .04, 4, R(.12)))
+    X([rbox((.050, .124, .50), c((.10*k, -.468, .70)), stripe, .020, 3, R(.18)) for k in (-1, 0, 1)]); X([rbox((.050, .40, .012), c((.10*k, -.12, .440)), stripe, .005, 2, R(.08)) for k in (-1, 0, 1)]); P(rbox((.40, .44, .12), c((0, -.14, .25)), steel, .01))
+
+
+def bulkhead(m, quilt, y=-.86):                              # Two seats and the engine right behind them.
+    P(rbox((1.56, .05, .86), (0, y, .58), m, .02, 3))
+    for s in (1, -1): P(loft([[(s*.80, -.90, z), (s*.78, y + .02, z)] for z in (.17, 1.0)], m)); P(loft([[(s*.590, -.60, 1.335), (s*.585, y, 1.300)], [(s*.700, -.62, 1.13), (s*.655, y, 1.13)], [(s*.785, -.64, .93), (s*.740, y, .99)]], lining))
+    P(tube([(-.585, y, 1.300), (0, y - .01, 1.345), (.585, y, 1.300)], .028, lining, 10)); P(rbox((1.48, .09, .07), (0, y, 1.005), M['Trim'], .02, 3))
+    if quilt: X([rbox((1.38, .004, .003), (0, y + .027, .40 + .115*i), quilt, 0) for i in range(5)]); X([rbox((.003, .004, .50), (-.66 + .165*i, y + .027, .63), quilt, 0) for i in range(9)])
+    # Seen through the small window: the engine cover with its slats, and the edge of the tail.
+    P(rbox((1.20, .80, .04), (0, y - .46, .93), M['Paint'], .02, 3)); X([rbox((.74, .050, .018), (0, y - .20 - .095*i, .962), M['Trim'], .004, 1, R(.35)) for i in range(6)]); X([rbox((.16, .95, .10), (.68*s, y - .48, .95), M['Paint'], .045, 4) for s in (1, -1)])
+
+
+def room(car_):
+    if car_ == 'sedan':
+        sill(soft); frames(M['Trim']); card(mat('Felt', (.17, .165, .155), .95), edge=None); [seat(x) for x in (DX, -DX)]; rear_bench(leather, accent); zr = roof(lining, -1.18, 0); tail(dash, -1.18, -1.66); shelf(carpet, -1.36, -1.66)
+        X([rbox((.10, .09, .06), (.30, -1.52, .975), mat('Cushion', (.55, .20, .16), .95), .025, 4, R(.3, 'Z')), rbox((.07, .05, .045), (-.05, -1.50, .968), paper, .01, 2)])
+    if car_ == 'hachi':
+        sill(dash); frames(M['Trim']); crank(); card(plaid, edge=accent); [seat(x) for x in (DX, -DX)]; rear_bench(leather, accent, ()); roof(lining, -1.10, 0, .11); tail(dash, -1.10, -1.72, pillar=lining); shelf(carpet, -1.36, -1.72, .925)
+        P(rbox((.34, .22, .10), (-.18, -1.55, .985), white_, .012, 2)); P(rbox((.345, .225, .016), (-.18, -1.55, 1.038), mat('CrateLid', (.10, .22, .50), .6), .006)); P(rbox((.20, .002, .030), (-.18, -1.438, .985), mat('CupBlue', (.08, .20, .52), .6), 0))       # The crate of the tofu shop.
+    if car_ == 'suv':
+        sill(wood, True); frames(M['Trim'], .020); card(leather, edge=chrome); [seat(x, .29) for x in (DX, -DX)]; rear_bench(leather, accent, (1, 0, -1)); roof(lining, -1.30, 0, .03)
+        tail(dash, -1.30, -1.74, .965); P(rbox((1.44, .46, .03), (0, -1.54, .80), carpet, .01)); X([rbox((.34, .28, .17), (-.36, -1.54, .895), green, .04, 3), rbox((.26, .26, .15), (.10, -1.55, .885), mat('Canvas', (.34, .27, .15), .95), .05, 4)]); X([tube([(-.36 + .09*k, -1.69, .84), (-.36 + .09*k, -1.54, .990), (-.36 + .09*k, -1.39, .84)], .008, belt, 6) for k in (-1, 1)])
+    if car_ == 'angkot':                                     # Two benches along the sides, and room for whoever waves.
+        sill(M['Paint']); frames(sheet, .020); crank(); card(M['Paint'], edge=chrome); vinyl = mat('Vinyl', (.42, .10, .08), .5); [plain(x, vinyl, yellow) for x in (DX, -DX)]
+        roof(mat('Tin', (.36, .37, .36), .6), -2.70, 0, .03, 6)
+        for s in (1, -1):
+            P(loft([[(s*.815, y, z) for z in (.17, .50, .80, .93)] for y in (-.95, -1.5, -2.1, -2.72)], M['Paint'])); P(rbox((.05, 1.78, .022), (.800*s, -1.84, .935), seal, .008, 2)); X([tube([(.800*s, y, .935), (.715*s, y, 1.14), (.600*s, y, 1.335)], .026, sheet, 10) for y in (-1.30, -2.00, -2.70)]); P(tube([(.600*s, -.42, 1.345), (.600*s, -2.70, 1.325)], .018, sheet, 10))
+            P(rbox((.36, 1.64, .10), (.600*s, -1.80, .50), vinyl, .035, 4)); P(rbox((.34, 1.62, .28), (.600*s, -1.80, .31), sheet, .01)); P(rbox((.07, 1.64, .30), (.770*s, -1.80, .76), vinyl, .030, 4)); X([rbox((.012, 1.62, .030), (.732*s, -1.80, .70 + .11*k), yellow, .004) for k in (0, 1)])
+            P(tube([(.42*s, -.75, 1.345), (.42*s, -2.60, 1.325)], .011, chrome, 8)); [X([tube([(.42*s, y, 1.335), (.42*s, y, 1.235)], .005, belt, 6), tube([(.42*s + .030*math.cos(a), y, 1.205 + .030*math.sin(a)) for a in [2*math.pi*i/12 for i in range(13)]], .005, white_, 6)]) for y in (-1.15, -1.60, -2.05)]
+        P(rbox((1.62, 1.85, .03), (0, -1.90, .17), mat('Rubbermat', (.05, .05, .05), .9), .01)); P(rbox((1.56, .05, .76), (0, -2.72, .55), M['Paint'], .02, 3)); P(rbox((1.50, .05, .05), (0, -2.72, .945), seal, .012)); P(tube([(-.60, -2.70, 1.325), (0, -2.71, 1.36), (.60, -2.70, 1.325)], .024, sheet, 10)); P(tube([(0, -2.72, .95), (0, -2.72, 1.345)], .016, sheet, 8))
+        P(rbox((.26, .004, .07), (-.20, -2.692, .80), paper, .001)); P(tube([(-.66, -.66, .95), (.15, -.66, .95)], .013, chrome, 8)); X([rbox((.05, .05, .065), (.02, -1.70 - .30*i, 1.345), lit, .010, 2) for i in range(2)])
+    if car_ == 'sport':
+        sill(sheet, False); frames(seal); card(sheet, .60, .775, edge=None); [bucket(x, carbon, mat('Alcantara', (.045, .045, .050), .98), red) for x in (DX, -DX)]; roof(sheet, -1.16, 0, .09, 3); tail(sheet, -1.16, -1.66, pillar=sheet)
+        for s in (1, -1):
+            P(tube([(wallx(s, .10, .69) - .016*s, .10, .69), (wallx(s, 0, .69) - .050*s, .0, .69), (wallx(s, -.10, .69) - .016*s, -.10, .69)], .009, red, 8, .4)); X([lathe([(-.003, 0), (-.003, .005), (0, .006)], chrome, 'X', 8, (wallx(s, y, z) - .018*s, y, z), flip=s < 0) for y in (-.74, -.34, .06, .36) for z in (.615, .760)])
+        P(rbox((1.50, .76, .03), (0, -1.30, .30), sheet, .01)); roll([(-.60, -1.60, .32), (.545, -.54, 1.32)], .018); roll([(.60, -1.60, .32), (-.545, -.54, 1.32)], .018); roll([(-.56, -.56, .92), (.56, -.56, .92)], .018)
+        P(tube([(.40, -1.30, .40), (.40, -1.30, .78)], .13, mat('Fuelcell', (.05, .05, .055), .7), 20)); P(rbox((.34, .24, .26), (-.30, -1.28, .44), red, .03, 3)); P(rbox((.20, .010, .08), (-.30, -1.155, .46), white_, .002)); X([tube([(.40 - .1*k, -1.18, .70), (.1, -1.0, .36 + .03*k), (-.14, -1.14, .42)], .012, chrome if k else seal, 8) for k in (0, 1)])
+        for x in (DX, -DX): X([strap_([(x + .075*s, -.56, .95), (x + .080*s, -.90, .93), (x + .10*s, -1.24, .60)]) for s in (1, -1)])
+    if car_ == 'gt':
+        sill(leather, False); frames(chrome, .010); card(leather, .625, .770, edge=stitch); [bucket(x, leather, accent, stitch, False) for x in (DX, -DX)]; roof(lining, -.86, 0, .03); bulkhead(leather, stitch)
+        for s in (1, -1): P(rbox((.006, .30, .012), (wallx(s, .06, .70) - .020*s, .06, .700), chrome, .002)); X([rbox((.003, .09, .0018), (wallx(s, -.45 + .17*i, .70) - .0175*s, -.45 + .17*i, .70), stitch, 0, 1, R(q)) for i in range(4) for q in (.75, -.75)]); P(rbox((.05, .30, .20), (.735*s, -.80, .55), M['Trim'], .02, 3))
+        X([rbox((.34, .16, .10), (-.36, -.77, 1.075), mat('Bag', (.30, .15, .06), .6), .035, 4), tube([(-.43, -.77, 1.12), (-.36, -.77, 1.165), (-.29, -.77, 1.12)], .007, mat('Bag', (.30, .15, .06), .6), 8)])
+    if car_ == 'hyper':
+        sill(carbon, False); frames(carbon); card(carbon, .615, .770, edge=accent); [bucket(x, carbon, mat('Alcantara', (.045, .045, .050), .98), accent) for x in (DX, -DX)]; roof(mat('Alcantara', (.045, .045, .050), .98), -.86, 0, .03); bulkhead(carbon, None)
+        for s in (1, -1): P(tube([(wallx(s, y, .695 + .05*y) - .020*s, y, .695 + .05*y) for y in [-.76 + .11*i for i in range(11)]], .0035, glow, 6)); P(tube([(.66*s, -.82, .98), (.52*s, -.70, .70), (.50*s, -.66, .30)], [.035, .045, .05], carbon, 12)); P(tube([(.630*s, -.795, .98), (.500*s, -.665, .70)], .0035, accent, 6))
+        X([rbox((.16, .006, .010), (.0, -.832, .80 - .06*i), [glow, accent, glow][i], .001) for i in range(3)]); X([tube([(.16*s, .03, 1.350), (.16*s, -.78, 1.345)], .0035, glow, 6) for s in (1, -1)])
+
+
 KITS, WHEELS, KNOBS, CHARMS = {}, {}, {}, {}
 for car_ in CARS_:
-    before = len(T)
+    before = len(T); room(car_)
     if car_ == 'sedan':                                      # Somebody drives this to the office every day.
         vents_flat(); panel(mat('Felt', (.17, .165, .155), .95)); radio(-.055, .795 - .005, False)
         P(rbox((.058, .012, .016), (.045, .395, .742), M['Trim'], .003)); P(rbox((.076, .010, .150), (.150, .372, .770), M['Trim'], .008, 3, R(-.15))); P(rbox((.068, .003, .138), (.150, .3655, .769), lit, .004, 2, R(-.15))); X([rbox((.046, .003, .010), (.150, .3635 - .002*i, .735 + .020*i), [white_, green, white_, yellow][i], .002, 1, R(-.15)) for i in range(4)])
@@ -281,7 +392,7 @@ for car_ in CARS_:
         X(gauge((-.245, .470, .950), .042, alu, .7, .30))
         WHEELS[car_] = [lathe([(.004, .046), (-.004, .046), (-.005, .030)], M['Trim'], 'Y', 32), lathe([(-.005, .030), (-.020, .028), (-.024, .022), (-.024, 0)], alu, 'Y', 30)] + [spoke(a, (.024, .020, .018), M['Trim'], .15, .010) for a in (.0, math.pi, -math.pi/2)] + [lathe([(-.012, 0), (-.012, .0085), (-.002, .010)], [red, yellow][k], 'Y', 18, (s*.088, .004, .0 + .026*(k*2 - 1)*.55)) for s in (1, -1) for k in (0, 1)] + paddles(alu)
         KNOBS[car_] = [knob([(.0, .010), (.006, .0135), (.066, .0135), (.072, .009), (.072, 0)], alu), knob([(.040, .0142), (.046, .0142)], red)]
-        CHARMS[car_] = [ball((0, 0, -.060), (.020, .024, .022), white_, 18), rbox((.032, .010, .012), (0, -.019, -.060), face, .004, 3), rbox((.010, .050, .003), (0, 0, -.0375), red, .001), tube([(0, 0, -.030), (0, 0, -.042)], .002, chrome, 6)]
+        CHARMS[car_] = [ball((0, 0, -.060), (.020, .024, .022), face, 18), rbox((.032, .010, .012), (0, -.019, -.060), chrome, .004, 3), rbox((.010, .050, .003), (0, 0, -.0375), red, .001), tube([(0, 0, -.030), (0, 0, -.042)], .002, chrome, 6)]
     if car_ == 'gt':                                         # A living room that does three hundred.
         vents_round(chrome, .038, 12); panel(carbon, .640, .758)
         P(rbox((.100, .004, .016), (-.42, front(.42) - .012, .700), chrome, .002)); q = [-.80 + .04*i for i in range(25)]
@@ -343,19 +454,17 @@ for sort, parent, lists in (('Hub', wheel_, WHEELS), ('Knob', bpy.data.objects['
 def hand(s, name):
     """Racing glove closed round the rim. The rim runs through the origin along z; the palm is outside, the wrist behind."""
     arcp = lambda r, a, z: (r*math.cos(a)*s, r*math.sin(a), z); H = []; seams = []
-    for i, z in enumerate((-.0345, -.0118, .0112, .0335)):
-        reach = (4.45, 4.70, 4.72, 4.55)[i]; r = (.0084, .0094, .0098, .0092)[i]; fan = 1 + (z*.9)*.0
-        bones = [(.25 + (reach - .25)*k/9) for k in range(10)]; thick = [1.16, 1.14, 1.06, 1.10, 1.02, 1.0, 1.04, 1.0, .96, .84]          # Joints are a little wider than what lies between them.
-        H.append(tube([(.041*s, -.026, z*.86*fan), (.0395*s, -.008, z*.96)] + [arcp(.0285 - .0004*k, a, z) for k, a in enumerate(bones)], [r*1.10, r*1.18] + [r*q for q in thick], glove, 12))
-        H.append(ball(arcp(.0325, .30, z), (r*1.22, r*1.30, r*1.16), glove, 12)); seams.append(tube([arcp(.0285 + r*1.10, a, z) for a in (1.15, 1.45)], .0016, pad, 6))
-    H.append(rbox((.027, .060, .080), (.0375*s, -.040, 0), glove, .013, 4)); H.append(ball((.0395*s, -.036, 0), (.015, .034, .038), glove, 16)); H.append(ball((.030*s, -.046, .024), (.017, .026, .019), glove, 14))
-    H.append(tube([(.030*s, -.056, .018), (.021*s, -.049, .037), (.008*s, -.039, .050), (-.005*s, -.030, .059), (-.014*s, -.022, .066)], [.0150, .0136, .0118, .0112, .0078], glove, 14))
-    H.append(tube([(.0375*s, -.060, 0), (.0395*s, -.082, -.003), (.043*s, -.108, -.009)], [.0275, .0225, .0245], glove, 18, 1.16, (0, 0, 1)))
-    h = melt(H, glove, .0024, name, 4, 0, .45); D = [h] + seams
-    D += [rbox((.006, .014, .013), (V(arcp(.0418, .24, z)) + V((.0004*s, 0, 0))), pad, .0030, 3, R(.24*s, 'Z')) for z in (-.0345, -.0118, .0112, .0335)]
-    D.append(rbox((.005, .026, .044), (.0535*s, -.041, 0), pad, .0024, 3)); D.append(rbox((.0055, .010, .030), (.0545*s, -.041, 0), accent, .002, 2))
-    D.append(tube([(.0410*s, -.086, -.005), (.0430*s, -.104, -.008)], [.0282, .0300], pad, 20, 1.16)); D.append(rbox((.006, .013, .026), (.0705*s, -.096, -.006), accent, .002, 2))
-    h = join(D, name); a = .46;                       # Hands at ten and two.
+    for i, z in enumerate((.0335, .0112, -.0118, -.0340)):                                     # Index finger on top, little finger below.
+        reach = (2.62, 2.74, 2.70, 2.52)[i]; r = (.0096, .0100, .0096, .0084)[i]; out = (.0300, .0310, .0305, .0290)[i]
+        H.append(tube([(.0440*s, -.050, z*.72), (.0450*s, -.030, z*.88), (.0420*s, -.010, z)] + [arcp(out - .0012*k/9, .10 + (reach - .10)*k/9, z) for k in range(10)], [r*1.20, r*1.28, r*1.30] + [r*q for q in (1.24, 1.14, 1.08, 1.12, 1.06, 1.0, 1.02, .95, .86, .66)], glove, 14))
+        seams.append(tube([(.0455*s + .0075*s, -.004, z - .006), (.0455*s + .0085*s, -.002, z), (.0455*s + .0075*s, -.004, z + .006)], .0014, pad, 6))
+    H += [rbox((.0235, .066, .078), (.0445*s, -.048, -.001), glove, .0115, 4), ball((.0450*s, -.052, 0), (.0150, .040, .040), glove, 18), ball((.0310*s, -.056, .006), (.0190, .030, .027), glove, 18)]      # Back of the hand, and the ball of the thumb on the front of the rim.
+    H.append(tube([(.0330*s, -.068, .002), (.0250*s, -.056, .022), (.0140*s, -.0420, .042), (.0050*s, -.0330, .060), (-.0010*s, -.0285, .077), (-.0045*s, -.0262, .092), (-.0060*s, -.0250, .101)], [.0165, .0162, .0142, .0120, .0124, .0108, .0070], glove, 16))
+    H.append(tube([(.0420*s, -.074, -.001), (.0420*s, -.090, -.003), (.0430*s, -.110, -.009)], [.0285, .0240, .0250], glove, 20, 1.14, (0, 0, 1)))
+    h = melt(H, glove, .0022, name, 4, 0, .45); D = [h] + seams
+    D.append(rbox((.0045, .034, .050), (.0578*s, -.046, -.002), pad, .0022, 3)); D.append(rbox((.0050, .008, .040), (.0588*s, -.034, -.002), accent, .002, 2)); D.append(rbox((.0050, .008, .034), (.0588*s, -.050, -.002), accent, .002, 2))
+    D.append(tube([(.0420*s, -.088, -.004), (.0430*s, -.106, -.008)], [.0272, .0290], pad, 20, 1.14)); D.append(rbox((.006, .013, .026), (.0700*s, -.098, -.006), accent, .002, 2))
+    h = join(D, name); a = .13;                       # Hands at nine and three.
     local = Matrix.Translation(ringpos(a if s > 0 else math.pi - a, rim, 0)) @ R(-a*s, 'Y').to_4x4()
     h.matrix_world = wheel_.matrix_basis @ local; return h
 bpy.context.view_layer.update()

@@ -43,6 +43,13 @@ func open_garage() -> void:
 	_show()
 
 
+func open_achievements(earned: Achievements) -> void:
+	_view = "achievements"
+	is_open = true
+	visible = true
+	_draw_achievements(earned)
+
+
 ## Gives the keys and the gamepad something to move from, after a click beside the buttons.
 func focus_first() -> void:
 	for button: Button in _page.find_children("*", "Button", true, false):
@@ -384,6 +391,58 @@ func _draw_map_card() -> void:
 	card.add_child(map)
 	UI.enter(name)
 	UI.enter(route, Vector2(-36, 0), 0.04)
+
+
+# ---------------------------------------------------------------- achievements
+
+func _draw_achievements(earned: Achievements) -> void:
+	_start_page("ACHIEVEMENTS", [["BACK", "Back"]])
+	var dark := ColorRect.new()
+	dark.color = Color(UI.INK, 0.62)
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(dark)
+	_page.move_child(dark, 0)
+	var total := UI.chip("%d / %d" % [earned.count(), Achievements.LIST.size()], 30, UI.SIGN, UI.INK, true)
+	UI.place(total, Control.PRESET_TOP_RIGHT, Rect2(-150, 30, 110, 40))
+	_page.add_child(total)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	UI.place(grid, Control.PRESET_TOP_LEFT, Rect2(34, 112, 1212, 540))
+	_page.add_child(grid)
+	for id: String in Achievements.LIST:
+		grid.add_child(_badge(Achievements.LIST[id], earned.done.get(id, false), earned.progress.get(id, 0.0)))
+
+
+func _badge(what: Array, done: bool, so_far: float) -> Control:
+	var tile := Panel.new()
+	tile.custom_minimum_size = Vector2(295, 82)
+	tile.add_theme_stylebox_override("panel", UI.box(Color(UI.INK, 0.94 if done else 0.72), false))
+	var mark := ColorRect.new()
+	mark.color = UI.SIGN if done else Color(UI.PAPER, 0.16)
+	mark.size = Vector2(6, 82)
+	tile.add_child(mark)
+	var name := UI.text(what[0], 23, UI.SIGN if done else UI.PAPER, true)
+	name.position = Vector2(18, 5)
+	tile.add_child(name)
+	var line := UI.text(what[1], 16, UI.PAPER if done else UI.DIM)
+	line.position = Vector2(18, 33)
+	tile.add_child(line)
+	if done:
+		var earned := UI.text("DONE", 15, UI.GREEN)
+		earned.position = Vector2(18, 56)
+		tile.add_child(earned)
+	elif what[2] > 1:
+		var bar := UI.Segments.new(Vector2(170, 9), 14, UI.SIGN)
+		bar.position = Vector2(18, 63)
+		bar.show_value(clampf(so_far / what[2], 0.0, 1.0))
+		tile.add_child(bar)
+		var numbers := UI.text("%d / %d" % [floori(so_far), what[2]], 15, UI.DIM)
+		numbers.position = Vector2(200, 56)
+		tile.add_child(numbers)
+	return tile
 
 
 # ---------------------------------------------------------------- garage

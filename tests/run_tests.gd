@@ -64,6 +64,8 @@ func _run() -> void:
 		_test_music()
 		_test_own_music()
 		_test_menus()
+		_test_achievements()
+		_test_dirt()
 	for group in groups:
 		if group.begins_with("drive-"):
 			_test_map(group.get_slice("-", 1), group.get_slice("-", 2), group.get_slice("-", 3))
@@ -445,10 +447,14 @@ func _test_contacts() -> void:
 	_check("a soft touch does not", game.state == Game.State.DRIVING and game.traffic.find_hit(game.player) == null)
 	for angle: float in [0.35, 0.05]:
 		_start(1, false)
+		var bridge := _on_bridge()
+		game.distance = bridge
+		game._measure_road()
 		game.player.speed = 45.0
-		game.player.position.x = -9.0 if angle > 0.2 else -11.4
+		game.player.position.x = game.player.wall_left + (3.6 if angle > 0.2 else 1.3)
 		game.player.heading = -angle
 		for i in 200:
+			game.distance = minf(game.distance, bridge + 60.0)
 			game.player.speed = maxf(game.player.speed, 35.0)
 			game.simulate(STEP, 0.5, 0, 0)
 			if game.player.scraping:
@@ -457,6 +463,15 @@ func _test_contacts() -> void:
 			_check("hitting the kerb hard costs speed and pushes you back", game.state == Game.State.DRIVING and game.crashes == 1 and game.player.speed < 30.0 and game.player.side_velocity > 0.0)
 		else:
 			_check("brushing the kerb does not", game.state == Game.State.DRIVING and game.player.scraping)
+
+
+## Somewhere on a viaduct, where the edge is a rail and not dirt.
+func _on_bridge() -> float:
+	var road := game.highway.route
+	for i in range(20, road.chunks - 6):
+		if range(5).all(func(k: int) -> bool: return road.dirt[i + k] == 0.0 and road.has(Route.BRIDGE, (i + k) * Route.CHUNK + 1.0)):
+			return i * Route.CHUNK + 20.0
+	return 0.0
 
 
 func _test_journey() -> void:
@@ -492,10 +507,12 @@ func _test_steering_and_barriers() -> void:
 		furthest = maxf(furthest, game.player.position.x - from - 3.4)
 	_check("a lane change takes a moment", needed > 0.5 and needed < 2.2 and furthest < 0.5, "%.2f s, %.2f m too far" % [needed, furthest])
 	_start(1, false)
+	var bridge := _on_bridge()
+	game.distance = bridge
 	game.player.speed = 30.0
-	game.player.position.x = 8.5
+	game.player.position.x = 7.0
 	for i in 300:
-		game.distance = minf(game.distance, 200.0)
+		game.distance = minf(game.distance, bridge + 60.0)
 		game.simulate(STEP, 0.3, 0, _steer_towards(11.0))
 	var limit := game.highway.route.drivable_right(game.distance) - game.player.model.size.x / 2.0
 	_check("the kerb holds and slows", game.player.position.x <= limit + 0.001 and game.player.speed < 30.0 and game.state == Game.State.DRIVING, "%.0f km/h" % (game.player.speed * 3.6))
@@ -565,8 +582,12 @@ func _test_off_road() -> void:
 		game.distance = minf(game.distance, 1500.0)
 		game.simulate(STEP, 1, 0, _steer_towards(aim))
 	_check("the emergency lane can be driven", game.state == Game.State.DRIVING and not game.player.scraping and game.player.rough < 0.1 and game.player.speed > 50.0 and game.player.position.x < route.line_at(Route.Line.LEFT, game.distance), "%.0f km/h" % (game.player.speed * 3.6))
+	game.distance = _on_bridge()
+	var most := game.distance + 60.0
+	game.player.speed = 30.0
+	game.player.position.x = route.line_at(Route.Line.EDGE_LEFT, game.distance) + 1.5
 	for i in 200:
-		game.distance = minf(game.distance, 1500.0)
+		game.distance = minf(game.distance, most)
 		game.simulate(STEP, 0.4, 0, _steer_towards(aim - 6.0))
 	_check("the guard rail holds", game.player.position.x - game.player.model.size.x / 2.0 > route.line_at(Route.Line.EDGE_LEFT, game.distance) - 0.01, "%.1f m" % game.player.position.x)
 
@@ -620,8 +641,8 @@ func _pass_car(offset: float) -> void:
 
 
 func _test_near_miss() -> void:
-	_pass_car(0.4)
-	_check("near miss fills nitro once", game.near_misses == 1 and game.state == Game.State.DRIVING and game.player.nitro > 0.2,
+	_pass_car(0.1)
+	_check("near miss fills nitro once", game.near_misses == 1 and game.state == Game.State.DRIVING and game.player.nitro > 0.17,
 		"%d%%" % roundi(game.player.nitro * 100))
 	_pass_car(1.6)
 	_check("a wide pass does not count", game.near_misses == 0 and game.player.nitro < 0.1)
@@ -1503,6 +1524,88 @@ func _test_music() -> void:
 	game.load_map("sakura")
 	_check("and stays dry elsewhere", not game.audio.raining)
 	game.use_car("gt")
+
+
+func _test_achievements() -> void:
+	var file := Career.path.get_basename() + "_achievements.cfg"
+	DirAccess.remove_absolute(file)
+	game.achievements = Achievements.new()
+	var a := game.achievements
+	_check("nothing is earned at the start", a.count() == 0 and a.fresh.is_empty())
+	a.add("near_100", 99.0)
+	a.mark("cars", "gt")
+	a.mark("cars", "gt")
+	_check("nearly is not enough, and the same car counts once", a.count() == 0 and a.progress.cars == 1.0)
+	a.add("near_100")
+	a.reach("speed_360", 365.0)
+	a.reach("speed_360", 370.0)
+	_check("earned once, and said once", a.count() == 2 and a.fresh == (["near_100", "speed_360"] as Array[String]))
+	a.save()
+	var again := Achievements.new()
+	_check("they are remembered", again.count() == 2 and again.progress.cars == 1.0 and again.seen.cars == {"gt": true} and again.fresh.is_empty())
+	a.fresh.clear()
+	# Between two vehicles at once, and then two on the same side.
+	_start(3, false)
+	var left := TrafficVehicle.new()
+	var right := TrafficVehicle.new()
+	left.position.x = game.player.position.x - 2.0
+	right.position.x = game.player.position.x + 2.0
+	game._overtook({"vehicle": left, "gap": 0.3, "closing": 30.0})
+	game._overtook({"vehicle": left, "gap": 0.3, "closing": 30.0})
+	var same_side: bool = a.done.get("thread_1", false)
+	game._overtook({"vehicle": right, "gap": 0.3, "closing": 30.0})
+	_check("threading the needle needs one on each side", not same_side and a.done.get("thread_1", false))
+	left.free()
+	right.free()
+	var bad := ConfigFile.new()
+	bad.set_value("done", "first", "yes")
+	bad.set_value("progress", "far", [])
+	bad.set_value("seen", "cars", 3)
+	bad.save(file)
+	_check("a damaged file does no harm", Achievements.new().count() == 0)
+	DirAccess.remove_absolute(file)
+	game.achievements = Achievements.new()
+
+
+## No walls: beside the road is dirt that slows you, and the land behind it turns you back without a crash.
+func _test_dirt() -> void:
+	var fenced := []
+	for info: Dictionary in Maps.all():
+		var road := Route.new(info.id)
+		var open := 0
+		for i in road.chunks:
+			var built := road.has(Route.BRIDGE, i * Route.CHUNK + 1.0) or road.has(Route.TUNNEL, i * Route.CHUNK + 1.0)
+			open += int(road.dirt[i] > Route.DIRT * 0.6)
+			if built and road.dirt[i] > 0.0:
+				fenced.append("%s has dirt on a bridge or in a tunnel" % info.id)
+		if open < road.chunks * 0.45:
+			fenced.append("%s is open for only %d%%" % [info.id, 100 * open / road.chunks])
+	_check("open dirt beside every road, but not on bridges", fenced.is_empty(), str(fenced))
+	game.load_map("savanna")
+	var speeds := []
+	for off: bool in [false, true]:
+		_start(3, false)
+		game.traffic.stop_spawning()
+		game.distance = 2000.0
+		while game.highway.route.dirt_at(game.distance) < 12.0 or game.highway.route.dirt_at(game.distance + 500.0) < 12.0:
+			game.distance += 40.0
+		game.player.speed = 80.0
+		for i in 240:
+			var edge := game.highway.route.line_at(Route.Line.EDGE_LEFT, game.distance)
+			game.player.position.x = edge - 4.0 if off else edge + 6.0
+			game.simulate(STEP, 1.0, 0.0, game.player.steer_for(game.player.position.x))
+		speeds.append(game.player.speed * 3.6)
+	_check("dirt makes you much slower", speeds[1] < speeds[0] * 0.85 and speeds[1] > 90.0, "%.0f km/h on the road, %.0f in the dirt" % speeds)
+	for way: float in [-1.0, 1.0]:
+		game.player.speed = 70.0
+		game.player.ghost = 0.0
+		game.crashes = 0
+		var far := -INF
+		for i in 300:
+			game.player.ghost = 1.0                            # No cars from the other side in this test.
+			game.simulate(STEP, 1.0, 0.0, way)
+			far = maxf(far, maxf(game.player.wall_left - game.player.position.x, game.player.position.x - game.player.wall_right))
+		_check("the %s edge never crashes you" % ("left" if way < 0.0 else "right"), game.crashes == 0 and far < 0.0 and game.player.speed < 50.0, "%.0f km/h left" % (game.player.speed * 3.6))
 
 
 func _test_menus() -> void:

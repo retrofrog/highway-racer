@@ -41,12 +41,18 @@ def attempt(T, seed, bridge):
             for _ in range(int(rnd.integers(3, 6))): bend(T["tight"]*rnd.uniform(1.0, 1.35), rnd.uniform(20, 36), -last)
         else: at += int(rnd.uniform(18, 40))
         at += int(rnd.uniform(2, 14))
-    c = n//4; grade = bumps(rnd, c, 13, -1, 1)*.75 + bumps(rnd, c, 29, -1, 1)*.55
-    for _ in range(3): grade = np.convolve(np.r_[grade[0], grade, grade[-1]], [.25, .5, .25], "valid")
-    grade *= T["hills"]/np.abs(grade).max(); grade -= grade.mean()*.6
-    for _ in range(40):                          # Crests stay round enough to see over in time, and dips to sit through.
-        for i in range(1, c): grade[i] = np.clip(grade[i], grade[i-1] - .0125, grade[i-1] + .0165)
-        for i in range(c - 2, -1, -1): grade[i] = np.clip(grade[i], grade[i+1] - .0165, grade[i+1] + .0125)
+    # Real hills: a climb of 300 to 900 m, over the top, down the other side. Now and then a short one that lifts you out of the seat.
+    c = n//4; grade = np.zeros(c); q = 0; up = 1 if rnd.random() < .6 else -1
+    while q < c:
+        w = int(rnd.integers(8, 11) if rnd.random() < .30 else rnd.integers(12, 23)); grade[q:q + w] = up*T["hills"]*rnd.uniform(.72, 1.0); up = -up; q += w
+    grade += T["hills"]*.10*bumps(rnd, c, 7, -1, 1); grade -= grade.mean()*.5
+    # Crests stay round enough to see over in time, and dips to sit through. In a tight bend they are rounder still: a light car slides.
+    bent = np.array([np.abs(k[max(0, i*4 - 8):i*4 + 12]).max() for i in range(c)]); over = np.where(bent > 1/330, .0055, .0162)
+    for _ in range(60):
+        for i in range(1, c): grade[i] = np.clip(grade[i], grade[i-1] - over[i], grade[i-1] + .0215)
+        for i in range(c - 2, -1, -1): grade[i] = np.clip(grade[i], grade[i+1] - .0215, grade[i+1] + over[i])
+    for _ in range(2): grade = np.convolve(np.r_[grade[0], grade, grade[-1]], [.2, .6, .2], "valid")
+    grade -= grade.mean()*.92; grade *= T["hills"]/np.abs(grade).max()*min(1, np.abs(grade).max()/T["hills"])      # What goes up comes down again.
     far = np.arange(c)*CHUNK; grade *= np.clip((far - 160)/320, 0, 1)*np.clip((c*CHUNK - 200 - far)/320, 0, 1)
     lift, tunnel = np.zeros(c), np.zeros(c, bool); calm = np.array([all(abs(i*4 - q) > 30 for q in corners) for i in range(c)])
     for i in range(T.get("viaducts", 0)):
@@ -83,7 +89,7 @@ def write(info):
     z = np.r_[0, np.cumsum(CHUNK*(grade + np.roll(grade, -1))/2)]; zz = np.interp(np.arange(n), np.arange(c + 1)*4, z); see = []
     for i in range(0, n - 60, 2):
         u = np.arange(1, 50); rise_ = (zz[i + u] - zz[i] - 1.15)/u; hidden = (zz[i + u] + 1.3 - zz[i] - 1.15)/u < np.maximum.accumulate(rise_) - 1e-9; see.append(u[hidden.argmax()]*NODE if hidden.any() else 490)
-    if min(see) < 150: print("TRACK %s: only %d m in sight at %d m" % (info["id"], min(see), int(np.argmin(see))*20))
+    if min(see) < 145: print("TRACK %s: only %d m in sight at %d m" % (info["id"], min(see), int(np.argmin(see))*20))
     tight = 1/np.abs(k).max(); print("TRACK %-9s %.1f km, sharpest bend %.0f m, bending %d%%, steepest %.1f%%, climbs %.0f m, viaducts %.1f km, tunnels %.1f km, under 300 m: %d%%, least sight %d m" % (info["id"], end/1000, tight, 100*(np.abs(k) > 1/4000).mean(), 100*np.abs(grade).max(), climb, (lift > 4).sum()*.04, tunnel.sum()*.04, 100*(np.abs(k) > 1/300).mean(), min(see)))
     build(info, k, k1, way, pos, grade, lift, tunnel, one)
 

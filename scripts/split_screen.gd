@@ -414,6 +414,9 @@ func _show_result() -> void:
 	_quiet()
 	var first := 0 if games[0].place < games[1].place else 1
 	if not _won:
+		var earned := Achievements.new()
+		earned.reach("two", 1)
+		games[0]._toast.show_all(earned.fresh)
 		wins[first] += 1
 		_won = true
 	var over := wins[first] > best_of / 2

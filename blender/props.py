@@ -174,4 +174,15 @@ for i in range(k):
 for x, w in ((-3.5, 6.2), (3.5, 6.2)):
     parts += [rbox((w, .10, 3.0), (x, -.55, 7.5), white, .04), rbox((w - .16, .06, 2.84), (x, -.59, 7.5), sign, .03)]
 join(parts, 'Gantry')
+# The same over both directions and the dirt on both sides; x = 0 is the middle of the whole road. Its boards are separate.
+parts, far = [], 37.5
+for x in (-far, far):
+    for d in (.5, -.5): parts.append(tube([(x, d, -3), (x, d, 9.0)], [.24, .20], steel, 10))
+    parts.append(rbox((1.3, 1.9, .9), (x, 0, .1), white, .06))
+for z in (7.5, 9.0):
+    for d in (.5, -.5): parts.append(tube([(-far, d, z), (far, d, z)], [.11, .11], steel, 8))
+for i in range(50):
+    a, b = -far + 2*far*i/50, -far + 2*far*(i + 1)/50; parts.append(tube([(a, -.5, 7.5 if i % 2 else 9.0), (b, -.5, 9.0 if i % 2 else 7.5)], [.05, .05], steel, 6))
+join(parts, 'GantryWide')
+join([p for x in (-3.5, 3.5) for p in (rbox((6.2, .10, 3.0), (x, -.72, 7.9), white, .04), rbox((6.04, .06, 2.84), (x, -.76, 7.9), sign, .03))], 'GantryBoards')
 save('props')

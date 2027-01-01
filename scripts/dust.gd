@@ -4,7 +4,7 @@ extends CPUParticles3D
 
 func _ready() -> void:
 	position = Vector3(0, 0.15, 2.3)
-	amount = 70
+	amount = 110
 	lifetime = 0.9
 	local_coords = true          # The road moves past, not the car, so dust is given the road's speed.
 	emitting = false
@@ -20,8 +20,8 @@ func _ready() -> void:
 	grow.add_point(Vector2(1, 1.0))
 	scale_amount_curve = grow
 	var fade := Gradient.new()
-	fade.set_color(0, Color(0.55, 0.43, 0.30, 0.60))
-	fade.set_color(1, Color(0.62, 0.52, 0.40, 0.0))
+	fade.set_color(0, Color(1, 1, 1, 0.34))
+	fade.set_color(1, Color(1.12, 1.12, 1.12, 0.0))
 	color_ramp = fade
 	var spot := GradientTexture2D.new()
 	spot.fill = GradientTexture2D.FILL_RADIAL
@@ -41,6 +41,11 @@ func _ready() -> void:
 	quad.size = Vector2(1.1, 1.1)
 	quad.material = material
 	mesh = quad
+
+
+## The colour of the ground on this map.
+func tint(ground: Color) -> void:
+	color = ground.darkened(0.04)
 
 
 func show_dirt(rough: float, speed: float) -> void:

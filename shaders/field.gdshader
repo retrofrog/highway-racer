@@ -10,7 +10,10 @@ uniform float painted = 0.0;                     // 1: these colours instead of 
 instance uniform float road_offset = 0.0;
 instance uniform vec2 drop = vec2(0.0);       // How far below the road the land lies at both ends, under bridges.
 
+uniform vec3 dirt_tint : source_color = vec3(0.45, 0.34, 0.24);
+
 varying vec2 place;
+varying float beside;                         // Metres past the edge of the dirt, below 0 on it.
 varying float high;
 
 void vertex() {
@@ -18,6 +21,7 @@ void vertex() {
 	float out_by = abs(VERTEX.x);
 	float s = along_from + 20.0 - VERTEX.z;
 	high = 0.0;
+	beside = middle ? -4.0 : out_by - dirt_at(s);
 	if (!middle) {
 		bool left = CUSTOM0.x < 0.5;
 		high = bank_at(out_by, s, left);
@@ -38,6 +42,11 @@ void fragment() {
 	float fine = texture(noise_tex, place * 31.0 / 800.0).r;
 	vec3 flat_look = mix(low_tint, high_tint, smoothstep(0.42, 0.58, patches * 0.75 + fine * 0.25 + clamp(high * 0.02, -0.1, 0.15)));
 	ALBEDO = mix(grass, flat_look * (0.93 + 0.14 * fine), painted);
+	// Dirt: bare and driven on, with stones, ruts along the road and an uneven end.
+	float stones = texture(noise_tex, place * 90.0 / 800.0).r;
+	float ruts = texture(noise_tex, vec2(place.x * 60.0, place.y * 1.5) / 800.0).r;
+	vec3 dirt = dirt_tint * (0.80 + 0.30 * patches + 0.22 * (fine - 0.5) + 0.22 * (ruts - 0.5)) * (stones > 0.66 ? 1.18 : 1.0);
+	ALBEDO = mix(dirt, ALBEDO, smoothstep(-0.9, 0.9, beside + (fine - 0.5) * 2.4 + (patches - 0.5) * 1.6));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 }

@@ -16,7 +16,7 @@ static func all() -> Array:
 		for info: Dictionary in _list:
 			var road: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/route.json" % info.id))
 			info.landmark.merge(road.get("landmark", {}), true)
-			_roads[info.id] = hash(road.bends)
+			_roads[info.id] = hash([road.bends, road.grades])
 	return _list
 
 

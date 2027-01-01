@@ -22,12 +22,21 @@ uniform vec4 bank_left = vec4(0.0);
 uniform vec4 bank_right = vec4(0.0);
 instance uniform float along_from = 0.0;           // Metres along the road where this piece starts; repeats every 4000.
 
+instance uniform vec2 dirt_wide = vec2(0.0);       // Metres of open dirt beside the road at both ends. Behind it the land rises.
+
+float dirt_at(float s) {
+	return mix(dirt_wide.x, dirt_wide.y, clamp((s - along_from) / 40.0, 0.0, 1.0));
+}
+
 float bank_at(float out_by, float s, bool left) {
 	vec4 b = left ? bank_left : bank_right;
+	float dirt = dirt_at(s);
+	b.z = max(b.z, dirt + 0.5);
+	b.w = max(b.w, b.z + 8.0);
 	float turn = s * 6.2831853 / 4000.0;
 	float side = left ? 0.0 : 2.4;
 	float roll = 0.55 * sin(turn * 7.0 + side) + 0.30 * sin(turn * 13.0 + out_by * 0.03 + side * 2.0) + 0.15 * sin(turn * 29.0 - out_by * 0.06);
-	return smoothstep(b.z, max(b.w, b.z + 1.0), out_by) * (b.x + b.y * roll);
+	return 0.75 * smoothstep(dirt + 0.3, dirt + 3.2, out_by) + smoothstep(b.z, b.w, out_by) * (b.x + b.y * roll);
 }
 
 float between(vec4 a, float last, float u) {

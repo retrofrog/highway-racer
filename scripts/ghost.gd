@@ -6,7 +6,7 @@ extends RefCounted
 
 const EVERY := 0.1               # Seconds between two samples.
 const PARTS := 5                 # Numbers per sample: distance, x, direction, speed, and 1 for nitro plus 2 for brakes.
-const VERSION := 3             # 3: the cars were balanced, so older drives are no measure any more.
+const VERSION := 4             # 4: new hills, open dirt and balanced cars, so older drives are no measure any more.
 const MOST_BYTES := 3000000
 
 static var own_folder := ""      # Empty: "ghosts" next to the game. Tests use another one.
@@ -209,7 +209,7 @@ func _makes_sense() -> bool:
 			if not is_finite(samples[i * PARTS + part]):
 				return false
 		var spot := samples[i * PARTS]
-		if spot < before - 15.0 or spot < -100.0 or spot > length + 100.0 or absf(samples[i * PARTS + 1]) > 20.0:
+		if spot < before - 15.0 or spot < -100.0 or spot > length + 100.0 or absf(samples[i * PARTS + 1]) > 70.0:
 			return false
 		before = spot
 	return true

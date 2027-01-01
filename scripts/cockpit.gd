@@ -334,7 +334,7 @@ func drive(delta: float, car: PlayerCar) -> void:
 	_pose(clampf(car.steering * 0.75 + car.bend * 40.0, -1.3, 1.3) * 0.8)
 	_press_pedals(delta, car)
 	# The charm hangs from the mirror and swings against every push.
-	var push := Vector2(car.pull, car.side_acceleration) * Vector2(0.55, -0.30)
+	var push := Vector2(car.pull, car.side_acceleration) * Vector2(0.55, -0.30) + Vector2(sin(_clock * 23.0), sin(_clock * 31.0)) * 9.0 * pow(clampf(car.speed / 90.0, 0.0, 1.0), 2.0)
 	_charm_speed += (push - _charm * 95.0 - _charm_speed * 3.2) * minf(delta, 0.03)
 	_charm = (_charm + _charm_speed * minf(delta, 0.03)).clamp(Vector2(-0.9, -0.9), Vector2(0.9, 0.9))
 	_parts.Charm.basis = _rest.Charm.basis * Basis(Vector3.RIGHT, _charm.x) * Basis(Vector3.BACK, _charm.y)

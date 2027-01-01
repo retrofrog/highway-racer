@@ -25,9 +25,10 @@ const SHIFT_TIME := 0.12         # Pulling power is gone while changing gear.
 ## Steering. The car has its own direction: if you do not turn the wheel, it leaves the road in a bend.
 ## Steering turns the car itself, like a real one. Nothing follows the road for you: wheel straight means
 ## the car goes straight on, whatever the road does.
-const DIRT_GRIP := 0.5
-const DIRT_DRAG := 0.30          # Off-road slows you down, more the faster you go.
-const DIRT_SPEED := 26.0         # Below this (94 km/h) dirt does not slow you.
+const DIRT_GRIP := 0.70
+const DIRT_DRAG := 0.20          # Off-road slows you down, more the faster you go.
+const PLOUGH_DRAG := 9.0        # m/s2 more where the dirt ends and the land rises.
+const DIRT_SPEED := 34.0         # Below this (122 km/h) dirt does not slow you.
 const TURN_CIRCLE := 9.0         # Metres, at walking pace.
 ## The wheel moves like something with weight: it starts and ends softly, without overshooting. Higher is quicker.
 const STEER_IN := Vector2(23.0, 16.5)    # Turning in, slow and at top speed.
@@ -77,8 +78,11 @@ var crashed := false
 var scraping := false
 var wall_left := -8.0             # How far across the road you can go here, and how far it is paved. Set by the game.
 var wall_right := 8.0
+var open_land := false            # Beside the road is dirt that ends in rising land, and not a rail or a tunnel wall.
 var paved_left := -5.0
 var paved_right := 5.0
+var other_left := INF             # Asphalt of the other direction.
+var other_right := INF
 var wall_impact := 0.0           # Speed into the kerb this step, for the game to judge.
 var model: CarModel
 var cockpit: Cockpit
@@ -105,6 +109,7 @@ var _heave_speed := 0.0
 var _spin := 0.0
 var _flames: NitroFlames
 var _dust: Dust
+var _wind: Wind
 
 
 func _ready() -> void:
@@ -112,8 +117,15 @@ func _ready() -> void:
 	add_child(_flames)
 	_dust = Dust.new()
 	add_child(_dust)
+	_wind = Wind.new()
+	add_child(_wind)
 	cockpit = Cockpit.new()
 	set_car("sedan")
+
+
+func set_ground(color: Color) -> void:
+	_dust.tint(color)
+	_wind.tint(color)
 
 
 ## Swaps the car: looks, engine, tyres and seat height.
@@ -217,6 +229,7 @@ func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := fa
 	model.set_braking(brake > 0.0)
 	model.roll_wheels(speed * delta)
 	_dust.show_dirt(rough, speed)
+	_wind.blow(speed, boost, rough, cockpit.visible and not crashed, cockpit._night)
 	_move_body(delta)
 	cockpit.drive(delta, self)
 	if figure and figure.is_visible_in_tree():
@@ -269,7 +282,7 @@ func _steer(delta: float, steer: float) -> void:
 	rate *= sqrt(car.steer)
 	_wheel_speed += ((steer - steering) * rate - 2.0 * _wheel_speed) * rate * delta
 	steering = clampf(steering + _wheel_speed * delta, -1.0, 1.0)
-	rough = move_toward(rough, clampf((maxf(paved_left - position.x, position.x - paved_right) + 0.5) / 0.9, 0.0, 1.0), delta * 8.0)
+	rough = move_toward(rough, clampf((minf(maxf(paved_left - position.x, position.x - paved_right), maxf(other_left - position.x, position.x - other_right)) + 0.5) / 0.9, 0.0, 1.0), delta * 8.0)
 	var grip := grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST) * lerpf(1.0, DIRT_GRIP, rough) * (1.0 - 0.07 * brake_force)
 	var turning := wheel_force(steering) * minf(grip, speed * speed / TURN_CIRCLE)
 	side_acceleration = lerpf(side_acceleration, turning, 1.0 - exp(-TYRE_LAG * delta))
@@ -390,10 +403,26 @@ func _slide(delta: float) -> void:
 	_hit_kerb(0.0)
 
 
+## Where the dirt ends the land rises. Nothing to hit: it takes your speed and turns you back.
+func _plough(delta: float, low: float, high: float) -> void:
+	scraping = false
+	wall_impact = 0.0
+	position.x = clampf(position.x, low, high)
+	var back := 0.03 if position.x <= low else -0.03
+	if heading * back < 0.0:
+		heading = move_toward(heading, back, 2.2 * delta)
+		side_velocity = 0.0
+	if speed > DIRT_SPEED * 0.6:
+		speed = maxf(DIRT_SPEED * 0.6, speed - PLOUGH_DRAG * delta)
+
+
 func _hit_kerb(delta: float) -> void:
 	var low := wall_left + model.size.x / 2.0
 	var high := wall_right - model.size.x / 2.0
 	var touching := position.x <= low or position.x >= high
+	if touching and open_land and position.x - low < 0.01 or touching and open_land and high - position.x < 0.01:
+		_plough(delta, low, high)
+		return
 	wall_impact = absf(side_velocity) if touching and not scraping else 0.0
 	scraping = touching
 	if scraping:
