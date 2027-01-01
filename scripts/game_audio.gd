@@ -102,7 +102,7 @@ func save_settings() -> void:
 
 
 func update(delta: float, car: PlayerCar, state: Game.State) -> void:
-	var driving := state == Game.State.DRIVING or state == Game.State.FINISHED
+	var driving := state == Game.State.DRIVING or state == Game.State.FINISHED or state == Game.State.REPLAY
 	var pushing := clampf(inverse_lerp(Music.SLOW, Music.FAST, car.speed) + car.boost * 0.3, 0.0, 1.0)
 	music.update(delta, pushing if driving else 0.9 if state == Game.State.READY else 0.0,
 		state == Game.State.PAUSED or state == Game.State.CRASHED or (driving and car.stun > 0.4))      # A hard blow dulls the ears.
@@ -197,8 +197,9 @@ func play_pass(side: float, gap: float, closing: float) -> void:
 	play("whoosh", linear_to_db(strength) - 2.0, clampf(0.75 + closing * 0.008, 0.8, 1.4), side)
 
 
-func near_miss(side: float) -> void:
-	play("near_miss", -9.0)
+## Every near miss of a combo sounds a little higher.
+func near_miss(side: float, combo := 1) -> void:
+	play("near_miss", -9.0, 1.0 + 0.045 * mini(combo - 1, 16))
 	if _rng.randf() < 0.35:
 		play("horn", -13.0, _rng.randf_range(0.82, 1.0), side)
 

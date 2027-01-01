@@ -4,8 +4,13 @@ Race real Indonesian roads at up to 480 km/h, from the driver's seat, past the r
 Made with Godot 4.8 and Blender 5.3.
 
 - **Time attack:** drive every map against the ghost of your own fastest run. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are fixed times.
-- **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. All cars and maps are free there, without upgrades, and nothing counts for your own progress.
+- **Combos:** near misses within five seconds of each other multiply, up to x5: more nitro and more money. A hard crash ends the combo.
+- **Ghosts of friends:** K on the map screen writes your ghost to a small file with your name. Send it to a friend, who puts it in the folder `ghosts` next to the game and chooses it with G.
+- **Time and weather:** T on the map screen changes any map to morning, sunrise, midday, late afternoon, sunset, night, rain or a stormy night.
+- **Replay:** after a finish, watch the drive again from beside the road, with the traffic that was there. C changes the camera.
+- **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. All cars and maps are free there, without upgrades, and nothing counts for your own progress. One race, best of 3 or best of 5, and optional extra nitro for whoever is far behind.
 - **Hills:** the real height of the land along each route, plus flyovers and rolling hills, up to 12% steep. Climbing costs speed, a crest makes the car light and a dip presses it down.
+- **Streets with character:** penjor and shrines in Bali, Malioboro lamps and becak in Yogyakarta, lanterns in Semarang, ondel-ondel in Jakarta, tea and fruit stalls in Puncak, and more.
 - **Landmarks:** one on every map, at its real size: Tugu Pahlawan, the ferris wheel of Batu, Lawang Sewu, Garuda Wisnu Kencana, the Prambanan temples, the Suramadu bridge, the Christ Blessing statue of Manado, Monas and the Atta'awun mosque. Some stand closer to the road than in reality, so you can see them.
 - **Maps:** nine (Surabaya, Malang, Semarang, Bali, Yogyakarta, Suramadu, Manado, Jakarta and Puncak) of about five to six minutes. Finish one to open the next.
 - **Garage:** seven cars that drive differently, and upgrades for engine, tyres, nitro and brakes.
@@ -55,7 +60,7 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `scripts/career.gd`: starting money and what everything pays
 - `scripts/scenery.gd`: time of day and weather per map
 - `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, the driver and everything that moves in there
-- `scripts/ghost.gd`: recording and playing back your fastest drive; `scripts/race.gd` and `racer.gd`: the ghost or the other player on the road
+- `scripts/replay.gd`: the replay and its cameras; `scripts/ghost.gd`: recording, sharing and playing back your fastest drive; `scripts/race.gd` and `racer.gd`: the ghost or the other player on the road
 - `scripts/split_screen.gd`: two players; `scripts/seat.gd`: the controls of one of them
 - `scripts/player_car.gd`: engine, brakes, tyre and steering model
 - `scripts/traffic.gd`: how much traffic (`spacing`), how fast each lane goes (`LANE_SPEED`) and how drivers behave (`TEMPER`); `traffic` in `data/maps.json` makes one map busier
@@ -72,7 +77,7 @@ Add an entry to `data/maps.json` with a start and end coordinate and a theme, th
     blender -b --factory-startup -P blender/fetch_height.py -- <id>  (needs internet)
     blender -b --factory-startup -P blender/city.py -- <id>
 
-It also needs a song (a function in `blender/music.py` and its name in `SONGS` in `scripts/music.gd`), a landmark in `blender/landmarks.py` and a picture (`tests/make_map_pictures.gd`).
+It also needs a song (a function in `blender/music.py` and its name in `SONGS` in `scripts/music.gd`), things along the street and trees (`street` and `trees` in `data/maps.json`, models in `blender/local.py`), a landmark in `blender/landmarks.py` and a picture (`tests/make_map_pictures.gd`).
 
 Real: route shape, building footprints, streets, rivers, place names. Guessed: most building heights, all colours and roofs, and the road width.
 Not real: bends are sharper than on the road, S-bends are added on long straights, and the hills are steeper than in reality: flat cities get rolling hills that are not there.
@@ -82,6 +87,7 @@ Not real: bends are sharper than on the road, S-bends are added on long straight
     blender -b --factory-startup -P blender/cockpit.py
     blender -b --factory-startup -P blender/landmarks.py
     blender -b --factory-startup -P blender/props.py
+    blender -b --factory-startup -P blender/local.py
     blender -b --factory-startup -P blender/textures.py
     blender -b --factory-startup -P blender/town_textures.py
     blender -b --factory-startup -P blender/sounds.py

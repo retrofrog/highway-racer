@@ -6,3 +6,4 @@ my_music/*
 !my_music/READ_ME.txt
 !my_music/.gdignore
 __pycache__/
+ghosts/

@@ -21,14 +21,23 @@ const THEMES := {
 	"kabut": {"top": Color(0.44, 0.50, 0.55), "middle": Color(0.60, 0.65, 0.68), "horizon": Color(0.72, 0.75, 0.76), "glow": Color(0.3, 0.3, 0.3),
 		"sun": Vector2(-55, -20), "light": Color(0.86, 0.92, 1.0), "energy": 0.65, "fog": Color(0.68, 0.72, 0.74), "haze": 0.0048, "wet": 1.0, "clouds": 0.95,
 		"cloud_dark": Color(0.46, 0.50, 0.54), "cloud_light": Color(0.70, 0.73, 0.75), "windows": 1.0, "lamps": 0.7, "beams": 4.0, "disc": 0.0, "rain": true},
+	"badai": {"top": Color(0.012, 0.014, 0.024), "middle": Color(0.030, 0.034, 0.050), "horizon": Color(0.11, 0.095, 0.10), "glow": Color(0.05, 0.06, 0.09),
+		"sun": Vector2(-50, 130), "light": Color(0.50, 0.60, 0.95), "energy": 0.24, "fog": Color(0.070, 0.072, 0.090), "haze": 0.0039, "wet": 1.0, "clouds": 0.95,
+		"cloud_dark": Color(0.02, 0.02, 0.03), "cloud_light": Color(0.10, 0.09, 0.11), "windows": 1.5, "lamps": 2.8, "beams": 15.0, "stars": 0.0, "disc": 0.0, "ambient": Color(0.44, 0.47, 0.62), "rain": true},
 }
 
 var _rain: CPUParticles3D
 var _beams: Array[SpotLight3D] = []
 
 
-func apply(info: Dictionary, highway: Highway, environment: Environment, sun: DirectionalLight3D, player: PlayerCar) -> void:
-	var look: Dictionary = THEMES[info.theme]
+## The next one in the list; `way` is 1 or -1.
+static func next_theme(theme: String, way := 1) -> String:
+	var names := THEMES.keys()
+	return names[posmod(names.find(theme) + way, names.size())]
+
+
+func apply(theme: String, highway: Highway, environment: Environment, sun: DirectionalLight3D, player: PlayerCar) -> void:
+	var look: Dictionary = THEMES[theme]
 	environment.sky.process_mode = Sky.PROCESS_MODE_QUALITY      # Reflections change at once with the map.
 	var sky: ShaderMaterial = environment.sky.sky_material
 	sky.set_shader_parameter("top_color", look.top)

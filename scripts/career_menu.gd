@@ -8,7 +8,7 @@ signal start_map(id: String)
 signal show_map(id: String)            # Preview behind the menu.
 signal show_car(id: String)
 
-const WEATHER := {"sore": "LATE AFTERNOON", "pagi": "MISTY MORNING", "fajar": "SUNRISE", "siang": "MIDDAY SUN", "senja": "SUNSET", "malam": "NIGHT", "kabut": "RAIN AND FOG"}
+const WEATHER := {"sore": "LATE AFTERNOON", "pagi": "MISTY MORNING", "fajar": "SUNRISE", "siang": "MIDDAY SUN", "senja": "SUNSET", "malam": "NIGHT", "kabut": "RAIN AND FOG", "badai": "STORMY NIGHT"}
 
 const TILE_GAP := 9
 
@@ -18,6 +18,10 @@ var _page: Control
 var _card: Control                     # The part that changes with what you look at.
 var _money: PanelContainer
 var _view := ""
+var rival: Ghost                       # A friend's ghost to race against, or null for your own.
+var _friends: Array[Ghost] = []
+var _back_to: Control                  # What was chosen before that.
+var _naming: LineEdit                  # Open while you type your name for a ghost to send.
 var _looking := ""                     # Car or map being looked at.
 
 
@@ -56,7 +60,24 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if is_open and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+	if not is_open:
+		return
+	if _naming:
+		if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.is_action_pressed("pause")):
+			_stop_naming()
+			get_viewport().set_input_as_handled()
+		elif event is InputEventJoypadButton and event.is_action_pressed("ui_accept"):
+			_share(_naming.text)
+			get_viewport().set_input_as_handled()
+		return
+	if _view == "maps" and not event.is_echo():
+		if event.is_action_pressed("pick_sky"):
+			_next_sky()
+		elif event.is_action_pressed("pick_rival"):
+			_next_rival()
+		elif event.is_action_pressed("pick_extra"):
+			_ask_name()
+	if (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -216,6 +237,95 @@ func _look_at_map(id: String) -> void:
 	show_map.emit(id)
 
 
+func _next_sky() -> void:
+	career.choose_sky(_looking, Scenery.next_theme(career.sky_of(_looking)))
+	UI.sound("click", -16.0)
+	_draw_map_card()
+	show_map.emit(_looking)
+
+
+## Your own ghost, then those of friends.
+func _next_rival() -> void:
+	if _friends.is_empty():
+		_tell("PUT GHOST FILES FROM FRIENDS IN THE FOLDER \"GHOSTS\" NEXT TO THE GAME")
+		DirAccess.make_dir_recursive_absolute(Ghost.shared_folder())
+		return
+	var i := _friends.find(rival) + 1
+	rival = _friends[i] if i < _friends.size() else null
+	UI.sound("click", -16.0)
+	_draw_map_card()
+
+
+func _ask_name() -> void:
+	if Ghost.load_for(_looking, Maps.length_of(_looking)) == null:
+		_tell("FINISH THIS MAP FIRST, THEN YOU CAN SEND YOUR GHOST")
+		return
+	_naming = LineEdit.new()
+	_naming.text = career.player_name
+	_naming.placeholder_text = "YOUR NAME, THEN ENTER"
+	_naming.max_length = 12
+	_naming.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_naming.add_theme_font_override("font", UI.font(true))
+	_naming.add_theme_font_size_override("font_size", 34)
+	_naming.add_theme_stylebox_override("normal", UI.box(UI.INK))
+	_naming.add_theme_stylebox_override("focus", UI.box(Color(UI.SIGN, 0.35)))
+	UI.place(_naming, Control.PRESET_CENTER, Rect2(-240, -120, 480, 64))
+	_naming.z_index = 5
+	_page.add_child(_naming)
+	_back_to = get_viewport().gui_get_focus_owner()
+	_naming.grab_focus.call_deferred()
+	_naming.text_submitted.connect(_share)
+
+
+func _stop_naming() -> void:
+	_naming.queue_free()
+	_naming = null
+	if is_instance_valid(_back_to):
+		_back_to.grab_focus()
+
+
+## Writes the file and shows it in the Explorer, so it can be dragged into a chat.
+func _share(name_: String) -> void:
+	_stop_naming()
+	career.player_name = Ghost._clean(name_)
+	career.save()
+	var ghost := Ghost.load_for(_looking, Maps.length_of(_looking))
+	var path := ghost.share(career.player_name) if ghost else ""
+	if path == "":
+		_tell("COULD NOT WRITE THE FILE")
+		return
+	UI.sound("select", -12.0)
+	_tell("SEND THIS FILE TO A FRIEND:  " + path.get_file())
+	if DisplayServer.get_name() != "headless" and Ghost.own_folder == "":
+		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(path))
+
+
+func _tell(what: String) -> void:
+	var note := UI.chip(what, 21, UI.SIGN, UI.INK, true)
+	UI.place(note, Control.PRESET_CENTER_TOP, Rect2(0, 428, 0, 30))
+	note.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_page.add_child(note)
+	var fade := note.create_tween()
+	fade.tween_interval(3.5)
+	fade.tween_property(note, "modulate:a", 0.0, 0.4)
+	fade.tween_callback(note.queue_free)
+
+
+## A chip with its key in front, which can also be clicked.
+func _choice(key: String, content: String, back: Color, color: Color, action: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	for part: PanelContainer in [UI.key_chip("%s", key, 15, UI.PAPER, UI.INK), UI.chip(content, 19, back, color)]:
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		part.mouse_filter = Control.MOUSE_FILTER_STOP
+		part.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		part.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				action.call())
+		row.add_child(part)
+	return row
+
+
 func _draw_map_card() -> void:
 	var info := Maps.find(_looking)
 	var card := _new_card()
@@ -233,16 +343,28 @@ func _draw_map_card() -> void:
 	card.add_child(tags)
 	tags.add_child(UI.chip("%.1f KM" % (Maps.length_of(info.id) / 1000.0), 19))
 	tags.add_child(UI.chip("CLIMBS %d M" % roundi(Route.new(info.id).climb), 19))
-	tags.add_child(UI.chip(WEATHER[info.theme], 19))
 	tags.add_child(UI.chip("TRAFFIC  " + "I".repeat(clampi(roundi((info.traffic - 0.85) * 16.0) + 2, 1, 5)), 19))
-	var ghost := Ghost.load_for(info.id, Maps.length_of(info.id))
-	tags.add_child(UI.chip("GHOST  %s" % Scores.clock(ghost.time) if ghost else "NO GHOST YET", 19, UI.NITRO if ghost else Color(UI.INK, 0.88), UI.INK if ghost else UI.PAPER))
-	var sight := UI.text("LANDMARK   %s" % info.landmark.name, 20, UI.SIGN, true)
-	UI.place(sight, Control.PRESET_TOP_LEFT, Rect2(62, 408, 500, 26))
-	card.add_child(sight)
+	tags.add_child(UI.chip(info.landmark.name, 19, UI.SIGN, UI.INK))
+	_friends = Ghost.friends(info.id, Maps.length_of(info.id))
+	if rival and rival.map != info.id:
+		rival = null
+	elif rival:
+		var same := _friends.filter(func(one: Ghost) -> bool: return one.who == rival.who and one.time == rival.time)
+		rival = same[0] if not same.is_empty() else null
+	var ghost := rival if rival else Ghost.load_for(info.id, Maps.length_of(info.id))
+	var picks := HBoxContainer.new()
+	picks.add_theme_constant_override("separation", 14)
+	UI.place(picks, Control.PRESET_TOP_LEFT, Rect2(60, 308, 700, 36))
+	card.add_child(picks)
+	picks.add_child(_choice("T", WEATHER[career.sky_of(info.id)], UI.INK, UI.PAPER, _next_sky))
+	var rival_name := "NO GHOST YET" if ghost == null else "%s  %s" % ["MY GHOST" if ghost.who == "" else ghost.who, Scores.clock(ghost.time)]
+	if not _friends.is_empty():
+		rival_name += "   %d / %d" % [_friends.find(rival) + 2, _friends.size() + 1]
+	picks.add_child(_choice("G", rival_name, UI.INK if ghost == null else Race.FRIEND_PAINT if rival else UI.NITRO, UI.PAPER if ghost == null else UI.INK, _next_rival))
+	picks.add_child(_choice("K", "SEND MY GHOST", UI.INK, UI.PAPER, _ask_name))
 	var goals := VBoxContainer.new()
 	goals.add_theme_constant_override("separation", 3)
-	UI.place(goals, Control.PRESET_TOP_LEFT, Rect2(62, 320, 330, 120))
+	UI.place(goals, Control.PRESET_TOP_LEFT, Rect2(62, 352, 330, 90))
 	card.add_child(goals)
 	for medal in [3, 2, 1]:
 		var row := HBoxContainer.new()

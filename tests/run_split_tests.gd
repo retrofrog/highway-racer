@@ -93,6 +93,15 @@ func _test_joining() -> void:
 	_key(KEY_ENTER)
 	_key(KEY_ENTER, false)
 	_check("the keyboard can take the place", split.seats[1] and split.seats[1].device == Seat.KEYBOARD)
+	_key(KEY_G)
+	_key(KEY_G, false)
+	_tap(1, JOY_BUTTON_RIGHT_SHOULDER)
+	_key(KEY_T)
+	_key(KEY_T, false)
+	_check("rounds, help and weather can be chosen", split.best_of == 5 and not split.catch_up and split.sky_of(split.map_id) != Maps.find(split.map_id).theme)
+	split.best_of = 3
+	split.catch_up = true
+	split.skies = {}
 	_key(KEY_W)
 	_key(KEY_A)
 	_check("keyboard and gamepad do not mix", split.seats[1].strength("accelerate") == 1.0 and split.seats[1].steering(STEP) < 0.0 and split.seats[0].strength("accelerate") == 0.0 and split.seats[0].steering(STEP) == 0.0)
@@ -180,6 +189,13 @@ func _test_shared_world() -> void:
 			for b in range(a + 1, cars.size()):
 				var reach: Vector3 = (cars[a].model.size + cars[b].model.size) / 2.0
 				overlaps += int(absf(cars[a].position.x - cars[b].position.x) < reach.x and absf(cars[a].road_position - cars[b].road_position) < reach.z)
+	var tank := two.player.nitro
+	two.player.nitro = 0.2
+	split.games[0].distance += 800.0
+	split._help(1.0)
+	split.games[0].distance -= 800.0
+	_check("whoever is far behind gets nitro", two.player.nitro > 0.25, "%.2f" % two.player.nitro)
+	two.player.nitro = tank
 	_check("they really came apart", widest > 1000.0, "%.0f m, now %.0f m, %d vehicles" % [widest, one.distance - two.distance, _cars(one).size()])
 	# After crawling along the road ahead is thinner for a while, also for a single player.
 	_check("there is always traffic in front of both", least.min() >= 2 and sum.min() > 9.0, "at least %d and %d, on average %.0f and %.0f" % (least + sum))
@@ -232,6 +248,7 @@ func _test_race(map: String, apart: bool) -> void:
 	_check("both finish %s" % map, split.phase == SplitScreen.Phase.RESULT and one.state == Game.State.FINISHED and two.state == Game.State.FINISHED, text)
 	_check("the places fit the times", one.place != two.place and (one.place < two.place) == (one.time < two.time) and order[one.place - 1].who == "PLAYER 1", "places %d and %d" % [one.place, two.place])
 	_check("nothing was paid, unlocked or recorded", one.career.times.is_empty() and two.career.times.is_empty() and not DirAccess.dir_exists_absolute(Ghost.folder()))
+	_check("the round is counted once", split.wins[0] + split.wins[1] == 1 and (split.wins[0] == 1) == (one.place == 1))
 	split.start()
 	_drive(300)
 	_check("they can race again", split.phase == SplitScreen.Phase.RACE and one.distance > 50.0 and two.distance > 50.0 and one.crashes < 5)

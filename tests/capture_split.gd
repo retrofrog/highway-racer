@@ -52,6 +52,14 @@ func _run() -> void:
 		await _drive(10)
 	await create_timer(0.9).timeout
 	await _save("result")
+	for map: String in ["semarang", "yogyakarta", "surabaya", "puncak"]:
+		split.open_pick()
+		split.map_id = map
+		split.start()
+		await _drive(200)
+		var from := Time.get_ticks_usec()
+		await _drive(200)
+		print("FPS %s: %.0f" % [map, 200.0e6 / (Time.get_ticks_usec() - from)])
 	quit()
 
 

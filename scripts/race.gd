@@ -4,17 +4,19 @@ extends RefCounted
 
 const ORDINALS := ["1ST", "2ND"]
 const GHOST_PAINT := Color(0.20, 0.82, 1.0)
+const FRIEND_PAINT := Color(1.0, 0.45, 0.85)
 
 var racers: Array[Racer] = []
-var ghost: Ghost
+var ghost: Ghost                 # The one you are measured against.
 var _traffic: Traffic
 
 
 ## Time attack. A ghost is not part of the traffic: nobody gets out of its way.
-func add_ghost(recording: Ghost, traffic: Traffic) -> void:
-	ghost = recording
+func add_ghost(recording: Ghost, traffic: Traffic, measured := true) -> void:
+	if measured:
+		ghost = recording
 	_traffic = traffic
-	var racer := Racer.create("GHOST", recording.car, UI.NITRO, GHOST_PAINT)
+	var racer := Racer.create("GHOST" if recording.who == "" else recording.who, recording.car, UI.NITRO if recording.who == "" else FRIEND_PAINT, GHOST_PAINT if recording.who == "" else FRIEND_PAINT)
 	racer.ghost = recording
 	racers.append(racer)
 	traffic.add_child(racer)

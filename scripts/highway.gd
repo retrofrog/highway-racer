@@ -22,6 +22,7 @@ const CHUNKS_BEHIND := 3
 const GANTRY_EVERY := 7          # One sign in each set of chunks this long.
 const FIELD_STRIP := 9           # Where those two are in the list of strips.
 const SHARP := 7.0               # Degrees per chunk that get warning signs.
+const STREET_SIZE := {"Penjor": 1.2, "Lanterns": 1.7, "JogjaLamp": 1.6, "Flags": 1.5, "OndelOndel": 1.6, "TeaRow": 1.0}
 const TREES := ["TreeRound", "TreeRound", "TreePalm", "TreeRound"]
 const BOARDS := ["HATI-HATI\nDI JALAN", "ISTIRAHAT\nBILA LELAH", "PASANG\nIKLAN DI SINI", "UTAMAKAN\nKESELAMATAN", "KOPI PANAS\n24 JAM"]
 const DARK_TEXT := Color(0.06, 0.08, 0.20)
@@ -77,6 +78,7 @@ static func lane_x(lane: int) -> float:
 func _ready() -> void:
 	_rng.seed = 7
 	_props = _meshes_of("res://models/props.glb")
+	_props.merge(_meshes_of("res://models/local.glb"))
 	_city_look = _city_materials()
 	for key: String in _city_look:
 		_city_look[key].resource_name = key       # The city models are shared: whoever loads them next finds these in them.
@@ -407,6 +409,10 @@ func _build_chunk(slot: int) -> Chunk:
 	# A few street trees everywhere, and more in the open fields.
 	for x: float in [WALL_LEFT - 1.9, OTHER_SIDE + EDGE + 1.9]:
 		_prop(chunk, "TreeRound", Vector3(x, 0.1, _rng.randf_range(-8, 14)), _rng.randf() * TAU, _rng.randf_range(0.55, 0.8), "street")
+	# What only this city has, on both pavements. The front is turned to the road.
+	for z: float in [12.0, -8.0]:
+		_prop(chunk, "Bush", Vector3(WALL_LEFT - 1.2, 0.15, z), PI / 3.0, 1.0, "local")
+		_prop(chunk, "Bush", Vector3(OTHER_SIDE + EDGE + 1.3, 0.15, z - 9.0), -PI / 3.0, 1.0, "local")
 	for i in 7:
 		var side := -1.0 if i % 2 else 1.0
 		var x := _rng.randf_range(18, 72) if side < 0.0 else _rng.randf_range(32, 92)
@@ -448,8 +454,19 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 	var open: bool = _density[number] < 3 and not at_sea
 	for prop in chunk.props:
 		var at: Vector3 = prop.at
+		var turn_it: Basis = prop.basis
 		match prop.use:
-			"field": prop.node.visible = open
+			"field":
+				prop.node.visible = open
+				if prop.tree >= 0:
+					prop.node.mesh = _props[map.trees[posmod(number + prop.tree, map.trees.size())]]
+			"local":
+				var thing: String = map.street[posmod(number * 4 + [12.0, 3.0, -8.0, -17.0].find(at.z), map.street.size())]
+				prop.node.visible = thing != "" and not at_sea and number > 0
+				if thing != "":
+					prop.node.mesh = _props[thing]
+					# A little larger than life, because you pass them at 200 km/h.
+					turn_it = Basis(Vector3.UP, -signf(at.x) * (PI / 2.0 if thing in ["Penjor", "TeaRow"] else PI / 3.0)).scaled(Vector3.ONE * STREET_SIZE.get(thing, 1.25))
 			"street": prop.node.visible = not open and not at_sea and (number + int(at.z)) % 3 == 0
 			"board": prop.node.visible = open
 			"chevron":
@@ -461,7 +478,7 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 				prop.node.visible = absf(worst) >= SHARP
 				prop.node.mesh = _props.ChevronRight if worst > 0.0 else _props.ChevronLeft
 				at.x = WALL_LEFT - 0.7 if worst > 0.0 else WALL_RIGHT + 0.9
-		_put(prop.node, index, at, prop.basis)
+		_put(prop.node, index, at, turn_it)
 	if chunk.board:
 		(chunk.board.get_child(0) as Label3D).text = BOARDS[posmod(index / GANTRY_EVERY, BOARDS.size())]
 	if chunk.gantry:
@@ -555,7 +572,7 @@ func _text(parent: Node3D, at: Vector3, color: Color, pixel := 0.0085) -> Label3
 
 func _prop(chunk: Chunk, prop: String, at: Vector3, turn: float, grow: float, use: String) -> MeshInstance3D:
 	var node := _add_mesh(chunk.root, _props[prop])
-	chunk.props.append({"node": node, "at": at, "basis": Basis(Vector3.UP, turn).scaled(Vector3.ONE * grow), "use": use})
+	chunk.props.append({"node": node, "at": at, "basis": Basis(Vector3.UP, turn).scaled(Vector3.ONE * grow), "use": use, "tree": chunk.props.size() if prop in TREES else -1})
 	return node
 
 

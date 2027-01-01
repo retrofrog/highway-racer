@@ -19,6 +19,7 @@ var _crash: Label
 var _board: Board
 var _names: Names
 var _retry: PanelContainer
+var _combo: Combo
 
 
 func _ready() -> void:
@@ -65,6 +66,9 @@ func _ready() -> void:
 	UI.place(_dial, Control.PRESET_BOTTOM_RIGHT, Rect2(-392, -196, 372, 176))
 	add_child(_dial)
 
+	_combo = Combo.new()
+	UI.place(_combo, Control.PRESET_BOTTOM_RIGHT, Rect2(-372, -262, 340, 58))
+	add_child(_combo)
 	_bend = BendSign.new()
 	UI.place(_bend, Control.PRESET_CENTER_TOP, Rect2(-100, 160, 200, 56))
 	add_child(_bend)
@@ -168,6 +172,18 @@ func show_crash(on: bool, can_retry := true) -> void:
 	_retry.visible = on and can_retry
 
 
+## `left`: share of the time to the next near miss that remains.
+func show_combo(count: int, level: int, left: float) -> void:
+	_combo.visible = count > 1
+	if count > _combo.count:
+		_combo.pop = 1.0
+	_combo.count = count
+	_combo.level = level
+	_combo.left = left
+	if _combo.visible:
+		_combo.queue_redraw()
+
+
 func show_near_miss(gap: float) -> void:
 	show_popup("SO CLOSE!" if gap < 0.35 else "NEAR MISS", UI.NITRO, 0.55)
 
@@ -231,6 +247,30 @@ class Dial extends Control:
 			_slab(Rect2(12 + i * piece, 146, piece - 4.0, 15), Color(UI.PAPER, 0.14))
 			if full > 0.02:
 				_slab(Rect2(12 + i * piece, 146, (piece - 4.0) * full, 15), paint)
+
+
+## Near misses in a row: what they multiply, how many, and how long you have for the next one.
+class Combo extends Control:
+	const COLORS := [UI.PAPER, UI.PAPER, UI.NITRO, UI.GREEN, UI.SIGN, UI.RED]
+	var count := 0
+	var level := 1
+	var left := 0.0
+	var pop := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		pop = move_toward(pop, 0.0, 0.08)
+		var color: Color = COLORS[mini(level, 5)]
+		var tall := 46 + int(14.0 * pop)
+		draw_string_outline(UI.font(true), Vector2(0, 42), "x%d" % level, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, 10, Color(UI.INK, 0.9))
+		draw_string(UI.font(true), Vector2(0, 42), "x%d" % level, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, color)
+		var words := "%d NEAR MISSES" % count
+		draw_string_outline(UI.font(true), Vector2(86, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, 8, Color(UI.INK, 0.9))
+		draw_string(UI.font(true), Vector2(86, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, UI.PAPER)
+		draw_rect(Rect2(86, 42, 220, 7), Color(UI.INK, 0.7))
+		draw_rect(Rect2(86, 42, 220 * left, 7), color)
 
 
 ## Both players in order, with how far the other one is from you.

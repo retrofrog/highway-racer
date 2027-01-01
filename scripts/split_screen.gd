@@ -17,6 +17,9 @@ const HUD_WIDTH := 800.0          # Each half is laid out as if it were this wid
 const LENS := 1.12                # The halves are higher than wide, so they look up, down and aside a little further.
 const MAP_WAIT := 0.35            # A map is loaded when you stop going through the list.
 const RESULT_WAIT := 2.4
+const CATCH_UP_FROM := 120.0      # Metres behind before the help starts...
+const CATCH_UP_FULL := 600.0      # ...and where it is strongest.
+const CATCH_UP_NITRO := 0.06      # Share of a tank per second.
 
 var phase := Phase.PICK
 var games: Array[Game] = []
@@ -24,6 +27,11 @@ var seats: Array = [null, null]   # Seat of each player, or null while nobody ha
 var ready_: Array[bool] = [false, false]
 var cars: Array[String] = ["sport", "sport"]
 var map_id := ""
+var skies := {}                   # Time of day and weather chosen here, per map.
+var best_of := 3
+var catch_up := true             # Whoever is far behind gets more nitro.
+var wins: Array[int] = [0, 0]
+var _won := false                 # This round has been counted.
 var manual := false              # Tests set this and call simulate() themselves.
 var _views: Array[SubViewport] = []
 var _pictures: Array[TextureRect] = []
@@ -143,6 +151,15 @@ func join(i: int, device: int) -> void:
 	games[i].camera.seat = seats[i]
 
 
+func sky_of(id: String) -> String:
+	return skies.get(id, Maps.find(id).theme)
+
+
+## Rounds won, your own first.
+func score_for(i: int) -> String:
+	return "%d - %d" % [wins[i], wins[1 - i]]
+
+
 func _seat_of(event: InputEvent) -> int:
 	for i in 2:
 		if seats[i] and seats[i].owns(event):
@@ -178,8 +195,18 @@ func _pick_input(event: InputEvent) -> void:
 		ready_[i] = true
 		UI.sound("select", -10.0)
 		if ready_[0] and ready_[1]:
-			start()
+			new_match()
 			return
+	elif event.is_action_pressed("pick_sky"):
+		skies[map_id] = Scenery.next_theme(sky_of(map_id))
+		_map_wait = MAP_WAIT
+		UI.sound("click", -16.0)
+	elif event.is_action_pressed("pick_rival"):
+		best_of = {1: 3, 3: 5, 5: 1}[best_of]
+		UI.sound("click", -16.0)
+	elif event.is_action_pressed("pick_extra"):
+		catch_up = not catch_up
+		UI.sound("click", -16.0)
 	elif go in ["steer_left", "steer_right"]:
 		cars[i] = Cars.ORDER[posmod(Cars.ORDER.find(cars[i]) + (1 if go == "steer_right" else -1), Cars.ORDER.size())]
 		_show_car(i)
@@ -285,7 +312,7 @@ func _hint(key: String, meaning: String) -> Control:
 ## The map belongs to both, so it stands on the line between them.
 func _draw_map() -> void:
 	var info := Maps.find(map_id)
-	var back := UI.plate(Rect2(-200, -196, 400, 168), Control.PRESET_CENTER_BOTTOM, 0.94)
+	var back := UI.plate(Rect2(-215, -272, 430, 250), Control.PRESET_CENTER_BOTTOM, 0.94)
 	_pick.add_child(back)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
@@ -294,13 +321,25 @@ func _draw_map() -> void:
 	column.add_child(UI.text("MAP  %d / %d" % [Maps.all().find(info) + 1, Maps.all().size()], 17, UI.DIM))
 	column.add_child(UI.text(info.name, 46, UI.SIGN, true))
 	column.add_child(UI.text(info.route, 19, UI.PAPER))
-	column.add_child(UI.text("%.1f KM     %s" % [Maps.length_of(info.id) / 1000.0, CareerMenu.WEATHER[info.theme]], 17, UI.DIM))
+	column.add_child(UI.text("%.1f KM     %s" % [Maps.length_of(info.id) / 1000.0, CareerMenu.WEATHER[sky_of(info.id)]], 17, UI.DIM))
+	for line: Array in [["T", "Time and weather"], ["G", "One race" if best_of == 1 else "Best of %d" % best_of], ["K", "Catch-up nitro: %s" % ("on" if catch_up else "off")]]:
+		var keys: Array[String] = []
+		for seat: Seat in seats:
+			if seat and not seat.key_name(line[0]) in keys:
+				keys.append(seat.key_name(line[0]))
+		column.add_child(_hint(" / ".join(keys) if not keys.is_empty() else line[0], line[1]))
 
 
 # ---------------------------------------------------------------- racing
 
+func new_match() -> void:
+	wins = [0, 0]
+	start()
+
+
 func start() -> void:
 	phase = Phase.RACE
+	_won = false
 	_menu.close()
 	if _pick:
 		_pick.queue_free()
@@ -345,8 +384,17 @@ func _process(delta: float) -> void:
 			simulate(delta / steps, inputs[0], inputs[1])
 
 
+func _help(delta: float) -> void:
+	for i in 2:
+		var behind := games[1 - i].distance - games[i].distance
+		if behind > CATCH_UP_FROM and games[i].state == Game.State.DRIVING:
+			games[i].player.add_nitro(delta * CATCH_UP_NITRO * clampf(inverse_lerp(CATCH_UP_FROM, CATCH_UP_FULL, behind), 0.0, 1.0))
+
+
 ## One step for both. Each input is [accelerate, brake, steer, nitro].
 func simulate(delta: float, one: Array, two: Array) -> void:
+	if catch_up:
+		_help(delta)
 	games[0].simulate(delta, one[0], one[1], one[2], one[3])
 	games[1].simulate(delta, two[0], two[1], two[2], two[3])
 	games[1].traffic.give_back()
@@ -364,12 +412,18 @@ func _show_result() -> void:
 	phase = Phase.RESULT
 	_quiet()
 	var first := 0 if games[0].place < games[1].place else 1
+	if not _won:
+		wins[first] += 1
+		_won = true
+	var over := wins[first] > best_of / 2
 	var rows := []
+	if best_of > 1:
+		rows.append(["BEST OF %d" % best_of, "%d - %d" % [wins[0], wins[1]], UI.SIGN])
 	for i: int in [first, 1 - first]:
 		var game := games[i]
 		rows.append([NAMES[i], "%s    %s" % [Race.ORDINALS[game.place - 1], Scores.clock(game.time)], TINTS[i]])
-		rows.append(["        %d near misses, %d crashes" % [game.near_misses, game.crashes], ""])
-	_menu.open("%s WINS" % NAMES[first], games[0].highway.map.route, rows, [["Race again", start], ["Change cars or map", open_pick], ["Main menu", leave]], UI.SIGN)
+		rows.append(["        %d near misses, best combo %d, %d crashes" % [game.near_misses, game.best_combo, game.crashes], ""])
+	_menu.open("%s WINS%s" % [NAMES[first], "" if best_of == 1 else " THE MATCH" if over else " THE ROUND"], games[0].highway.map.route, rows, [["New match" if best_of > 1 else "Race again", new_match] if over else ["Next round", start], ["Change cars or map", open_pick], ["Main menu", leave]], UI.SIGN)
 	_menu.show_standings(standings())
 
 

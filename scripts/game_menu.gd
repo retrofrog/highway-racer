@@ -107,6 +107,15 @@ func show_standings(order: Array[Dictionary]) -> void:
 	UI.enter(back, Vector2(40, 0), 0.25)
 
 
+## Only a small sign and what the keys do, over the replay.
+func open_replay(title: String) -> void:
+	_new_page(0.0)
+	var sign_ := UI.chip(title, 30, UI.RED, UI.PAPER, true)
+	sign_.position = Vector2(40, 30)
+	_page.add_child(sign_)
+	_page.add_child(UI.footer([["C", "Next camera"], ["ESC", "Stop"]]))
+
+
 func close() -> void:
 	visible = false
 

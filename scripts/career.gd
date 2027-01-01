@@ -14,6 +14,8 @@ var money := START_MONEY
 var car := "sedan"
 var map := "surabaya"
 var garage := {"sedan": {}}      # Owned cars and their upgrade levels.
+var sky := {}                    # Time of day and weather you chose for a map.
+var player_name := ""            # On ghosts you send to friends.
 var times := {}                  # Best time per map in seconds. Present once finished.
 
 
@@ -26,6 +28,8 @@ func _init() -> void:
 	map = file.get_value("career", "map", "surabaya")
 	garage = file.get_value("career", "garage", {"sedan": {}})
 	times = file.get_value("career", "times", {})
+	sky = file.get_value("career", "sky", {})
+	player_name = str(file.get_value("career", "player_name", ""))
 	if not garage.has(car) or not Cars.LIST.has(car):
 		car = "sedan"
 	if not is_open(map):
@@ -34,7 +38,7 @@ func _init() -> void:
 
 func save() -> void:
 	var file := ConfigFile.new()
-	for key: String in ["money", "car", "map", "garage", "times"]:
+	for key: String in ["money", "car", "map", "garage", "times", "sky", "player_name"]:
 		file.set_value("career", key, get(key))
 	var error := file.save(path)
 	if error != OK:
@@ -87,6 +91,15 @@ func is_open(id: String) -> bool:
 			return before == "" or times.has(before) or times.has(id)
 		before = info.id
 	return false
+
+
+func sky_of(id: String) -> String:
+	return sky.get(id, "") if Scenery.THEMES.has(sky.get(id, "")) else Maps.find(id).theme
+
+
+func choose_sky(id: String, theme: String) -> void:
+	sky[id] = theme
+	save()
 
 
 func choose_map(id: String) -> void:

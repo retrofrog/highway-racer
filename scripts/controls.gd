@@ -3,8 +3,8 @@ class_name Controls
 
 ## What the hints at the bottom of a screen say on a gamepad, by what they say on a keyboard.
 const XBOX := {"W S": "RT LT", "A D": "LEFT STICK", "SHIFT": "X", "H": "B", "C": "BACK", "RMB": "RIGHT STICK", "ESC": "START",
-	"ENTER": "A", "ARROWS": "D-PAD", "< >": "D-PAD", "BACK": "B", "R  /  ENTER": "A", "M": ""}
-const PLAYSTATION := {"RT LT": "R2 L2", "X": "SQUARE", "B": "CIRCLE", "BACK": "SHARE", "START": "OPTIONS", "A": "CROSS"}
+	"ENTER": "A", "ARROWS": "D-PAD", "< >": "D-PAD", "BACK": "B", "R  /  ENTER": "A", "M": "", "T": "X", "G": "Y", "K": "RB"}
+const PLAYSTATION := {"RT LT": "R2 L2", "X": "SQUARE", "B": "CIRCLE", "BACK": "SHARE", "START": "OPTIONS", "A": "CROSS", "Y": "TRIANGLE", "RB": "R1"}
 
 static var pad_used := false        # The last thing touched was a gamepad.
 static var pad := 0                 # Its number.
@@ -133,6 +133,9 @@ static func register() -> void:
 	_action("horn", [KEY_H, KEY_F], [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK])
 	_action("view", [KEY_C], [JOY_BUTTON_BACK])
 	_action("full_screen", [KEY_F11], [])
+	_action("pick_sky", [KEY_T], [JOY_BUTTON_X])
+	_action("pick_rival", [KEY_G], [JOY_BUTTON_Y])
+	_action("pick_extra", [KEY_K], [JOY_BUTTON_RIGHT_SHOULDER])
 	_action("next_song", [KEY_N], [JOY_BUTTON_RIGHT_STICK])
 	_action("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
 	# Godot leaves A and B out of its menu actions, and binds the rest to the first gamepad only.

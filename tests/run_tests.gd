@@ -70,6 +70,10 @@ func _run() -> void:
 			_test_map(group.get_slice("-", 1), group.get_slice("-", 2), group.get_slice("-", 3))
 	if "traffic" in groups:
 		_test_ghost()
+		_test_friends()
+		_test_combo()
+		_test_sky()
+		_test_replay()
 		_test_hills()
 		_test_traffic_behaves()
 	if "bot" in groups:
@@ -863,6 +867,142 @@ func _drive_short(finish: float, pace: float, seen: Array[Vector3]) -> void:
 		if game.time < 7.5:
 			seen.append(Vector3(game.time, game.distance, game.player.position.x))
 		game.simulate(STEP, 0.5, 0.0, game.player.steer_for(2.5 * sin(game.time)))
+
+
+## Ghosts as files: what you send and what you get.
+func _test_friends() -> void:
+	Ghost.own_folder = "user://test_ghosts_%d" % OS.get_process_id()
+	var folder := Ghost.own_folder
+	game.load_map("surabaya")
+	var finish := game.highway.route.finish()
+	game.rival = null
+	game.new_round(Game.Mode.JOURNEY)
+	_drive_short(finish, 50.0, [] as Array[Vector3])
+	var mine := Ghost.load_for("surabaya", finish)
+	_check("there is nobody else at first", Ghost.friends("surabaya", finish).is_empty())
+	var path := mine.share("Budi!! _x")
+	_check("a ghost to send is a small file with a name", FileAccess.file_exists(path) and path.get_file().begins_with("BUDI") and FileAccess.open(path, FileAccess.READ).get_length() < 100000, path.get_file())
+	DirAccess.copy_absolute(path, folder.path_join("from_budi.ghost"))
+	var friends := Ghost.friends("surabaya", finish)
+	_check("a friend puts it in the folder and sees it", friends.size() == 1 and friends[0].who == "BUDI X" and is_equal_approx(friends[0].time, mine.time), friends[0].who if friends else "")
+	_check("it only shows on its own map", Ghost.friends("bali", Maps.length_of("bali")).is_empty())
+	# Files come from other people: none of these may get in, or stop the game.
+	var bad := 0
+	var good := {"version": 1, "map": "surabaya", "car": "gt", "time": mine.time, "length": mine.length, "samples": mine.samples, "who": "X"}
+	var wrong := PackedFloat32Array(mine.samples)
+	wrong[7] = NAN
+	var far := PackedFloat32Array(mine.samples)
+	far[6] = 400.0
+	for change: Dictionary in [{"version": 9}, {"map": 5}, {"car": "tank"}, {"time": -1.0}, {"time": 1.0e9}, {"time": NAN}, {"length": "x"}, {"samples": PackedFloat32Array()}, {"samples": wrong}, {"samples": far}, {"samples": "no"}]:
+		var file := FileAccess.open_compressed(folder.path_join("bad%d.ghost" % bad), FileAccess.WRITE)
+		file.store_var(good.merged(change, true))
+		file.close()
+		bad += 1
+	FileAccess.open(folder.path_join("text.ghost"), FileAccess.WRITE).store_string("this is not a ghost at all, but it is long enough")
+	_check("broken files are left out", Ghost.friends("surabaya", finish).size() == 1, "%d bad files" % (bad + 1))
+	# Racing against a friend.
+	game.rival = friends[0]
+	game.new_round(Game.Mode.JOURNEY)
+	_check("the friend and your own ghost drive along", game.race.racers.size() == 2 and game.race.ghost == friends[0] and game.race.racers[0].who == "BUDI X" and game.race.racers[1].who == "GHOST")
+	_drive_short(finish, 60.0, [] as Array[Vector3])
+	_check("beating a friend shows in the result", game._paid.behind < 0.0 and game.state == Game.State.FINISHED)
+	game.rival = null
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	for file in DirAccess.get_files_at(folder.path_join("send_these")):
+		DirAccess.remove_absolute(folder.path_join("send_these").path_join(file))
+	DirAccess.remove_absolute(folder.path_join("send_these"))
+	DirAccess.remove_absolute(folder)
+	Ghost.own_folder = ""
+	Ghost.forget_all()
+	game.career.times = {}
+
+
+func _test_combo() -> void:
+	_start(3, false)
+	var car := TrafficVehicle.new()
+	car.position.x = 2.0
+	var levels: Array[int] = []
+	for i in 15:
+		game._overtook({"vehicle": car, "gap": 0.2, "closing": 30.0})
+		levels.append(game.multiplier())
+	_check("near misses in a row multiply", levels == ([1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5] as Array[int]) and game.near_points == levels.reduce(func(a: int, b: int) -> int: return a + b) and game.near_misses == 15, str(levels))
+	for i in 240:
+		game.simulate(STEP, 0.2, 0, 0)
+	_check("a combo lasts a few seconds", game.combo == 15)
+	for i in 70:
+		game.simulate(STEP, 0.2, 0, 0)
+	_check("and ends without a new near miss", game.combo == 0 and game.best_combo == 15 and not game.hud._combo.visible)
+	game._overtook({"vehicle": car, "gap": 0.2, "closing": 30.0})
+	game._smash(null, 1.0, 30.0, true)
+	_check("a hard crash ends it at once", game.combo == 0)
+	car.free()
+
+
+func _test_sky() -> void:
+	game.load_map("bali")
+	var seen := {}
+	for i in Scenery.THEMES.size():
+		game.career.choose_sky("bali", Scenery.next_theme(game.career.sky_of("bali")))
+		game.load_map("bali")
+		seen[game.career.sky_of("bali")] = true
+		if not CareerMenu.WEATHER.has(game.career.sky_of("bali")) or game.audio.raining != Scenery.THEMES[game.career.sky_of("bali")].get("rain", false):
+			seen.clear()
+	_check("every map can have every time and weather", seen.size() == Scenery.THEMES.size() and game.career.sky_of("bali") == "siang")
+	game.career.sky = {"bali": "nonsense"}
+	_check("an unknown one falls back to that of the map", game.career.sky_of("bali") == "siang")
+	game.career.sky = {}
+	var missing := []
+	for info: Dictionary in Maps.all():
+		for thing: String in info.street + info.trees:
+			if thing != "" and not game.highway._props.has(thing):
+				missing.append(thing)
+	_check("every city has its own things beside the road", missing.is_empty(), str(missing))
+
+
+func _test_replay() -> void:
+	game.load_map("surabaya")
+	game.new_round(Game.Mode.JOURNEY)
+	var seen: Array[Vector3] = []
+	var cars := 0
+	for i in 600:
+		var plan := game.traffic.best_line(game.distance, game.player)
+		game.simulate(STEP, 1.0 if game.player.speed < plan.y else 0.0, 1.0 if game.player.speed > plan.y else 0.0, game.player.steer_for(plan.x))
+		if i % 60 == 30:
+			seen.append(Vector3(game.time, game.distance, game.player.position.x))
+	cars = game.traffic.vehicles.size()
+	var end := game.highway.route.finish()
+	game._final_distance = end
+	game.state = Game.State.FINISHED
+	game._paid = {"medal": 0, "reward": 0, "behind": 0.0, "ghost": 0, "clean": 0, "near": 0, "opened": ""}
+	game.career.times["surabaya"] = 300.0
+	game._start_replay()
+	_check("the replay starts", game.state == Game.State.REPLAY and game.menu.visible)
+	var off := 0.0
+	var most := 0
+	var k := 0
+	var steps := 0
+	while game.state == Game.State.REPLAY and steps < 1000:
+		game._play_replay(STEP)
+		steps += 1
+		most = maxi(most, game.traffic.vehicles.size())
+		if k < seen.size() and game._replay._now >= seen[k].x:
+			off = maxf(off, Vector2(game.distance - seen[k].y, game.player.position.x - seen[k].z).length())
+			k += 1
+		if not game.camera.position.is_finite() or game.camera.position.y < game.highway.frame_at(game.distance).origin.y - 30.0:
+			off = INF
+	_check("it shows the same drive", off < 3.0 and k >= seen.size() - 1, "at most %.1f m off" % off)
+	_check("with the same traffic", most > 8 and most <= cars + 25, "%d vehicles" % most)
+	_check("and ends at the result", game.state == Game.State.FINISHED and game.distance == end and game._replay._twins.is_empty())
+	game.new_round(Game.Mode.JOURNEY)
+	var closest := INF
+	for i in OncomingTraffic.COUNT:
+		for j in i:
+			if game.oncoming._x[i] == game.oncoming._x[j]:
+				closest = minf(closest, absf(game.oncoming._at[i] - game.oncoming._at[j]))
+	_check("oncoming cars do not stand in each other after a restart", closest > 9.0, "%.0f m apart" % closest)
+	_check("then you can drive again", game.state == Game.State.DRIVING and game.traffic.vehicles.size() > 5)
+	game.career.times = {}
 
 
 func _test_hills() -> void:

@@ -6,7 +6,7 @@ extends Node3D
 ##   Endless: one life on the chosen map, as far as you can. The route starts over after its end.
 ## Both pay money for new cars and upgrades; see Career.
 
-enum State { READY, DRIVING, PAUSED, CRASHED, FINISHED }
+enum State { READY, DRIVING, PAUSED, CRASHED, FINISHED, REPLAY }
 enum Mode { JOURNEY, ENDLESS }
 
 const NEAR_MISS_GAP := 0.9        # Metres between the two cars.
@@ -18,6 +18,9 @@ const HARD_SWERVE := 8.0          # Swerving into the side of a vehicle this fas
 const HARD_WALL := 6.0            # Speed straight into the kerb or median...
 const WALL_SPEED := 22.0          # ...while driving at least this fast (80 km/h).
 const BIKE_SLOWDOWN := 0.72       # Speed kept after hitting a motorbike.
+## Near misses in a row. Each must follow within this many seconds; a hard crash ends it.
+const COMBO_TIME := 5.0
+const COMBO_STEPS := [1, 3, 6, 10, 15]     # Near misses needed for x1, x2, x3, x4 and x5.
 const LOOK_AHEAD := 32.0          # Metres; where the camera looks in bends.
 const MENU_SPEED := 14.0
 
@@ -26,6 +29,13 @@ var mode := Mode.JOURNEY
 var distance := 0.0
 var time := 0.0
 var near_misses := 0
+var combo := 0
+var combo_left := 0.0
+var best_combo := 0
+var near_points := 0             # Near misses, each times its multiplier. This is what they pay for.
+var rival: Ghost                 # A friend's ghost chosen in the menu, or null for your own.
+var _replay: Replay
+var _sky := ""
 var bikes_hit := 0
 var race := Race.new()
 var place := 1                   # In split screen, 1 is first.
@@ -113,14 +123,17 @@ func _rumble(light: float, heavy: float, seconds: float) -> void:
 ## Loads a map with its weather. Does nothing if it is already there.
 func load_map(id: String) -> void:
 	var info := Maps.find(id)
-	if highway.map.id != id or hud.route() != highway.route:
+	var sky := split.sky_of(id) if split else career.sky_of(id)
+	if highway.map.id != id or hud.route() != highway.route or sky != _sky:
 		highway.load_map(info)
 		hud.setup(highway.route)
-		scenery.apply(info, highway, $Environment.environment, $Sun, player)
+		_sky = sky
+		scenery.apply(sky, highway, $Environment.environment, $Sun, player)
 		traffic.level = info.traffic
 		traffic.route = highway.route
-		audio.raining = Scenery.THEMES[info.theme].get("rain", false)
+		audio.raining = Scenery.THEMES[sky].get("rain", false)
 	distance = 0.0
+	oncoming.spread(0.0)
 	_place_world()
 	oncoming.update(0.0, distance, highway)
 
@@ -172,6 +185,7 @@ func _open_career(maps: bool) -> void:
 
 func _start_map(id: String) -> void:
 	career.choose_map(id)
+	rival = career_menu.rival
 	career_menu.is_open = false
 	career_menu.visible = false
 	load_map(id)
@@ -195,6 +209,9 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 	mode = new_mode
 	time = 0.0
 	near_misses = 0
+	near_points = 0
+	best_combo = 0
+	_end_combo()
 	bikes_hit = 0
 	rubs = 0
 	crashes = 0
@@ -205,6 +222,7 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 	race.clear()
 	place = 1
 	_recording = null
+	_replay = null
 	countdown = 0.0
 	lives = LIVES
 	_seen_landmark = false
@@ -217,7 +235,12 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 		_recording.car = career.car
 		_recording.length = highway.route.finish()
 		var fastest := Ghost.load_for(highway.map.id, highway.route.finish())
-		if fastest:
+		_replay = Replay.new()
+		if rival and rival.map == highway.map.id:
+			race.add_ghost(rival, traffic)
+			if fastest:
+				race.add_ghost(fastest, traffic, false)
+		elif fastest:
 			race.add_ghost(fastest, traffic)
 		countdown = 0.0 if manual else 3.2
 	hud.show_racers(race.racers)
@@ -236,6 +259,7 @@ func _start_from(at: float) -> void:
 	if split:
 		player.position.x = Highway.lane_x(number * 2)              # Side by side.
 	traffic.reset(at)
+	oncoming.spread(at)
 	_place_world()
 	camera.snap_to(player, _road_ahead())
 	state = State.DRIVING
@@ -285,6 +309,13 @@ func _on_pad(device: int, connected: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if state == State.REPLAY:
+		if event.is_action_pressed("view"):
+			_replay.next_shot()
+		elif event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+			_end_replay()
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("mute"):
 		audio.toggle_mute()
 		sound_menu.sync_mute()
@@ -328,6 +359,8 @@ func _process(delta: float) -> void:
 func _advance(delta: float) -> void:
 	if state == State.READY:
 		_cruise(delta)
+	elif state == State.REPLAY:
+		_play_replay(delta)
 	elif state != State.PAUSED:
 		var steps := ceili(delta * 70.0)
 		var wheel := Controls.steering(delta)
@@ -362,6 +395,10 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 	_place_world()
 	var overtakes := traffic.take_overtakes(player)
 	if state == State.DRIVING:
+		if combo > 0:
+			combo_left -= delta
+			if combo_left <= 0.0:
+				_end_combo()
 		time += delta if countdown <= 0.0 else 0.0
 		var hit := traffic.find_hit(player) if player.ghost <= 0.0 else null
 		if hit:
@@ -405,12 +442,13 @@ func _race_on(delta: float) -> void:
 			_show_song()
 	if _recording and state == State.DRIVING and countdown <= 0.0:
 		_recording.record(time, distance, player)
+		_replay.record(time, distance, player, traffic)
 	race.follow(time + _end_time * float(state == State.FINISHED), player, distance)
 	if race.ghost:
-		var ghost := race.racers[0]
-		if countdown > 0.0:                                       # It rolls to the start beside you.
-			ghost.road_position = distance
-			ghost.position.z = 0.0
+		if countdown > 0.0:                                       # They roll to the start beside you.
+			for ghost in race.racers:
+				ghost.road_position = distance
+				ghost.position.z = 0.0
 	if split and state == State.DRIVING:
 		place = race.place_of_player(distance)
 
@@ -437,7 +475,8 @@ func _place_world() -> void:
 	highway.scroll_to(distance)
 	traffic.show_on(highway)
 	if race.ghost:
-		traffic.show_one(race.racers[0], highway)
+		for ghost in race.racers:
+			traffic.show_one(ghost, highway)
 	# Turn everything to the real compass bearing, so the sun stays in the west.
 	world.rotation.y = -deg_to_rad(highway.route.bearing_at(distance))
 
@@ -450,11 +489,12 @@ func _update_hud() -> void:
 	var shown := distance if state == State.DRIVING or state == State.PAUSED else _final_distance
 	var facts := []
 	if mode == Mode.JOURNEY:
-		facts = ["%s   %.1f KM LEFT" % [highway.map.name, maxf(highway.route.finish() - shown, 0.0) / 1000.0], Scores.clock(time), "%s / 2" % Race.ORDINALS[place - 1] if split else "NO GHOST YET" if race.ghost == null else "GHOST  " + difference(behind_ghost()), "" if split else _next_medal()]
+		facts = ["%s   %.1f KM LEFT" % [split.score_for(number) if split and split.best_of > 1 else highway.map.name, maxf(highway.route.finish() - shown, 0.0) / 1000.0], Scores.clock(time), "%s / 2" % Race.ORDINALS[place - 1] if split else "NO GHOST YET" if race.ghost == null else ("GHOST  " if race.ghost.who == "" else race.ghost.who + "  ") + difference(behind_ghost()), "" if split else _next_medal()]
 	else:
 		facts = ["ENDLESS   %s" % Scores.clock(time), "%.2f KM" % (shown / 1000.0), "BEST  %.2f KM" % (scores.endless_distance / 1000.0), "LIVES  %d" % lives]
 	hud.show_drive(player, facts, shown)
 	hud.show_standings(race.standings(shown, time if state == State.FINISHED else 0.0) if not race.racers.is_empty() else [], shown, camera, split != null)
+	hud.show_combo(combo, multiplier(), combo_left / COMBO_TIME)
 	hud.show_lead(0.0 if split or mode != Mode.JOURNEY else behind_ghost())
 	player.cockpit.update_screen(get_process_delta_time(), highway.route, shown, highway.route.checkpoints[highway.route.checkpoint_before(fposmod(shown, highway.route.length))].name)
 
@@ -499,16 +539,19 @@ func _check_progress() -> void:
 			hud.show_popup("YOU WIN!" if place == 1 else "FINISH!  2ND", UI.GREEN if place == 1 else UI.PAPER, 3.0)
 			return
 		var beaten := race.ghost != null and time < race.ghost.time
-		_paid = career.finish(highway.map.id, time, crashes, near_misses, beaten)
+		var fastest := Ghost.load_for(highway.map.id, highway.route.finish())
+		var faster := fastest == null or time < fastest.time
+		# Only your own ghost pays, because it gets faster every time.
+		_paid = career.finish(highway.map.id, time, crashes, near_points, faster and fastest != null)
 		_paid.behind = time - race.ghost.time if race.ghost else 0.0
 		_record = _paid.record
 		_recording.record(INF, distance, player)
 		_recording.time = time
-		if beaten or race.ghost == null:
+		if faster:
 			_recording.save()
 		_recording = null
 		audio.play("medal" if _paid.medal > 0 else "finish", -7.0)
-		hud.show_popup("YOU BEAT YOUR GHOST!" if beaten else "FINISH!", UI.NITRO if beaten else UI.MEDALS[_paid.medal], 3.0)
+		hud.show_popup("YOU BEAT %s!" % ("YOUR GHOST" if race.ghost.who == "" else race.ghost.who) if beaten else "FINISH!", UI.NITRO if beaten else UI.MEDALS[_paid.medal], 3.0)
 	else:
 		audio.play("checkpoint", -10.0)
 		var gap := behind_ghost()
@@ -523,10 +566,31 @@ func _overtook(overtake: Dictionary) -> void:
 	if gap < NEAR_MISS_GAP and closing > NEAR_MISS_CLOSING:
 		near_misses += 1
 		# The closer the pass, the bigger the refill: 16% to 30% of the tank.
-		player.add_nitro(0.16 + 0.14 * clampf(1.0 - gap / NEAR_MISS_GAP, 0.0, 1.0))
-		hud.show_near_miss(gap)
-		audio.near_miss(side)
+		combo += 1
+		combo_left = COMBO_TIME
+		best_combo = maxi(best_combo, combo)
+		near_points += multiplier()
+		# A combo fills the tank faster, up to twice as fast.
+		player.add_nitro((0.16 + 0.14 * clampf(1.0 - gap / NEAR_MISS_GAP, 0.0, 1.0)) * (0.75 + 0.25 * multiplier()))
+		if combo in COMBO_STEPS and combo > 1:
+			hud.show_popup("COMBO x%d" % multiplier(), UI.SIGN, 0.8)
+		else:
+			hud.show_near_miss(gap)
+		audio.near_miss(side, combo)
 		_rumble(0.45, 0.0, 0.09)
+
+
+func multiplier() -> int:
+	var level := 1
+	for i in COMBO_STEPS.size():
+		if combo >= COMBO_STEPS[i]:
+			level = i + 1
+	return level
+
+
+func _end_combo() -> void:
+	combo = 0
+	combo_left = 0.0
 
 
 ## Decides what a contact with traffic does: motorbikes only slow you down, soft touches bounce, hard hits end the run.
@@ -583,6 +647,7 @@ func _touch_wall() -> void:
 ## In endless mode it costs one of three lives. `hit` is null when it was the wall.
 func _smash(hit: TrafficVehicle, side: float, impact: float, flank: bool) -> void:
 	crashes += 1
+	_end_combo()
 	if mode == Mode.ENDLESS:
 		lives -= 1
 		if lives <= 0:
@@ -609,7 +674,7 @@ func _crash(hit: TrafficVehicle, impact: float) -> void:
 	state = State.CRASHED
 	_final_distance = distance
 	_record = scores.add_endless(distance, near_misses)
-	_paid = {"total": career.endless(distance, near_misses)}
+	_paid = {"total": career.endless(distance, near_points)}
 	if hit:
 		hit.wrecked = true
 		hit.speed = (hit.speed + player.speed) / 2.0
@@ -630,21 +695,60 @@ func _show_result() -> void:
 	if state == State.FINISHED:
 		var rows := [["TIME", Scores.clock(time), UI.PAPER], ["BEST", Scores.clock(career.times[highway.map.id]), UI.GREEN if _record else UI.DIM], ["PRIZE" if _paid.medal == 0 else "PRIZE FOR %s" % Maps.MEDALS[_paid.medal], Cars.money(_paid.reward)]]
 		if _paid.behind != 0.0:
-			rows.insert(2, ["GHOST", difference(_paid.behind), UI.GREEN if _paid.behind < 0.0 else UI.RED])
+			rows.insert(2, ["GHOST" if race.ghost.who == "" else race.ghost.who, difference(_paid.behind), UI.GREEN if _paid.behind < 0.0 else UI.RED])
 		if _paid.ghost > 0:
 			rows.append(["GHOST BEATEN", "+ " + Cars.money(_paid.ghost), UI.NITRO])
 		if _paid.clean > 0:
 			rows.append(["NO CRASHES", "+ " + Cars.money(_paid.clean), UI.GREEN])
 		if _paid.near > 0:
-			rows.append(["%d NEAR MISSES" % near_misses, "+ " + Cars.money(_paid.near), UI.NITRO])
+			rows.append(["%d NEAR MISSES, BEST COMBO %d" % [near_misses, best_combo], "+ " + Cars.money(_paid.near), UI.NITRO])
 		rows.append(["YOU HAVE", Cars.money(career.money), UI.SIGN])
 		if _paid.opened != "":
 			rows.append(["NEW ROAD OPEN:  %s" % _paid.opened])
 		var title: String = Maps.MEDALS[_paid.medal] if _paid.medal > 0 else "FINISHED"
-		menu.open(title, highway.map.route, rows, [["Drive again", _retry], ["Maps", _leave_to.bind(true)], ["Garage", _leave_to.bind(false)], to_menu], UI.MEDALS[_paid.medal])
+		menu.open(title, highway.map.route, rows, [["Drive again", _retry], ["Replay", _start_replay], ["Maps", _leave_to.bind(true)], ["Garage", _leave_to.bind(false)], to_menu], UI.MEDALS[_paid.medal])
 	else:
 		menu.open("NEW RECORD" if _record else "CRASHED", highway.map.route, [["DISTANCE", "%.2f km" % (_final_distance / 1000.0)], ["BEST", "%.2f km" % (scores.endless_distance / 1000.0), UI.GREEN if _record else UI.DIM],
-			["%d NEAR MISSES" % near_misses, "", UI.PAPER], ["EARNED", Cars.money(_paid.total), UI.SIGN]], [["Try again", _retry], to_menu], UI.SIGN if _record else UI.PAPER)
+			["%d NEAR MISSES, BEST COMBO %d" % [near_misses, best_combo], "", UI.PAPER], ["EARNED", Cars.money(_paid.total), UI.SIGN]], [["Try again", _retry], to_menu], UI.SIGN if _record else UI.PAPER)
+
+
+## Shows the drive again from beside the road. The ghosts drive along.
+func _start_replay() -> void:
+	if _replay == null or _replay.length() < 1.0:
+		return
+	state = State.REPLAY
+	_replay.start(traffic)
+	oncoming.spread(0.0)
+	player.show_from(false, true)
+	player.model.set_fade(0.0)
+	camera._was = -1
+	menu.open_replay("REPLAY     %s     %s" % [highway.map.name, Scores.clock(time)])
+
+
+func _play_replay(delta: float) -> void:
+	player.grade = highway.route.grade_at(distance)
+	var at := _replay.play(delta, player, traffic)
+	if at < 0.0:
+		_end_replay()
+		return
+	distance = at
+	race.follow(_replay._now, player, distance)
+	oncoming.update(delta, distance, highway)
+	_place_world()
+	_replay.film(delta, camera, player, highway, distance)
+
+
+func _end_replay() -> void:
+	traffic.clear()
+	_replay._twins.clear()
+	state = State.FINISHED
+	distance = _final_distance
+	player.speed = 0.0
+	player.boost = 0.0
+	player._flames.show_boost(0.0)
+	_place_world()
+	camera.snap_to(player, _road_ahead())
+	_show_result()
 
 
 ## Leaves a run. Giving up still pays for the part driven.
@@ -653,7 +757,7 @@ func _leave() -> void:
 		career.give_up(highway.map.id, distance / highway.route.finish())
 	elif mode == Mode.ENDLESS and state == State.PAUSED:
 		scores.add_endless(distance, near_misses)
-		career.endless(distance, near_misses)
+		career.endless(distance, near_points)
 	show_main_menu()
 
 

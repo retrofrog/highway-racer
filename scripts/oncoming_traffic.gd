@@ -24,6 +24,12 @@ func _ready() -> void:
 		_at.append(i * 15.0 + _rng.randf_range(-6.0, 6.0))
 
 
+## After a jump along the road: spread out again, or they would all come back in one place.
+func spread(distance: float) -> void:
+	for i in COUNT:
+		_at[i] = distance - 90.0 + 780.0 * (i + _rng.randf_range(0.0, 0.5)) / COUNT
+
+
 func update(delta: float, distance: float, highway: Highway) -> void:
 	for i in COUNT:
 		_at[i] -= _speed[i] * delta
