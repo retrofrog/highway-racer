@@ -3,6 +3,15 @@
 Race through traffic at up to 380 km/h, from the driver's seat, on fourteen highways made to race on.
 Made with Godot 4.8 and Blender 5.3.
 
+**[Download for Windows](https://github.com/retrofrog/highway-racer/releases/latest)**
+
+| | |
+|---|---|
+| ![Sakura Valley from the driver's seat](docs/screenshots/sakura_seat.jpg) | ![Red Canyon](docs/screenshots/canyon.jpg) |
+| ![Racing against the traffic](docs/screenshots/wrong_way.jpg) | ![Alpine Run](docs/screenshots/alpine.jpg) |
+| ![Lavender Fields in the angkot](docs/screenshots/lavender.jpg) | ![Volcano Isle](docs/screenshots/volcano.jpg) |
+| ![Midnight Run](docs/screenshots/night.jpg) | ![Through the dirt](docs/screenshots/dirt.jpg) |
+
 - **Time attack:** drive every map against the ghost of your own fastest run with the same car. Every car has its own ghost, so it is always a fair race. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are times that suit each road.
 - **Combos:** near misses within five seconds of each other multiply, up to x5: more nitro. A hard crash ends the combo.
 - **Ghosts of friends:** K on the map screen writes your ghost to a small file with your name. Send it to a friend, who puts it in the folder `ghosts` next to the game and chooses it with G.
