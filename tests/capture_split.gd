@@ -21,7 +21,7 @@ func _run() -> void:
 	split = load("res://scenes/split.tscn").instantiate()
 	split.manual = true
 	root.add_child(split)
-	split.map_id = "yogyakarta"
+	split.map_id = "savanna"
 	split.join(0, Seat.KEYBOARD)
 	split.open_pick()
 	await _save("pick_one")
@@ -52,7 +52,7 @@ func _run() -> void:
 		await _drive(10)
 	await create_timer(0.9).timeout
 	await _save("result")
-	for map: String in ["semarang", "yogyakarta", "surabaya", "bandung"]:
+	for map: String in ["snow", "savanna", "sakura", "alpine"]:
 		split.open_pick()
 		split.map_id = map
 		split.start()

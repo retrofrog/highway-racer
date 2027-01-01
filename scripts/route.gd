@@ -1,7 +1,7 @@
 class_name Route
 extends RefCounted
-## One of the roads in data/maps.json, made from OpenStreetMap by blender/route.py: its exact line, its lanes, its width
-## and its heights. Past the end it starts over, for endless mode.
+## One of the roads in data/maps.json, designed by blender/make_track.py: its exact line, its lanes and its heights.
+## Past the end it starts over, for endless mode.
 ##
 ## Bends are stored as the sharpness at every 10 m and change evenly in between. Everything else is stored per chunk of
 ## 40 m. x runs across the road, right is positive, measured from the line of the map: the middle of our side on a road
@@ -24,11 +24,10 @@ var grades: Array[float] = []         # Slope at the start of each chunk, metres
 var climb := 0.0                      # Metres climbed in all.
 var level := 0.0                      # Height of the start above the sea, in metres.
 var length := 0.0
-var sea := Vector2.ZERO               # Part of the route on a bridge over the sea, from and to in metres.
 var shape := PackedVector2Array()     # The route seen from above, north up, for the map.
 var lines: Array[PackedFloat32Array] = []    # The six lines across the road (see Line) at the start of each chunk.
 var lanes: Array[PackedInt32Array] = []      # Kind, our lanes, oncoming lanes and flags of each chunk.
-var openings: Array[PackedFloat32Array] = [] # Side streets: metres into the chunk and half width, left and right.
+
 var room := PackedVector2Array()      # How far the land reaches on the left and right of every node, before it meets the road again.
 var lift := PackedFloat32Array()     # How high the road is above the land beside it, at the start of each chunk.
 var peaks: Array = []                # Mountains: name, metres east, south and up from the start, and radius.
@@ -40,7 +39,7 @@ var _corner := PackedFloat32Array()   # How fast ordinary drivers are at each no
 var _tables := {}                     # Travel times of oncoming traffic, by speed.
 
 
-func _init(map := "surabaya") -> void:
+func _init(map := "sakura") -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/route.json" % map))
 	var bearing: float = data.start_bearing
 	for degrees: float in data.bends:
@@ -65,14 +64,12 @@ func _init(map := "surabaya") -> void:
 		_heights.append(_heights[i] + _climb(slope_of(i), CHUNK))
 		lines.append(PackedFloat32Array(data.lines[i]))
 		lanes.append(PackedInt32Array(data.lanes[i]))
-		openings.append(PackedFloat32Array(data.openings[i]))
 	lift = PackedFloat32Array(data.lift)
 	peaks = data.peaks
 	for pair: Array in data.room:
 		room.append(Vector2(pair[0], pair[1]))
 	climb = data.get("climb", 0.0)
 	level = data.get("level", 0.0)
-	sea = Vector2(data.sea[0], data.sea[1])
 	for point: Dictionary in data.checkpoints:
 		checkpoints.append(point)
 	_find_corner_speeds()
@@ -219,12 +216,12 @@ static func _angle(curve: Vector2, along: float) -> float:
 
 # ---------------------------------------------------------------- how fast others drive here
 
-## Ordinary drivers take a bend with 0.42 g and brake for it in time.
+## Ordinary drivers take a bend with 0.85 g and brake for it in time.
 func _find_corner_speeds() -> void:
 	var size := bends.size()
 	_corner.resize(size)
 	for i in size:
-		_corner[i] = minf(70.0, sqrt(4.2 / maxf(absf(bends[i]), 0.00001)))
+		_corner[i] = minf(70.0, sqrt(8.5 / maxf(absf(bends[i]), 0.00001)))
 	for pass_ in 2:
 		for i in range(size - 1, -1, -1):
 			_corner[i] = minf(_corner[i], sqrt(_corner[(i + 1) % size] ** 2 + 2.0 * 2.6 * NODE))
@@ -256,7 +253,7 @@ func travel_times(cruise: float) -> PackedFloat32Array:
 	var speed := PackedFloat32Array()
 	speed.resize(size + 1)
 	for i in size + 1:
-		speed[i] = minf(cruise, sqrt(4.2 / maxf(absf(bends[i % size]), 0.00001)))
+		speed[i] = minf(cruise, sqrt(8.5 / maxf(absf(bends[i % size]), 0.00001)))
 	for i in range(1, size + 1):
 		speed[i] = minf(speed[i], sqrt(speed[i - 1] ** 2 + 2.0 * 2.4 * NODE))         # Braking before the bend...
 	for i in range(size - 1, -1, -1):

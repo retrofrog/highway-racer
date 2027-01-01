@@ -11,7 +11,6 @@ instance uniform vec3 right_from = vec3(7.0, 17.0, 19.0);
 instance uniform vec3 left_to = vec3(-8.0, -5.0, 5.0);
 instance uniform vec3 right_to = vec3(7.0, 17.0, 19.0);
 instance uniform vec4 road_info = vec4(3.0, 3.0, 2.0, 1.0);   // Our lanes, oncoming lanes, kind, parts that are there.
-instance uniform vec4 gaps = vec4(0.0);           // Side streets: metres along and half width, left and right.
 
 instance uniform vec4 room_left = vec4(112.0);     // How far the land may reach at 0, 10, 20 and 30 m.
 instance uniform vec4 room_right = vec4(112.0);
@@ -62,12 +61,6 @@ float across(vec4 belongs, inout vec3 vertex) {
 	if (((int(road_info.w + 0.5) >> piece) & 1) == 0) {
 		vertex = vec3(0.0, -4.0, 0.0);
 		return 0.0;
-	}
-	// Kerbs, pavements and fences stop where a side street comes in.
-	bool left = piece == 3 || piece == 5;
-	bool right = piece == 4 || piece == 6;
-	if ((left && abs(u - gaps.x) < gaps.y) || (right && abs(u - gaps.z) < gaps.w)) {
-		vertex.y = -0.12;
 	}
 	// Land stops halfway to the next stretch of road and goes straight down there.
 	float most = between(room_right, room_end.y, u);

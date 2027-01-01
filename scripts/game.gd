@@ -89,7 +89,6 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_pad)
 	scores = Scores.new()
 	career = Career.new()
-	_adopt_old_time()
 	menu.setup(highway.route)
 	career_menu.setup(career)
 	career_menu.closed.connect(show_main_menu)
@@ -133,6 +132,7 @@ func load_map(id: String) -> void:
 		_sky = sky
 		scenery.apply(sky, highway, $Environment.environment, $Sun, player)
 		traffic.level = info.traffic
+		traffic.lorries = info.get("lorries", 0.0)
 		traffic.route = highway.route
 		traffic.oncoming = oncoming
 		TrafficVehicle.road = highway.route
@@ -205,14 +205,6 @@ func _preview_car(id: String) -> void:
 	player.reset()
 
 
-## The best time from before the campaign existed counts for the first map.
-func _adopt_old_time() -> void:
-	if scores.journey_time > 0.0 and career.finished.is_empty():
-		career.finished["surabaya"] = true
-		career.old_times["surabaya"] = scores.journey_time
-		career.save()
-
-
 func new_round(new_mode := Mode.ENDLESS) -> void:
 	mode = new_mode
 	time = 0.0
@@ -255,7 +247,7 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 		countdown = 0.0 if manual else 3.2
 	hud.show_racers(race.racers)
 	if number == 0:
-		audio.music.play_song(highway.map.get("song", highway.map.id))
+		audio.music.play_song(highway.map.id)
 		_show_song()
 	_start_from(0.0)
 	if mode == Mode.JOURNEY:
@@ -547,11 +539,11 @@ func _next_medal() -> String:
 	return ""
 
 
-## Points out the next bend, about two seconds ahead. Red only when nitro has made you too fast to hold it.
+## Points out the next bend, about three seconds ahead. Red when you are too fast to hold it: brake.
 func _show_next_bend() -> void:
 	var sharpest := 0.0
 	if state == State.DRIVING:
-		for metres in range(0, int(player.speed * 2.2) + 20, 10):
+		for metres in range(0, int(player.speed * 3.1) + 20, 10):
 			var curve := highway.route.bend_at(distance + metres)
 			if absf(curve) > absf(sharpest):
 				sharpest = curve
@@ -763,8 +755,6 @@ func _show_result() -> void:
 		if _paid.near > 0:
 			rows.append(["%d NEAR MISSES, BEST COMBO %d" % [near_misses, best_combo], "+ " + Cars.money(_paid.near), UI.NITRO])
 		rows.append(["YOU HAVE", Cars.money(career.money), UI.SIGN])
-		if _paid.opened != "":
-			rows.append(["NEW ROAD OPEN:  %s" % _paid.opened])
 		var title: String = Maps.MEDALS[_paid.medal] if _paid.medal > 0 else "FINISHED"
 		menu.open(title, highway.map.route, rows, [["Drive again", _retry], ["Replay", _start_replay], ["Maps", _leave_to.bind(true)], ["Garage", _leave_to.bind(false)], to_menu], UI.MEDALS[_paid.medal])
 	else:

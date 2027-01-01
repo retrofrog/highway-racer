@@ -1,6 +1,6 @@
 class_name Maps
 extends RefCounted
-## The routes, from data/maps.json. Each is a real road; they open one after another.
+## The highways, from data/maps.json, from easy to hard.
 
 const MEDALS := ["", "BRONZE", "SILVER", "GOLD"]
 const MEDAL_TIME := [0.0, 1.45, 1.18, 1.0]       # Bronze, silver and gold, as a share of "gold" in data/maps.json (seconds).
@@ -15,7 +15,6 @@ static var _roads := {}
 static func all() -> Array:
 	if _list.is_empty():
 		_list = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps.json"))
-		# Where the landmark stands beside the road was measured by blender/route.py from its real place.
 		for info: Dictionary in _list:
 			var road: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/route.json" % info.id))
 			info.landmark.merge(road.get("landmark", {}), true)
@@ -30,9 +29,8 @@ static func find(id: String) -> Dictionary:
 	return all()[0]
 
 
-## The maps of one kind: "highway" (designed to race on) or "toll" (real toll roads).
-static func of_set(kind: String) -> Array:
-	return all().filter(func(info: Dictionary) -> bool: return info.set == kind)
+static func has(id: String) -> bool:
+	return all().any(func(info: Dictionary) -> bool: return info.id == id)
 
 
 ## Changes whenever the road does, so that a ghost of the old one is not used.

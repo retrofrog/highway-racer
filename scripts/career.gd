@@ -12,12 +12,12 @@ static var path := "user://career.cfg"
 
 var money := START_MONEY
 var car := "sedan"
-var map := "surabaya"
+var map := "sakura"
 var garage := {"sedan": {}}      # Owned cars and their upgrade levels.
 var finished := {}               # Maps that were driven to the end, on any version of their road.
 var roads := {}                  # Which version of the road each best time belongs to.
 var old_times := {}              # Best times on roads that have changed since. Kept, but no longer the ones to beat.
-var seen_highways := false       # The map screen shows them first, once.
+
 var sky := {}                    # Time of day and weather you chose for a map.
 var player_name := ""            # On ghosts you send to friends.
 var times := {}                  # Best time per map in seconds. Present once finished.
@@ -29,25 +29,16 @@ func _init() -> void:
 		return
 	money = int(file.get_value("career", "money", START_MONEY))
 	car = file.get_value("career", "car", "sedan")
-	map = file.get_value("career", "map", "surabaya")
+	map = file.get_value("career", "map", "sakura")
 	garage = file.get_value("career", "garage", {"sedan": {}})
 	times = file.get_value("career", "times", {})
 	finished = file.get_value("career", "finished", {})
-	seen_highways = file.get_value("career", "seen_highways", false)
 	roads = file.get_value("career", "roads", {})
 	sky = file.get_value("career", "sky", {})
 	old_times = file.get_value("career", "old_times", {})
-	# Two maps made way for toll roads in other cities.
-	for pair: Array in [["suramadu", "makassar"], ["puncak", "bandung"]]:
-		for list: Dictionary in [times, finished, sky]:
-			if list.has(pair[0]):
-				list[pair[1]] = list[pair[0]]
-				list.erase(pair[0])
-		if map == pair[0]:
-			map = pair[1]
 	for id: String in times.keys():
 		finished[id] = true
-		if roads.get(id) != Maps.road_of(id):
+		if not Maps.has(id) or roads.get(id) != Maps.road_of(id):
 			old_times[id] = times[id]
 			times.erase(id)
 	player_name = str(file.get_value("career", "player_name", ""))
@@ -59,7 +50,7 @@ func _init() -> void:
 
 func save() -> void:
 	var file := ConfigFile.new()
-	for key: String in ["money", "car", "map", "garage", "times", "finished", "roads", "old_times", "seen_highways", "sky", "player_name"]:
+	for key: String in ["money", "car", "map", "garage", "times", "finished", "roads", "old_times", "sky", "player_name"]:
 		file.set_value("career", key, get(key))
 	var error := file.save(path)
 	if error != OK:
@@ -104,16 +95,9 @@ func buy_upgrade(id: String, part: String) -> bool:
 	return true
 
 
-## The designed highways are all open. Of the toll roads the first one is. Finishing a map opens the next one. A finished map stays open, also when a new one is put before it.
+## All roads are open.
 func is_open(id: String) -> bool:
-	var before := ""
-	if Maps.find(id).set == "highway":
-		return true
-	for info: Dictionary in Maps.of_set("toll"):
-		if info.id == id:
-			return before == "" or finished.has(before) or finished.has(id) or times.has(before) or times.has(id)
-		before = info.id
-	return false
+	return Maps.has(id)
 
 
 func sky_of(id: String) -> String:
@@ -139,8 +123,6 @@ func medal(id: String) -> int:
 func finish(id: String, time: float, crashes: int, near_misses: int, beaten := false) -> Dictionary:
 	var info := Maps.find(id)
 	var won := Maps.medal_for(id, time)
-	var after := _next(id)
-	var opens: bool = after != "" and not is_open(after)
 	var pay := {
 		"reward": roundi(info.reward * Maps.MEDAL_PAY[won]),
 		"ghost": roundi(info.reward * Maps.GHOST_PAY) if beaten else 0,
@@ -148,7 +130,6 @@ func finish(id: String, time: float, crashes: int, near_misses: int, beaten := f
 		"near": near_misses * NEAR_MISS_PAY,
 		"medal": won,
 		"record": not times.has(id) or time < times[id],
-		"opened": Maps.find(after).name if opens else "",
 	}
 	pay.total = pay.reward + pay.clean + pay.near + pay.ghost
 	if pay.record:
@@ -173,11 +154,3 @@ func endless(metres: float, near_misses: int) -> int:
 	money += pay
 	save()
 	return pay
-
-
-func _next(id: String) -> String:
-	var list := Maps.of_set(Maps.find(id).set)
-	for i in list.size() - 1:
-		if list[i].id == id:
-			return list[i + 1].id
-	return ""

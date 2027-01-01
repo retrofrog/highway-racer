@@ -172,11 +172,8 @@ func _check_road() -> void:
 
 func _test_route() -> void:
 	var route := game.highway.route
-	# The downloaded line of the toll road itself, from its first to its last point.
-	var line: Array = JSON.parse_string(FileAccess.get_file_as_string("res://blender/osm/surabaya_route.json")).routes[0].geometry.coordinates
-	var real := Vector2((line[-1][0] - line[0][0]) * 111320.0 * cos(deg_to_rad(line[0][1])), (line[0][1] - line[-1][1]) * 110574.0)
-	_check("the finish is where it should be", route.shape[-1].distance_to(real) < 60.0 and absf(route.length - 17920.0) < 100.0, "%.0f m off after %.2f km" % [route.shape[-1].distance_to(real), route.length / 1000.0])
-	_test_true_to_the_map()
+	_check("the route is as long as designed", absf(route.length - 12600.0) < 90.0, "%.2f km" % (route.length / 1000.0))
+	_test_as_designed()
 	var steepest := 0.0
 	for metres in range(0, int(route.length), 5):
 		steepest = maxf(steepest, absf(route.bend_at(metres + 1.0) - route.bend_at(metres)))
@@ -185,7 +182,7 @@ func _test_route() -> void:
 	_check("all road strips exist", game.highway._strips.size() == Highway.Strip.size() and game.highway._strips.all(func(m: ArrayMesh) -> bool: return m.get_surface_count() > 0))
 
 
-## Lanes and widths come from the map too. Every road must have room for its lanes, and no lane may vanish at once.
+## Every road must have room for its lanes.
 func _test_lanes() -> void:
 	var narrow := INF
 	var wide := 0.0
@@ -216,7 +213,7 @@ func _test_lanes() -> void:
 			for side: int in [-1, 1]:
 				var reach: float = road.room[node].x if side < 0 else road.room[node].y
 				var edge := -l[0] if side < 0 else l[5]
-				if reach > 60.0 or reach < edge + 0.5:
+				if reach > 100.0 or reach < edge + 0.5:
 					continue
 				checked += 1
 				var spot := road.pose_at(node * Route.NODE) * Vector3(side * (reach - 0.3), 0, 0)
@@ -231,11 +228,11 @@ func _test_lanes() -> void:
 	_check("there are at least three lanes each way to race on", few == 0, "%d stretches with fewer" % few)
 	_check("lanes are wide enough", narrow > 2.6 and wide < 7.0, "%.1f to %.1f m" % [narrow, wide])
 	_check("every stretch is laid out properly", wrong.is_empty(), str(wrong.slice(0, 6)))
-	_check("lanes are as on the map, or three", counts.size() >= 2, str(counts.keys()))
+	_check("not every road has as many lanes", counts.size() >= 2, str(counts.keys()))
 
 
-## Nothing about the roads is made up: every kilometre you drive lies on the same kilometre of OpenStreetMap.
-func _test_true_to_the_map() -> void:
+## Every kilometre you drive lies on the same kilometre of the map in the menu.
+func _test_as_designed() -> void:
 	for info: Dictionary in Maps.all():
 		var road := Route.new(info.id)
 		var driven := PackedVector2Array([Vector2.ZERO])
@@ -254,7 +251,7 @@ func _test_true_to_the_map() -> void:
 			for k in 26:
 				sum += (driven[from + k] - here).distance_to(road.shape[from + k] - there)
 				count += 1
-		_check("%s follows the real road" % info.name, sum / count < 5.0, "%.1f m off on average" % (sum / count))
+		_check("%s is drawn as it was designed" % info.name, sum / count < 5.0, "%.1f m off on average" % (sum / count))
 
 
 ## Traffic must be drawn on the bent road, not on the straight line used by the game logic.
@@ -283,34 +280,31 @@ func _test_city() -> void:
 		var spot := game.highway._landmark.position
 		var beside := game.highway.frame_at(mark.at).origin
 		var away := Vector2(beside.x - spot.x, beside.z - spot.z).length()
-		_check("%s stands where it really is, beside the road" % mark.name, game.highway._landmark.visible and absf(away - Vector2(mark.x, mark.ahead).length()) < 8.0 and away > mark.room, "%.0f m from it" % away)
-	game.load_map("surabaya")
-	var highway := game.highway
-	var buildings := 0
-	for number in highway._density:
-		buildings += int(number)
-	_check("real buildings are loaded", highway._city.size() > 250 and buildings > 5500, "%d buildings in %d pieces" % [buildings, highway._city.size()])
-	var blocked := {}
+		_check("%s stands in its place" % mark.name, game.highway._landmark.visible and absf(away - Vector2(mark.x, mark.ahead).length()) < 8.0, "%.0f m from it" % away)
+	game.load_map("sakura")
+	# Trees and rocks stand beside the road, never on it, and every map has plenty of them.
+	var on_road := 0
+	var fewest := INF
 	for info: Dictionary in Maps.all():
 		game.load_map(info.id)
-		highway = game.highway
-		for chunk: int in highway._city:
-			var mesh: ArrayMesh = highway._city[chunk]
-			for surface in mesh.get_surface_count():
-				if mesh.surface_get_material(surface) in [highway._city_look.Shop, highway._city_look.House, highway._city_look.Upper, highway._city_look.MetalWall]:
-					for point: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-						if point.z < 0.0 and point.z > -40.0 and point.y < 6.0 and absf(point.x) < 40.0:
-							var world := highway.route.pose_at(chunk * Route.CHUNK) * Vector3(point.x, 0, point.z)
-							var along := chunk * Route.CHUNK - point.z
-							var beside := Vector3.ZERO
-							for step in 4:
-								beside = highway.route.pose_at(along).affine_inverse() * world
-								along -= beside.z
-							var lines := highway.route.lines_at(along)
-							if absf(beside.z) < 1.0 and beside.x > lines[0] and beside.x < lines[5]:
-								blocked["%s %d" % [info.id, chunk * 40]] = true
-	_check("no building stands on the road, on any map", blocked.is_empty(), str(blocked.keys().slice(0, 12)))
-	game.load_map("surabaya")
+		var plants := 0
+		for spot in [1500.0, 5200.0, 9000.0]:
+			game.highway.scroll_to(spot)
+			for chunk in game.highway._chunks:
+				plants += chunk.planted.size()
+				for plant in chunk.planted:
+					var at := game.highway.route._pose_of(chunk.index * 4) * Vector3(plant.x, 0, plant.z)
+					var along := chunk.index * Route.CHUNK - plant.z
+					var beside := Vector3.ZERO
+					for step in 5:
+						beside = game.highway.route.pose_at(along).affine_inverse() * at
+						along -= beside.z
+					var lines := game.highway.route.lines_at(along)
+					on_road += int(absf(beside.z) < 1.0 and beside.x > lines[0] - 1.0 and beside.x < lines[5] + 1.0)
+		fewest = minf(fewest, plants)
+	_check("nothing grows on the road", on_road == 0, "%d plants" % on_road)
+	_check("every map is full of life", fewest > 250, "at least %d plants and rocks" % fewest)
+	game.load_map("sakura")
 	var same: Array = []
 	for again in 2:
 		_start(77)
@@ -478,7 +472,7 @@ func _test_journey() -> void:
 	game.distance = route.finish() - 5.0
 	for i in 240:
 		game.simulate(STEP, 1, 0, 0)
-	_check("the end finishes the journey", game.state == Game.State.FINISHED and game.menu.visible and game.career.times.surabaya == game.time and game._paid.total > 0)
+	_check("the end finishes the journey", game.state == Game.State.FINISHED and game.menu.visible and game.career.times.sakura == game.time and game._paid.total > 0)
 	game.scores.add_endless(1234.0, 5)
 	var loaded := Scores.new()
 	_check("scores are saved", loaded.endless_distance == 1234.0 and loaded.near_misses == 5)
@@ -717,7 +711,7 @@ func _test_sound_menu() -> void:
 
 ## Nose against a wreck and no reverse gear: you must still get away.
 func _test_standing_wreck() -> void:
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	_start(5)
 	game.race.clear()
 	game.distance = 700.0
@@ -902,15 +896,15 @@ func _test_gamepad() -> void:
 func _test_ghost() -> void:
 	Ghost.forget_all()
 	game.career.times = {}
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	var finish := game.highway.route.finish()
 	game.new_round(Game.Mode.JOURNEY)
 	_check("the first drive has no ghost and no opponents", game.race.racers.is_empty() and game.race.ghost == null and game.hud._goal.get_child(0).text == "NO GHOST YET")
 	# A short drive: the middle of the road is skipped.
 	var seen: Array[Vector3] = []
 	_drive_short(finish, 50.0, seen)
-	_check("finishing keeps the drive", game.state == Game.State.FINISHED and Ghost.load_for("surabaya", finish, game.career.car) != null and game._paid.ghost == 0)
-	var first := Ghost.load_for("surabaya", finish, game.career.car)
+	_check("finishing keeps the drive", game.state == Game.State.FINISHED and Ghost.load_for("sakura", finish, game.career.car) != null and game._paid.ghost == 0)
+	var first := Ghost.load_for("sakura", finish, game.career.car)
 	_check("the recording is whole", absf(first.time - game.time) < 0.01 and absf(first.at(first.time)[0] - finish) < 12.0 and first.car == game.career.car, "%.1f s, %d samples" % [first.time, first.count()])
 	# It drives exactly as I did.
 	game.new_round(Game.Mode.JOURNEY)
@@ -923,26 +917,26 @@ func _test_ghost() -> void:
 	_check("the ghost is where I was", off < 1.2 and seen.size() > 100, "at most %.2f m off" % off)
 	# Slower: the ghost stays. Faster: it is replaced and pays extra.
 	_drive_short(finish, 40.0, [] as Array[Vector3])
-	_check("a slower drive keeps the old ghost", game._paid.ghost == 0 and game._paid.behind > 0.5 and is_equal_approx(Ghost.load_for("surabaya", finish, game.career.car).time, first.time), "%.1f s behind" % game._paid.behind)
+	_check("a slower drive keeps the old ghost", game._paid.ghost == 0 and game._paid.behind > 0.5 and is_equal_approx(Ghost.load_for("sakura", finish, game.career.car).time, first.time), "%.1f s behind" % game._paid.behind)
 	game.new_round(Game.Mode.JOURNEY)
 	_drive_short(finish, 62.0, [] as Array[Vector3])
-	_check("a faster drive beats it and becomes the ghost", game._paid.ghost == roundi(game.highway.map.reward * Maps.GHOST_PAY) and game._paid.behind < 0.0 and Ghost.load_for("surabaya", finish, game.career.car).time < first.time, "%.1f s" % game._paid.behind)
+	_check("a faster drive beats it and becomes the ghost", game._paid.ghost == roundi(game.highway.map.reward * Maps.GHOST_PAY) and game._paid.behind < 0.0 and Ghost.load_for("sakura", finish, game.career.car).time < first.time, "%.1f s" % game._paid.behind)
 	# Every car has its own ghost: another car starts without one and leaves this one alone.
 	var mine: String = game.career.car
-	var fastest := Ghost.load_for("surabaya", finish, mine).time
+	var fastest := Ghost.load_for("sakura", finish, mine).time
 	game.career.garage["sedan"] = {}
 	game.career.car = "sedan"
 	game.use_car("sedan")
 	game.new_round(Game.Mode.JOURNEY)
 	_check("another car starts without a ghost", mine != "sedan" and game.race.ghost == null)
 	_drive_short(finish, 45.0, [] as Array[Vector3])
-	_check("and gets its own, next to the first", Ghost.load_for("surabaya", finish, "sedan").car == "sedan" and is_equal_approx(Ghost.load_for("surabaya", finish, mine).time, fastest))
+	_check("and gets its own, next to the first", Ghost.load_for("sakura", finish, "sedan").car == "sedan" and is_equal_approx(Ghost.load_for("sakura", finish, mine).time, fastest))
 	game.career.car = mine
 	game.use_car(mine)
 	game.new_round(Game.Mode.ENDLESS)
 	_check("endless has no ghost", game.race.racers.is_empty())
 	# A road that has changed since makes a ghost useless, and a broken file is no reason to crash.
-	_check("a ghost of another road is not used", Ghost.load_for("surabaya", finish + 40.0, game.career.car) == null)
+	_check("a ghost of another road is not used", Ghost.load_for("sakura", finish + 40.0, game.career.car) == null)
 	Ghost.forget_all()
 	game.career.times = {}
 
@@ -964,22 +958,22 @@ func _drive_short(finish: float, pace: float, seen: Array[Vector3]) -> void:
 func _test_friends() -> void:
 	Ghost.own_folder = "user://test_ghosts_%d" % OS.get_process_id()
 	var folder := Ghost.own_folder
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	var finish := game.highway.route.finish()
 	game.rival = null
 	game.new_round(Game.Mode.JOURNEY)
 	_drive_short(finish, 50.0, [] as Array[Vector3])
-	var mine := Ghost.load_for("surabaya", finish, game.career.car)
-	_check("there is nobody else at first", Ghost.friends("surabaya", finish).is_empty())
+	var mine := Ghost.load_for("sakura", finish, game.career.car)
+	_check("there is nobody else at first", Ghost.friends("sakura", finish).is_empty())
 	var path := mine.share("Budi!! _x")
 	_check("a ghost to send is a small file with a name", FileAccess.file_exists(path) and path.get_file().begins_with("BUDI") and FileAccess.open(path, FileAccess.READ).get_length() < 100000, path.get_file())
 	DirAccess.copy_absolute(path, folder.path_join("from_budi.ghost"))
-	var friends := Ghost.friends("surabaya", finish)
+	var friends := Ghost.friends("sakura", finish)
 	_check("a friend puts it in the folder and sees it", friends.size() == 1 and friends[0].who == "BUDI X" and is_equal_approx(friends[0].time, mine.time), friends[0].who if friends else "")
-	_check("it only shows on its own map", Ghost.friends("bali", Maps.length_of("bali")).is_empty())
+	_check("it only shows on its own map", Ghost.friends("fjord", Maps.length_of("fjord")).is_empty())
 	# Files come from other people: none of these may get in, or stop the game.
 	var bad := 0
-	var good := {"version": 1, "map": "surabaya", "car": "gt", "time": mine.time, "length": mine.length, "samples": mine.samples, "who": "X"}
+	var good := {"version": 1, "map": "sakura", "car": "gt", "time": mine.time, "length": mine.length, "samples": mine.samples, "who": "X"}
 	var wrong := PackedFloat32Array(mine.samples)
 	wrong[7] = NAN
 	var far := PackedFloat32Array(mine.samples)
@@ -990,7 +984,7 @@ func _test_friends() -> void:
 		file.close()
 		bad += 1
 	FileAccess.open(folder.path_join("text.ghost"), FileAccess.WRITE).store_string("this is not a ghost at all, but it is long enough")
-	_check("broken files are left out", Ghost.friends("surabaya", finish).size() == 1, "%d bad files" % (bad + 1))
+	_check("broken files are left out", Ghost.friends("sakura", finish).size() == 1, "%d bad files" % (bad + 1))
 	# Racing against a friend.
 	game.rival = friends[0]
 	game.new_round(Game.Mode.JOURNEY)
@@ -1031,28 +1025,29 @@ func _test_combo() -> void:
 
 
 func _test_sky() -> void:
-	game.load_map("bali")
+	game.load_map("fjord")
 	var seen := {}
 	for i in Scenery.THEMES.size():
-		game.career.choose_sky("bali", Scenery.next_theme(game.career.sky_of("bali")))
-		game.load_map("bali")
-		seen[game.career.sky_of("bali")] = true
-		if not CareerMenu.WEATHER.has(game.career.sky_of("bali")) or game.audio.raining != Scenery.THEMES[game.career.sky_of("bali")].get("rain", false):
+		game.career.choose_sky("fjord", Scenery.next_theme(game.career.sky_of("fjord")))
+		game.load_map("fjord")
+		seen[game.career.sky_of("fjord")] = true
+		if not CareerMenu.WEATHER.has(game.career.sky_of("fjord")) or game.audio.raining != Scenery.THEMES[game.career.sky_of("fjord")].get("rain", false):
 			seen.clear()
-	_check("every map can have every time and weather", seen.size() == Scenery.THEMES.size() and game.career.sky_of("bali") == "siang")
-	game.career.sky = {"bali": "nonsense"}
-	_check("an unknown one falls back to that of the map", game.career.sky_of("bali") == "siang")
+	_check("every map can have every time and weather", seen.size() == Scenery.THEMES.size() and game.career.sky_of("fjord") == "fjord")
+	game.career.sky = {"fjord": "nonsense"}
+	_check("an unknown one falls back to that of the map", game.career.sky_of("fjord") == "fjord")
 	game.career.sky = {}
 	var missing := []
 	for info: Dictionary in Maps.all():
-		for thing: String in info.street + info.trees:
-			if thing != "" and not game.highway._props.has(thing):
+		for kind: Array in info.biome.scatter:
+			var thing: String = kind[0]
+			if not game.highway._props.has(thing):
 				missing.append(thing)
-	_check("every city has its own things beside the road", missing.is_empty(), str(missing))
+	_check("everything that grows somewhere exists", missing.is_empty(), str(missing))
 
 
 func _test_replay() -> void:
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	game.new_round(Game.Mode.JOURNEY)
 	var seen: Array[Vector3] = []
 	var cars := 0
@@ -1066,7 +1061,7 @@ func _test_replay() -> void:
 	game._final_distance = end
 	game.state = Game.State.FINISHED
 	game._paid = {"medal": 0, "reward": 0, "behind": 0.0, "ghost": 0, "clean": 0, "near": 0, "opened": ""}
-	game.career.times["surabaya"] = 300.0
+	game.career.times["sakura"] = 300.0
 	game._start_replay()
 	_check("the replay starts", game.state == Game.State.REPLAY and game.menu.visible)
 	var off := 0.0
@@ -1093,7 +1088,7 @@ func _test_replay() -> void:
 ## The ghost must glide, also when frames are never equally long; and its name must not stay on screen.
 func _test_ghost_is_smooth() -> void:
 	Ghost.forget_all()
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	var finish := game.highway.route.finish()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -1189,7 +1184,7 @@ func _test_oncoming() -> void:
 	var ghosts := 0
 	var most := 0
 	var jumps := 0
-	for map: String in ["bandung", "manado", "jakarta"]:
+	for map: String in ["alpine", "pines", "night"]:
 		game.load_map(map)
 		game.new_round(Game.Mode.JOURNEY)
 		game.traffic.stop_spawning()
@@ -1224,7 +1219,7 @@ func _test_oncoming() -> void:
 	_check("and never drive into each other", overlaps == 0, "%d" % overlaps)
 	var same := []
 	for again in 2:
-		game.load_map("manado")
+		game.load_map("pines")
 		game.new_round(Game.Mode.JOURNEY)
 		for i in 300:
 			game.oncoming.update(STEP, 500.0, game.highway)
@@ -1232,7 +1227,7 @@ func _test_oncoming() -> void:
 		seen.sort()
 		same.append(seen)
 	_check("they are the same every run", same[0] == same[1] and same[0].size() > 2, "%d cars" % same[0].size())
-	game.load_map("surabaya")
+	game.load_map("sakura")
 
 
 ## Traffic is a mix: crawlers, ordinary people and a few who race; and all kinds of vehicles.
@@ -1240,7 +1235,7 @@ func _test_variety() -> void:
 	var kinds := {}
 	var speeds := []
 	var off := 0
-	for map: String in ["surabaya", "jakarta", "semarang"]:
+	for map: String in ["sakura", "night", "snow"]:
 		game.load_map(map)
 		_start(5)
 		game.load_map(map)
@@ -1266,7 +1261,7 @@ func _test_variety() -> void:
 	_check("some crawl and some fly", low < 75.0 and top > 165.0 and speeds[speeds.size() / 2] < 120.0, "5%% below %.0f, half below %.0f, fastest %.0f km/h" % [low, speeds[speeds.size() / 2], top])
 	_check("all kinds of vehicles are about", kinds.size() >= 11, str(kinds.keys()))
 	_check("traffic stays on its own side", off == 0, "%d" % off)
-	game.load_map("surabaya")
+	game.load_map("sakura")
 
 
 ## The rule of the road: never, on any map, are all lanes taken at once. With a player who drives, brakes and crashes.
@@ -1290,7 +1285,7 @@ func _test_never_blocked() -> void:
 			if free < 12.0:
 				blocked.append("%s %.0f" % [info.id, game.distance])
 	_check("all lanes are never blocked, on any map", blocked.is_empty(), "%d of %d moments, tightest %.0f m %s" % [blocked.size(), samples, tightest, str(blocked.slice(0, 6))])
-	game.load_map("surabaya")
+	game.load_map("sakura")
 
 
 ## The clear metres between the first and the last of those who together leave no opening as wide as a car: how much room
@@ -1382,7 +1377,7 @@ func _finger_steer(x: float) -> float:
 
 
 ## A whole map: twice by a quick, attentive driver, three times by an ordinary one who sees everything 0.35 s late.
-## Run as "drive-<map>-<car>", e.g. drive-bali-suv, or with "-attentive" or "-ordinary" behind it. Cars are tested without upgrades.
+## Run as "drive-<map>-<car>", e.g. drive-fjord-suv, or with "-attentive" or "-ordinary" behind it. Cars are tested without upgrades.
 func _test_map(map: String, car: String, who := "") -> void:
 	game.load_map(map)
 	game.use_car(car)
@@ -1427,17 +1422,17 @@ func _test_map(map: String, car: String, who := "") -> void:
 func _test_career() -> void:
 	DirAccess.remove_absolute(Career.path)
 	var c := Career.new()
-	_check("a new career has one car and one map", c.garage.size() == 1 and c.is_open("surabaya") and not c.is_open("malang"))
+	_check("a new career has one car, and every road is open", c.garage.size() == 1 and Maps.all().all(func(info: Dictionary) -> bool: return c.is_open(info.id)) and not c.is_open("nowhere"))
 	_check("you cannot buy what you cannot pay", not c.buy_car("hyper") and c.money == Career.START_MONEY)
-	var silver := Maps.medal_time("surabaya", 2) - 1.0
-	var slow := Maps.medal_time("surabaya", 1) + 60.0
-	var pay := c.finish("surabaya", silver, 0, 10)
-	_check("finishing pays and opens the next map", c.is_open("malang") and not c.is_open("bali") and pay.medal == 2 and pay.opened == "MALANG"
+	var silver := Maps.medal_time("sakura", 2) - 1.0
+	var slow := Maps.medal_time("sakura", 1) + 60.0
+	var pay := c.finish("sakura", silver, 0, 10)
+	_check("finishing pays", pay.medal == 2
 		and c.money == Career.START_MONEY + pay.total and pay.near == 600000 and pay.clean > 0, "%s for silver" % Cars.money(pay.total))
-	var slower := c.finish("surabaya", slow, 3, 0)
-	_check("a worse run pays less and keeps the record", slower.total < pay.total and not slower.record and is_equal_approx(c.times.surabaya, silver))
+	var slower := c.finish("sakura", slow, 3, 0)
+	_check("a worse run pays less and keeps the record", slower.total < pay.total and not slower.record and is_equal_approx(c.times.sakura, silver))
 	_check("a better medal pays more, and so does beating the ghost", Maps.MEDAL_PAY[3] > Maps.MEDAL_PAY[2] and Maps.MEDAL_PAY[2] > Maps.MEDAL_PAY[1] and Maps.MEDAL_PAY[1] > Maps.MEDAL_PAY[0]
-		and c.finish("surabaya", slow, 3, 0, true).total == slower.total + roundi(Maps.find("surabaya").reward * Maps.GHOST_PAY))
+		and c.finish("sakura", slow, 3, 0, true).total == slower.total + roundi(Maps.find("sakura").reward * Maps.GHOST_PAY))
 	c.money = 60000000
 	_check("cars can be bought", c.buy_car("angkot") and c.car == "angkot" and c.money == 51000000)
 	var before: Dictionary = c.stats("angkot")
@@ -1446,10 +1441,15 @@ func _test_career() -> void:
 		bought += 1
 	_check("upgrades work and have a limit", bought == Cars.MOST_LEVELS and c.stats("angkot").power > before.power * 1.2 and c.stats("angkot").top > before.top)
 	var loaded := Career.new()
-	_check("the career is saved", loaded.money == c.money and loaded.car == "angkot" and loaded.level("angkot", "engine") == 3 and loaded.is_open("malang"))
-	c.times = {"surabaya": 300.0, "malang": 300.0, "bali": 300.0}
-	_check("a new map in between does not lock what was open", c.is_open("bali") and c.is_open("semarang") and c.is_open("yogyakarta") and not c.is_open("jakarta"))
-	_check("giving up pays a little", loaded.give_up("surabaya", 0.5) == 1050000 and loaded.give_up("surabaya", 0.0) == 0)
+	_check("the career is saved", loaded.money == c.money and loaded.car == "angkot" and loaded.level("angkot", "engine") == 3 and loaded.is_open("canyon"))
+	# Records on roads that are gone are kept apart, and do not get in the way.
+	c.times = {"sakura": 300.0, "surabaya": 200.0}
+	c.roads = {"sakura": Maps.road_of("sakura"), "surabaya": 1}
+	c.map = "surabaya"
+	c.save()
+	var moved := Career.new()
+	_check("records of old roads are put away", moved.times.keys() == ["sakura"] and moved.old_times.get("surabaya") == 200.0 and moved.map == "sakura")
+	_check("giving up pays a little", loaded.give_up("sakura", 0.5) == 1400000 and loaded.give_up("sakura", 0.0) == 0)
 	for id: String in Cars.ORDER:
 		game.use_car(id)
 		var steepest := INF
@@ -1478,9 +1478,9 @@ func _test_music() -> void:
 	_check("every map has a song", covered)
 	game.show_main_menu()
 	_check("the menu has its song", music.song == "menu")
-	game.load_map("bali")
+	game.load_map("fjord")
 	game.new_round(Game.Mode.JOURNEY)
-	_check("a drive plays the song of the map", music.song == "bali")
+	_check("a drive plays the song of the map", music.song == "fjord")
 	for speed: float in [15.0, 70.0]:
 		game.player.speed = speed
 		for i in 300:
@@ -1493,11 +1493,11 @@ func _test_music() -> void:
 		game.use_car(id)
 		if not (game.audio._loops["engine_low"].stream is AudioStreamWAV and ResourceLoader.exists("res://sounds/engine_%s_high.wav" % id)):
 			_check("%s has an engine sound" % id, false)
-	game.career.sky = {"bandung": "kabut"}
-	game.load_map("bandung")
+	game.career.sky = {"alpine": "kabut"}
+	game.load_map("alpine")
 	_check("it rains where you choose rain", game.audio.raining)
 	game.career.sky = {}
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	_check("and stays dry elsewhere", not game.audio.raining)
 	game.use_car("gt")
 
@@ -1505,14 +1505,14 @@ func _test_music() -> void:
 func _test_menus() -> void:
 	game.show_main_menu()
 	var menu := game.career_menu
-	game.career.times = {"surabaya": 400.0}
+	game.career.times = {"sakura": 400.0}
 	game.career.money = 100000000
 	game._open_career(true)
 	_check("campaign opens", menu.is_open and not game.menu.visible)
-	menu._look_at_map("malang")
-	_check("looking at a map shows it", game.highway.map.id == "malang" and game.highway.route.finish() > 10000.0)
+	menu._look_at_map("canyon")
+	_check("looking at a map shows it", game.highway.map.id == "canyon" and game.highway.route.finish() > 10000.0)
 	menu.close()
-	_check("back returns to the main menu", game.menu.visible and not menu.is_open and game.highway.map.id == "surabaya")
+	_check("back returns to the main menu", game.menu.visible and not menu.is_open and game.highway.map.id == "sakura")
 	game._open_career(false)
 	menu._look_at_car("suv")
 	_check("looking at a car shows it", is_equal_approx(game.player.model.size.y, 1.7) and not game.career.owns("suv"))
@@ -1521,12 +1521,12 @@ func _test_menus() -> void:
 	menu._upgrade("tyres")
 	_check("an upgrade changes the car", game.career.level("suv", "tyres") == 1 and game.player.car.grip > Cars.LIST.suv.grip)
 	menu.close()
-	game._start_map("malang")
-	_check("a map starts with your car", game.state == Game.State.DRIVING and game.highway.map.id == "malang" and is_equal_approx(game.player.model.size.y, 1.7))
+	game._start_map("canyon")
+	_check("a map starts with your car", game.state == Game.State.DRIVING and game.highway.map.id == "canyon" and is_equal_approx(game.player.model.size.y, 1.7))
 	game._toggle_pause()
 	game._leave()
 	_check("giving up returns to the menu", game.state == Game.State.READY and game.menu.visible)
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	game.use_car("gt")
 
 

@@ -38,9 +38,13 @@ const THEMES := {
 		"sun": Vector2(-46, 46), "light": Color(1, 0.98, 0.94), "energy": 2.1, "fog": Color(0.76, 0.86, 0.94), "haze": 0.0010, "wet": 0.08, "clouds": 0.42, "cloud_dark": Color(0.60, 0.68, 0.80), "cloud_light": Color(1.0, 1.0, 1.0)},
 	"snow": {"top": Color(0.16, 0.36, 0.66), "middle": Color(0.52, 0.70, 0.88), "horizon": Color(0.90, 0.94, 1.0), "glow": Color(1.0, 0.94, 0.88),
 		"sun": Vector2(-24, -50), "light": Color(0.96, 0.96, 1.0), "energy": 1.35, "fog": Color(0.82, 0.89, 0.97), "haze": 0.0016, "wet": 0.34, "clouds": 0.40, "cloud_dark": Color(0.62, 0.70, 0.84), "cloud_light": Color(1.0, 1.0, 1.0)},
-	"neon": {"top": Color(0.030, 0.018, 0.090), "middle": Color(0.14, 0.05, 0.22), "horizon": Color(0.62, 0.18, 0.42), "glow": Color(0.30, 0.10, 0.35),
-		"sun": Vector2(-48, 140), "light": Color(0.62, 0.58, 1.0), "energy": 0.36, "fog": Color(0.22, 0.09, 0.26), "haze": 0.0020, "wet": 0.95, "clouds": 0.34,
-		"cloud_dark": Color(0.06, 0.03, 0.12), "cloud_light": Color(0.34, 0.12, 0.34), "windows": 1.6, "lamps": 2.4, "beams": 12.0, "stars": 0.8, "disc": 0.15, "ambient": Color(0.50, 0.44, 0.74)},
+	"autumn": {"top": Color(0.30, 0.42, 0.62), "middle": Color(0.86, 0.74, 0.60), "horizon": Color(1.0, 0.88, 0.66), "glow": Color(1.0, 0.70, 0.36),
+		"sun": Vector2(-22, -40), "light": Color(1, 0.86, 0.66), "energy": 1.9, "fog": Color(0.94, 0.80, 0.62), "haze": 0.0014, "wet": 0.22, "clouds": 0.50, "cloud_dark": Color(0.68, 0.56, 0.54), "cloud_light": Color(1.0, 0.94, 0.82)},
+	"tropic": {"top": Color(0.05, 0.38, 0.74), "middle": Color(0.34, 0.74, 0.90), "horizon": Color(0.88, 0.97, 0.94), "glow": Color(1.0, 0.95, 0.80),
+		"sun": Vector2(-52, 40), "light": Color(1, 0.98, 0.90), "energy": 2.2, "fog": Color(0.78, 0.92, 0.94), "haze": 0.0009, "wet": 0.06, "clouds": 0.40, "cloud_dark": Color(0.66, 0.78, 0.86), "cloud_light": Color(1.0, 1.0, 0.99)},
+	"night": {"top": Color(0.008, 0.016, 0.050), "middle": Color(0.030, 0.055, 0.125), "horizon": Color(0.115, 0.150, 0.240), "glow": Color(0.16, 0.20, 0.30),
+		"sun": Vector2(-20, 24), "light": Color(0.62, 0.74, 1.0), "energy": 0.85, "fog": Color(0.075, 0.105, 0.180), "haze": 0.0013, "wet": 0.48, "clouds": 0.30,
+		"cloud_dark": Color(0.03, 0.045, 0.085), "cloud_light": Color(0.17, 0.21, 0.31), "lamps": 2.0, "beams": 13.0, "stars": 1.0, "disc": 0.45, "ambient": Color(0.44, 0.52, 0.78)},
 }
 
 var _rain: CPUParticles3D
@@ -76,17 +80,13 @@ func apply(theme: String, highway: Highway, environment: Environment, sun: Direc
 	environment.ambient_light_color = look.get("ambient", Color.WHITE)
 	highway.road_look.set_shader_parameter("wetness", look.wet)
 	highway.road_look.set_shader_parameter("lamp_light", look.get("lamps", 0.0))
-	var dark: bool = look.energy < 0.5
+	var dark: bool = look.energy < 0.9
 	highway.peak_look.set_shader_parameter("air", (look.horizon as Color).lerp(look.middle, 0.45))
 	highway.peak_look.set_shader_parameter("light", (look.light as Color) * (look.energy * 0.75))
 	highway.peak_look.set_shader_parameter("sun", sun.basis.z)
 	highway.peak_look.set_shader_parameter("clearness", 0.0 if look.haze > 0.0035 else 0.75 if dark else 0.62)
-	var windows: float = look.get("windows", 0.0)
-	for kind: String in ["Upper", "House", "GlassWall"]:
-		highway._city_look[kind].emission_energy_multiplier = windows
-	highway._city_look.Shop.emission_energy_multiplier = 1.6 + windows
 	CarModel.night = look.get("beams", 0.0) > 2.5
-	highway.light_landmark(1.0 if look.get("beams", 0.0) > 0.0 and look.energy < 0.7 else 0.0, look.haze < 0.004)
+	highway.light_landmark(1.0 if look.get("beams", 0.0) > 0.0 and look.energy < 0.9 else 0.0, look.haze < 0.004)
 	_light_beams(look.get("beams", 0.0), player)
 	_make_rain(look.get("rain", false), player)
 

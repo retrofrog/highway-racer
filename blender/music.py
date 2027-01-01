@@ -1,5 +1,5 @@
 """Composes and plays every song:  blender -b --factory-startup -P blender/music.py -- <song> [<song> ...]
-Songs: menu surabaya malang semarang bali yogyakarta makassar manado jakarta bandung. All notes are written here; nothing is sampled.
+Songs: menu sakura savanna canyon tropic pines snow autumn fjord night alpine. All notes are written here; nothing is sampled.
 Each song becomes two files of equal length that the game plays together:
   music/<song>_base.ogg   chords, bass, light beat: always heard
   music/<song>_drive.ogg  full drums, runs and melody: fades in with speed
@@ -302,49 +302,54 @@ def menu():       # The hook of the game, right from the first bar: full phonk w
           [(0, 3, 0), (3, 3, 0), (6, 3, 0), (10, 2, 3), (12, 4, 0)], (0, 3, 6, 10, 12), chords=(0, 0, -4, -2), seed=3, drive=1.7, plan=('drop', 'drop2', 'break', 'drop', 'drop2', 'drop'))
 
 
-def surabaya():   # City exit at dusk: classic drift.
-    phonk('surabaya', 136, 42, ['0:0 2:0 4:0 6:3 8:0 10:0 12:-2 14:0', '0:0 2:0 4:0 6:3 8:5 10:3 12:0 14:-2', '0:0 2:0 4:0 6:3 8:0 10:0 12:-2 14:0', '0:7 3:7 6:5 8:3 11:3 14:2'],
+def autumn():    # Falling leaves at dusk: classic drift.
+    phonk('autumn', 136, 42, ['0:0 2:0 4:0 6:3 8:0 10:0 12:-2 14:0', '0:0 2:0 4:0 6:3 8:5 10:3 12:0 14:-2', '0:0 2:0 4:0 6:3 8:0 10:0 12:-2 14:0', '0:7 3:7 6:5 8:3 11:3 14:2'],
           [(0, 3, 0), (3, 3, 0), (6, 4, 0), (10, 3, 3), (13, 3, 0)], (0, 3, 6, 10), seed=11)
 
 
-def malang():     # Uphill: bouncing and bright.
-    phonk('malang', 142, 45, ['0:0 3:3 6:5 8:7 11:5 14:3', '0:0 3:3 6:5 8:3 11:2 14:0', '0:0 3:3 6:5 8:7 11:10 14:7', '0:8 3:7 6:5 8:3 11:5 14:2'],
+def canyon():    # Hot and dusty: bouncing and bright.
+    phonk('canyon', 142, 45, ['0:0 3:3 6:5 8:7 11:5 14:3', '0:0 3:3 6:5 8:3 11:2 14:0', '0:0 3:3 6:5 8:7 11:10 14:7', '0:8 3:7 6:5 8:3 11:5 14:2'],
           [(0, 5, 0), (6, 2, 0), (8, 5, 0), (14, 2, 5)], (0, 6, 8, 14), chords=(0, -4, 3, -2), seed=12, choir_on=False)
 
 
-def bali():       # The old scale of the island over a heavy beat.
-    phonk('bali', 132, 40, ['0:0 2:1 4:3 7:7 10:8 12:7 14:3', '0:0 2:1 4:3 7:7 10:3 12:1 14:0', '0:12 2:8 4:7 7:3 10:7 12:8 14:7', '0:12 2:8 4:7 6:3 8:1 10:3 12:1 14:0'],
+def sakura():    # An old scale over a heavy beat.
+    phonk('sakura', 132, 40, ['0:0 2:1 4:3 7:7 10:8 12:7 14:3', '0:0 2:1 4:3 7:7 10:3 12:1 14:0', '0:12 2:8 4:7 7:3 10:7 12:8 14:7', '0:12 2:8 4:7 6:3 8:1 10:3 12:1 14:0'],
           [(0, 4, 0), (4, 2, 0), (7, 4, 1), (12, 4, 0)], (0, 4, 7, 12), chords=(0, 0, 1, 0), seed=13)
 
 
-def makassar():   # Open water at sunset: long notes, wide voices.
-    phonk('makassar', 138, 44, ['0:12 4:10 6:7 10:8 14:7', '0:5 4:7 6:3 10:2 14:3', '0:12 4:10 6:7 10:8 14:12', '0:15 4:14 6:10 10:7 14:5'],
+def fjord():    # Open water: long notes, wide voices.
+    phonk('fjord', 138, 44, ['0:12 4:10 6:7 10:8 14:7', '0:5 4:7 6:3 10:2 14:3', '0:12 4:10 6:7 10:8 14:12', '0:15 4:14 6:10 10:7 14:5'],
           [(0, 8, 0), (8, 3, 0), (11, 5, 0)], (0, 8, 11), chords=(0, -4, 3, -2), seed=14, drive=1.7)
 
 
-def jakarta():    # One in the morning, empty flyovers, full throttle.
-    phonk('jakarta', 160, 39, ['0:0 1:0 3:0 4:0 6:3 7:0 9:0 10:-2 12:0 14:5', '0:0 1:0 3:0 4:0 6:3 7:0 9:5 10:3 12:2 14:-2', '0:0 1:0 3:0 4:0 6:3 7:0 9:0 10:-2 12:0 14:7', '0:8 2:7 4:5 6:3 8:7 10:5 12:3 14:2'],
+def night():    # One in the morning, empty road, full throttle.
+    phonk('night', 160, 39, ['0:0 1:0 3:0 4:0 6:3 7:0 9:0 10:-2 12:0 14:5', '0:0 1:0 3:0 4:0 6:3 7:0 9:5 10:3 12:2 14:-2', '0:0 1:0 3:0 4:0 6:3 7:0 9:0 10:-2 12:0 14:7', '0:8 2:7 4:5 6:3 8:7 10:5 12:3 14:2'],
           [(0, 2.8, 0), (3, 2.8, 0), (6, 2, 0), (8, 2.8, 0), (11, 2.8, 3), (14, 2, 1)], (0, 3, 6, 8, 11), bars=48, chords=(0, 0, 1, -2), seed=15, drive=1.8)
 
 
-def bandung():     # Mountain pass in the rain: the touge one.
-    phonk('bandung', 150, 38, ['0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:0 2:7 3:0 5:8 6:0 8:10 10:8 11:7 13:3 14:2', '0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:12 2:11 3:8 5:7 6:5 8:3 10:2 11:3 13:-1 14:0'],
+def alpine():    # Mountain pass: the touge one.
+    phonk('alpine', 150, 38, ['0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:0 2:7 3:0 5:8 6:0 8:10 10:8 11:7 13:3 14:2', '0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:12 2:11 3:8 5:7 6:5 8:3 10:2 11:3 13:-1 14:0'],
           [(0, 3, 0), (3, 3, 0), (6, 5, 0), (11, 2, -1), (13, 3, 0)], (0, 3, 6, 11, 13), chords=(0, 0, -4, -5), seed=16, drive=1.7)
 
 
-def semarang():   # Down Gombel hill at night: falling lines, a heavy half-step.
-    phonk('semarang', 146, 41, ['0:12 3:10 6:8 8:7 11:3 14:0', '0:12 3:10 6:8 8:7 11:5 14:7', '0:12 3:10 6:8 8:7 11:3 14:1', '0:0 2:1 4:3 6:7 8:8 10:7 12:3 14:1'],
+def snow():    # Cold air: falling lines, a heavy half-step.
+    phonk('snow', 146, 41, ['0:12 3:10 6:8 8:7 11:3 14:0', '0:12 3:10 6:8 8:7 11:5 14:7', '0:12 3:10 6:8 8:7 11:3 14:1', '0:0 2:1 4:3 6:7 8:8 10:7 12:3 14:1'],
           [(0, 3, 0), (4, 2, 0), (6, 4, 0), (11, 2, 1), (13, 3, 0)], (0, 4, 6, 11), chords=(0, 0, 1, -4), seed=17, drive=1.7)
 
 
-def yogyakarta(): # Sunrise over the temples: five notes of the pelog scale, like a gamelan with an 808.
-    phonk('yogyakarta', 134, 43, ['0:0 2:3 4:7 6:8 8:7 12:3 14:2', '0:0 2:3 4:7 6:8 8:12 12:8 14:7', '0:12 2:8 4:7 6:3 8:2 12:3 14:0', '0:7 2:8 4:12 6:8 8:7 10:3 12:2 14:0'],
+def savanna():    # Sunrise over the plains: five notes, like a gamelan with an 808.
+    phonk('savanna', 134, 43, ['0:0 2:3 4:7 6:8 8:7 12:3 14:2', '0:0 2:3 4:7 6:8 8:12 12:8 14:7', '0:12 2:8 4:7 6:3 8:2 12:3 14:0', '0:7 2:8 4:12 6:8 8:7 10:3 12:2 14:0'],
           [(0, 4, 0), (4, 3, 0), (8, 3, 0), (11, 4, 3)], (0, 4, 8, 11), chords=(0, 0, -4, 3), seed=18, choir_on=False)
 
 
-def manado():     # From the bay up the mountain in full sun: quick, bright, always climbing.
-    phonk('manado', 154, 40, ['0:0 2:3 3:5 6:7 8:10 11:7 14:5', '0:3 2:5 3:7 6:10 8:12 11:10 14:7', '0:0 2:3 3:5 6:7 8:10 11:12 14:15', '0:15 2:12 4:10 6:7 8:10 10:7 12:5 14:3'],
+def pines():    # Flat out through the forest: quick, bright, always climbing.
+    phonk('pines', 154, 40, ['0:0 2:3 3:5 6:7 8:10 11:7 14:5', '0:3 2:5 3:7 6:10 8:12 11:10 14:7', '0:0 2:3 3:5 6:7 8:10 11:12 14:15', '0:15 2:12 4:10 6:7 8:10 10:7 12:5 14:3'],
           [(0, 3, 0), (3, 3, 0), (8, 3, 0), (11, 2, 0), (14, 2, 3)], (0, 3, 8, 11, 14), chords=(0, 3, -4, -2), seed=19, drive=1.6)
+
+
+def tropic():    # Sun, sea and a bouncing bass.
+    phonk('tropic', 140, 43, ['0:7 3:10 6:12 8:10 11:7 14:5', '0:3 3:7 6:10 8:7 11:5 14:3', '0:7 3:10 6:12 8:15 11:12 14:10', '0:12 2:10 4:7 6:5 8:7 11:10 14:12'],
+          [(0, 3, 0), (3, 3, 0), (6, 2, 3), (8, 3, 0), (11, 3, 0), (14, 2, 5)], (0, 3, 6, 8, 11, 14), chords=(0, 3, -4, -2), seed=20, choir_on=False)
 
 
 for name in sys.argv[sys.argv.index('--') + 1:]:

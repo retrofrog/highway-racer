@@ -1,6 +1,6 @@
 extends SceneTree
 ## Tests for two players on one screen:
-##   godot_console --headless --path . --script res://tests/run_split_tests.gd -- rules race-semarang race-bali-apart
+##   godot_console --headless --path . --script res://tests/run_split_tests.gd -- rules race-snow race-fjord-apart
 
 const STEP := 1.0 / 60.0
 var split: SplitScreen
@@ -149,7 +149,7 @@ func _ahead(game: Game) -> int:
 
 
 func _test_shared_world() -> void:
-	split.map_id = "bali"
+	split.map_id = "fjord"
 	split.start()
 	_drive(900)
 	var one := split.games[0]

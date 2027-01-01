@@ -1,6 +1,6 @@
 # Highway Racer (working title)
 
-Race through traffic at up to 480 km/h, from the driver's seat: on highways designed to flow, and on the real toll roads of Indonesia.
+Race through traffic at up to 480 km/h, from the driver's seat, on ten highways made to race on.
 Made with Godot 4.8 and Blender 5.3.
 
 - **Time attack:** drive every map against the ghost of your own fastest run with the same car. Every car has its own ghost, so it is always a fair race. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are times that suit each road.
@@ -9,16 +9,15 @@ Made with Godot 4.8 and Blender 5.3.
 - **Time and weather:** T on the map screen changes any map to morning, sunrise, midday, late afternoon, sunset, night, rain or a stormy night.
 - **Replay:** after a finish, watch the drive again from beside the road, with the traffic that was there. C changes the camera.
 - **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. All cars and maps are free there, without upgrades, and nothing counts for your own progress. One race, best of 3 or best of 5, and optional extra nitro for whoever is far behind.
-- **Highways:** eight worlds made to race on, with four wide lanes, long bends that open and close gradually, rolling hills and a view far ahead: Sakura Valley, Red Canyon, Pine Forest, Fjord Coast, Golden Plains, Alpine Run, Frozen Pass and Neon Bay. 12 to 15 km each, about three to four minutes, and all open from the start. Tab on the map screen switches between highways and toll roads.
-- **Real toll roads:** every route follows OpenStreetMap, within about half a metre on average: every bend, interchange, viaduct, overpass and toll gate, on the real height of the land. There are at least three wide lanes each way and an emergency lane you can drive on. Mountains stand on the horizon in their real direction and at their real size.
-- **Hills:** only those that are there. Climbing costs speed, a crest makes the car light and a dip presses it down.
-- **Landmarks:** one on every map, at its real place: the Al-Akbar mosque beside the toll road of Surabaya, the Dirgantara statue at Pancoran, the Phinisi tower of Makassar, the Al-Jabbar mosque of Bandung, the Bali Mandara sea bridge, and the mountains Arjuno, Ungaran, Merapi and Klabat.
-- **Maps:** nine toll roads: Surabaya (Sidoarjo to Perak), Malang, Semarang, Bali (Bali Mandara), Yogyakarta (from Klaten), Makassar (with the elevated A. P. Pettarani), Manado, Jakarta (the inner ring from Cawang to Pluit) and Bandung (Padaleunyi). Most are 13 to 19 km, about five to seven minutes; the bridge of Bali is a sprint of 7 km. Finish one to open the next.
+- **Ten highways,** from easy to hard: Sakura Valley, Golden Plains, Red Canyon, Tropic Bay, Pine Forest, Frozen Pass, Autumn Hills, Fjord Coast, Midnight Run and Alpine Run. 12 to 15 km each, about three and a half to five minutes, and all open from the start.
+- **Roads with character:** sweeping bends, S-curves, hard corners you have to brake for, hills of up to 9%, viaducts and tunnels. Three to five wide lanes, and an emergency lane you can use.
+- **Hard but fair:** the lanes are never all blocked, you always see at least 180 m ahead over a crest, tunnels are straight enough to look through, and a sign warns three seconds before a bend; red means brake.
+- **Landmarks:** a giant torii, a stone arch, a castle, a lighthouse, a wind farm, an aqueduct, a moonlit cable bridge and more.
 - **Garage:** seven cars that drive differently, and upgrades for engine, tyres, nitro and brakes.
 - **Endless:** three lives on any open map; pays per kilometre.
 
 You steer the car itself: with the wheel straight it goes straight on, whatever the road does. The emergency lane is free to use, but lorries break down there.
-**Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. The lanes are never all blocked: there is always a way through somewhere, but you have to find it, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Lorries grind uphill at 60 km/h, and now and then somebody comes racing past at 200. There are sixteen kinds of vehicles, from hatchbacks and taxis to dump trucks and tankers. Long bends can be held at high speed, but the ramps of an interchange need real braking.
+**Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. The lanes are never all blocked: there is always a way through somewhere, but you have to find it, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Busy stretches take turns with quiet ones. Lorries drive in convoys, and now and then somebody comes racing past at 200. There are sixteen kinds of vehicles, from hatchbacks and taxis to dump trucks and tankers. Most bends can be held flat out with the right line; hard corners need real braking.
 A hard crash does not end a drive: the two cars share their momentum, so a truck stops you more than a car. You lose speed and engine power for a moment, snake a little, and drive on. In endless mode you have three lives.
 
 - **Play:** double-click `Play.cmd`
@@ -57,7 +56,7 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `scripts/ui.gd`: colours, typeface and shapes shared by every screen
 - `scripts/hud.gd`, `game_menu.gd`, `career_menu.gd`, `sound_menu.gd`: the screens. Map pictures come from `tests/make_map_pictures.gd`
 - `scripts/cars.gd`: cars, their numbers, prices and upgrades
-- `data/maps.json`: maps, rewards and where landmarks really stand; `scripts/maps.gd`: the times for the medals and what they pay
+- `data/maps.json`: everything about a map: its track, colours, woods, traffic, lorries, gold time and reward; `scripts/maps.gd`: what medals pay
 - `scripts/career.gd`: starting money and what everything pays
 - `scripts/scenery.gd`: time of day and weather per map
 - `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, the driver and everything that moves in there
@@ -73,47 +72,29 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `scripts/game.gd`: flow of a run, crashes, checkpoints, results
 
 ## Adding a map
-Add an entry to `data/maps.json` with two points on a toll road, where to begin and how long, and a theme, then:
-
-    blender -b --factory-startup -P blender/fetch_toll.py -- <id>    (needs internet, a few minutes)
-    blender -b --factory-startup -P blender/fetch_height.py -- <id>  (needs internet)
-    blender -b --factory-startup -P blender/city.py -- <id>
-
-It also needs a gold time in seconds (`gold`), a song (a function in `blender/music.py` and its name in `SONGS` in `scripts/music.gd`), mountains (`peaks`: name, place, height, radius) or a landmark in `blender/landmarks.py`, and a picture (`tests/make_map_pictures.gd`). `blender/check_city.py` tells whether a building stands on the road.
-
-Real: the shape and length of the route, interchanges, medians, viaducts, overpasses, toll gates, heights, building footprints, number of floors where the map knows it, rivers, names of exits, landmarks and mountains.
-Not real: every road has at least three lanes of 3.6 m each way (`LANES` and `LANE` in `blender/route.py`); nobody stops at the toll gates; most building heights, all colours and roofs and the walls against noise are guessed; kilometre signs count from the start of the map.
-
-## Adding a highway
-Add an entry with `"set":"highway"` to `data/maps.json`: `track` (length, sharpest bend, how much it bends, hills, seed, viaducts), `biome` (colours of land and mountains, the shape of the land, what grows there) and a landmark from `blender/biomes.py`. Then:
+Add an entry to `data/maps.json`: `track` (length, sharpest bend, how much it bends, hills, seed, viaducts), `biome` (colours of land and mountains, the shape of the land, what grows there) and a landmark from `blender/biomes.py`. Then:
 
     blender -b --factory-startup -P blender/make_track.py
 
-Times of day and skies are `THEMES` in `scripts/scenery.gd`.
+It tells how far you can see over every crest. Times of day and skies are `THEMES` in `scripts/scenery.gd`. A map also needs a song (a function in `blender/music.py` and its name in `SONGS` in `scripts/music.gd`) and a picture (`tests/make_map_pictures.gd`).
 
 ## Rebuilding the art
     blender -b --factory-startup -P blender/biomes.py
     blender -b --factory-startup -P blender/far_cars.py          (after cars.py: the light versions for far away)
     blender -b --factory-startup -P blender/cars.py -- gt hyper hachi sedan suv sport van truck bus pickup angkot motorbike hatch mpv dcab taxi boxvan dumptruck tanker
     blender -b --factory-startup -P blender/cockpit.py
-    blender -b --factory-startup -P blender/landmarks.py
     blender -b --factory-startup -P blender/props.py
-    blender -b --factory-startup -P blender/local.py
     blender -b --factory-startup -P blender/textures.py
-    blender -b --factory-startup -P blender/town_textures.py
     blender -b --factory-startup -P blender/sounds.py
-    blender -b --factory-startup -P blender/music.py -- menu surabaya malang semarang bali yogyakarta makassar manado jakarta bandung
+    blender -b --factory-startup -P blender/music.py -- menu sakura savanna canyon tropic pines snow autumn fjord night alpine
 
 Each run also saves editable copies in `blender/files/`, and overwrites them, so save hand edits under another name.
 
 ## Tests
     godot_console --headless --path . --script res://tests/run_tests.gd -- basics career traffic
-    ... -- drive-bali-suv     (any map and car, whole route)
+    ... -- drive-fjord-suv     (any map and car, whole route)
 
-    godot_console --headless --path . --script res://tests/run_split_tests.gd -- rules race-semarang race-bali-apart
+    godot_console --headless --path . --script res://tests/run_split_tests.gd -- rules race-snow race-fjord-apart
 
 ## Credits
-All music and sounds are original and generated by the scripts in `blender/`; nothing is sampled.
-Heights: Open-Meteo.com (CC BY 4.0), Copernicus DEM GLO-90.
-Map data (c) OpenStreetMap contributors, ODbL. Keep the credit in the main menu.
-Shop, fuel, food, bank and car brands from the map are replaced by general words; names of public places and landmarks are kept.
+All roads, models, music and sounds are original and generated by the scripts in `blender/`; nothing is sampled.

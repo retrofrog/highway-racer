@@ -1,6 +1,6 @@
 class_name Highway
 extends Node3D
-## The road, following Route, with the real surroundings from OpenStreetMap (blender/city.py).
+## The road, following Route, and everything beside it: land, woods, mountains, signs and what is built on the way.
 ## The player stays at the origin facing -Z and the road moves past, so positions stay precise.
 ## How many lanes there are, how wide they are and what lies between the directions is the business of Route: it changes
 ## along the way, as on the real road.
@@ -13,12 +13,8 @@ const GANTRY_EVERY := 7          # One sign in each set of chunks this long.
 enum Strip { ROAD, SHOULDER, FIELD, BESIDE, GRASS, MEADOW }
 ## Parts of a strip that are only there on some stretches: see shaders/road.gdshaderinc.
 enum Part { ALWAYS, MEDIAN, HEDGE, PAVEMENT_LEFT, PAVEMENT_RIGHT, POSTS_LEFT, POSTS_RIGHT, RAIL, LAMPS, GUARD, MEDIAN_GUARD, POLES_LEFT, POLES_RIGHT }
-const SHARP := 9.0               # Degrees per chunk that get warning signs.
-const STREET_SIZE := {"Penjor": 1.1, "Lanterns": 1.35, "JogjaLamp": 1.3, "Flags": 1.25, "OndelOndel": 1.25, "TeaRow": 0.9}
+const SHARP := 7.0               # Degrees per chunk that get warning signs.
 const STRIPS := ["Side", "Median", "Posts", "Lamp"]
-const TREES := ["TreeRound", "TreeRound", "TreePalm", "TreeRound"]
-const BOARDS := ["HATI-HATI\nDI JALAN", "ISTIRAHAT\nBILA LELAH", "PASANG\nIKLAN DI SINI", "UTAMAKAN\nKESELAMATAN", "KOPI PANAS\n24 JAM"]
-const DARK_TEXT := Color(0.06, 0.08, 0.20)
 const LIGHT_TEXT := Color(0.95, 0.96, 0.92)
 
 
@@ -27,15 +23,12 @@ class Chunk:
 	var index := -999999
 	var strips: Array[MeshInstance3D] = []       # See Strip.
 	var city: MeshInstance3D
-	var sea: MeshInstance3D
 	var props: Array[Dictionary] = []            # {node, at, basis, use}
 	var gantry: Node3D
 	var gantry_signs: Array[Label3D] = []
 	var chevrons: Array[MeshInstance3D] = []
-	var shops: Array[Node3D] = []
-	var streets: Array[Node3D] = []
-	var board: Node3D
-	var woods: Array[MultiMeshInstance3D] = []   # Trees, rocks and towers of a designed highway.
+	var woods: Array[MultiMeshInstance3D] = []   # Trees, rocks and houses.
+	var planted := PackedVector3Array()          # Where they stand, seen from the start of the piece.
 
 
 var route := Route.new()
@@ -51,16 +44,14 @@ var _grass: ShaderMaterial
 var _strips: Array[ArrayMesh] = []       # Road, median, oncoming road, two pavements.
 var _city := {}                           # Chunk number to mesh.
 var _city_look := {}
-var _overhead := []                       # Metres where a bridge or a toll gate is over the road already.
-var _density := []                        # Buildings in each chunk.
-var _places := {}                         # Chunk number to signs.
+var _overhead := []                       # Metres where no sign fits over the road: gates and tunnels.
 var _ground: ShaderMaterial
 var _ground_origin := Vector2.ZERO
 var _last_distance := 0.0
 var _nodes := PackedVector4Array()        # Start of each chunk, for the ground far from the road.
 var _finish: Node3D
 var _landmark: Node3D                     # The landmark of this map, if it is not part of the route itself.
-var _biome := {}                          # Colours, land and woods of a designed highway; empty on a toll road.
+var _biome := {}                          # Colours, land and woods of this map.
 var _land: ShaderMaterial
 var _shoulder: ShaderMaterial
 var _bank_left := Vector4.ZERO
@@ -70,14 +61,12 @@ var peak_look: ShaderMaterial             # Scenery gives the mountains the colo
 var _finish_name: Label3D
 var _finish_gantry: Node3D
 var _finish_tiles: Node3D
-var _sea: PlaneMesh
 var road_look: ShaderMaterial              # Scenery changes these for weather and night.
 
 
 func _ready() -> void:
 	_rng.seed = 7
 	_props = _meshes_of("res://models/props.glb")
-	_props.merge(_meshes_of("res://models/local.glb"))
 	_props.merge(_meshes_of("res://models/biomes.glb"))
 	# One draw each, however many colours they have. Signs are written on, so those stay as they are.
 	for thing: String in _props:
@@ -148,8 +137,8 @@ func _show_landmark(distance: float) -> void:
 	var frame := _view * route.pose_at(at)
 	var ahead: float = map.landmark.get("ahead", 0.0)
 	frame.origin = frame * Vector3(map.landmark.x, 0, -ahead)
-	frame.origin.y = route.height_at(at) - route.height_at(distance) + map.landmark.get("up", 0.0)
-	if absf(map.landmark.x) > 40.0 and not _biome.is_empty():
+	frame.origin.y = route.height_at(at) - route.height_at(distance)
+	if absf(map.landmark.x) > 40.0:
 		frame.origin.y += bank_height(absf(map.landmark.x) - 20.0, at, map.landmark.x < 0.0) - route.lift_at(at)
 	# Turned towards those who are coming.
 	_landmark.transform = Transform3D(frame.basis * Basis(Vector3.UP, -atan2(map.landmark.x, ahead + 180.0)), frame.origin)
@@ -231,24 +220,10 @@ func _build_landmark() -> void:
 	var model: String = map.get("landmark", {}).get("model", "")
 	if model == "":
 		return
-	var parts := _meshes_of("res://models/landmarks.glb" if map.get("set", "toll") == "toll" else "res://models/biomes.glb")
+	var parts := _meshes_of("res://models/biomes.glb")
 	_landmark = Node3D.new()
 	add_child(_landmark)
 	_add_mesh(_landmark, parts[model])
-	# What stands higher than the road stands on a hill.
-	var up: float = map.landmark.get("up", 0.0)
-	if up > 3.0:
-		var hill := CylinderMesh.new()
-		hill.top_radius = map.landmark.room
-		hill.bottom_radius = map.landmark.room + up * 3.2
-		hill.height = up + 14.0
-		hill.radial_segments = 40
-		var grass := StandardMaterial3D.new()
-		grass.resource_name = "Lawn"
-		grass.albedo_color = Color(0.20, 0.27, 0.12)
-		grass.roughness = 1.0
-		hill.material = grass
-		_add_mesh(_landmark, hill).position.y = -hill.height / 2.0 - 0.15
 
 
 ## Floodlights at night: the landmark glows in its own colours. `clear`: haze does not wash it out.
@@ -299,14 +274,12 @@ func _open_city(info: Dictionary) -> void:
 	map = info
 	route = Route.new(info.id)
 	_city = {}
-	_places = {}
 	_build_landmark()
 	_build_peaks()
-	# A bridge over the sea: water as far as you can see.
 	_biome = info.get("biome", {})
 	if _ground:
 		_set_biome()
-		_ground.set_shader_parameter("water", 1.0 if _biome.get("water", 0) > 0 else 1.0 if route.sea.y - route.sea.x > route.length * 0.6 else 0.0)
+		_ground.set_shader_parameter("water", 1.0 if _biome.get("water", 0) > 0 else 0.0)
 	var meshes := _meshes_of("res://models/city_%s.glb" % info.id)
 	for key: String in meshes:
 		var mesh: ArrayMesh = meshes[key]
@@ -314,14 +287,10 @@ func _open_city(info: Dictionary) -> void:
 			mesh.surface_set_material(i, _city_look[mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
 		_city[int(key.substr(1))] = mesh
 	_overhead = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/overhead.json" % info.id))
-	_density = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/density.json" % info.id))
-	for place: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/places.json" % info.id)):
-		_places.get_or_add(int(place.at / CHUNK_LENGTH), []).append(place)
 
 
 ## Gives the land, the road and the mountains the look of this map.
 func _set_biome() -> void:
-	var designed := not _biome.is_empty()
 	var land: Array = _biome.get("land", ["#4c6633", "#668033"])
 	var rock: Array = _biome.get("rock", ["#3f5943", "#7c756d"])
 	_bank_left = _vector(_biome.get("bank_left", [0, 0, 8, 60]))
@@ -329,12 +298,12 @@ func _set_biome() -> void:
 	for look: ShaderMaterial in [_land, _grass, _ground]:
 		look.set_shader_parameter("bank_left", _bank_left)
 		look.set_shader_parameter("bank_right", _bank_right)
-		look.set_shader_parameter("painted", 1.0 if designed else 0.0)
+		look.set_shader_parameter("painted", 1.0)
 		look.set_shader_parameter("low_tint", Color(land[0]))
 		look.set_shader_parameter("high_tint", Color(land[1]))
-	_grass.set_shader_parameter("tint", Color(land[1]) if designed else Color.BLACK)
+	_grass.set_shader_parameter("tint", Color(land[1]))
 	for look: ShaderMaterial in [road_look, _shoulder]:
-		look.set_shader_parameter("clean", 1.0 if designed else 0.0)
+		look.set_shader_parameter("clean", 1.0)
 	peak_look.set_shader_parameter("foot", Color(rock[0]))
 	peak_look.set_shader_parameter("rocks", Color(rock[1]))
 	peak_look.set_shader_parameter("snow_line", _biome.get("snow", 2.0))
@@ -363,6 +332,7 @@ func _plant(chunk: Chunk, index: int) -> void:
 	var list: Array = _biome.get("scatter", [])
 	var luck := RandomNumberGenerator.new()
 	var start := route._pose_of(index * 4).affine_inverse()
+	chunk.planted.clear()
 	for i in list.size():
 		var kind: Array = list[i]
 		var woods := chunk.woods[i].multimesh
@@ -377,32 +347,27 @@ func _plant(chunk: Chunk, index: int) -> void:
 			var turn := luck.randf() * TAU
 			var distance := index * CHUNK_LENGTH + along
 			var high := bank_height(out_by, distance, left)
+			if route.has(Route.TUNNEL, distance) or route.has(Route.TUNNEL, distance + 25.0) or route.has(Route.TUNNEL, distance - 25.0):
+				continue
 			if high < -4.0 and _biome.get("water", 0) > 0:
 				continue
 			var x := route.line_at(Route.Line.EDGE_LEFT, distance) - out_by if left else route.line_at(Route.Line.EDGE_RIGHT, distance) + out_by
+			if not route.has_land(x + signf(x) * 4.0, distance):
+				continue
 			var frame := start * route.pose_at(distance)
 			var spot := frame * Vector3(x, 0, 0)
 			spot.y = high - 0.12 + Route._climb(route.slope_of(index), along) - route.lift_at(distance)
 			if kind[0].begins_with("Tower") or kind[0] == "Cabin" or kind[0] == "NeonSign":
 				turn = PI / 2.0 if left else -PI / 2.0                    # Their front faces the road.
 			woods.set_instance_transform(placed, Transform3D((frame.basis * Basis(Vector3.UP, turn)).scaled(Vector3.ONE * size), spot))
+			chunk.planted.append(spot)
 			placed += 1
 		woods.visible_instance_count = placed
 
 
-## Each building tints these with its own colour, stored in the mesh.
+## What is built on the way tints these with its own colours, stored in the mesh.
 func _city_materials() -> Dictionary:
-	var looks := {
-		"Shop": ["town_shop", 0.8, 0.0, Vector3(0.25, 1, 1)], "Upper": ["town_upper", 0.8, 0.0, Vector3(0.25, 1, 1)],
-		"House": ["town_house", 0.85, 0.0, Vector3(0.25, 1, 1)], "MetalWall": ["town_metal", 0.5, 0.3, Vector3.ONE],
-		"GlassWall": ["town_glass", 0.12, 0.4, Vector3(0.5, 0.5, 1)], "RoofTile": ["town_roof", 0.8, 0.0, Vector3.ONE],
-		"RoofMetal": ["town_metal", 0.45, 0.4, Vector3.ONE], "RoofFlat": ["town_paving", 0.95, 0.0, Vector3.ONE],
-		"Street": ["asphalt_albedo", 0.75, 0.0, Vector3(1, 1, 1)], "Paving": ["town_paving", 0.85, 0.0, Vector3.ONE],
-		"Water": [Color(0.13, 0.15, 0.12), 0.06, 0.0], "Steel": [Color(0.45, 0.45, 0.48), 0.35, 0.8],
-		"Concrete": [Color(0.72, 0.71, 0.68), 0.85, 0.0], "White": [Color(0.90, 0.90, 0.87), 0.6, 0.0],
-		"Red": [Color(0.75, 0.07, 0.06), 0.45, 0.0], "Dark": [Color(0.05, 0.05, 0.06), 0.6, 0.0],
-		"Dome": [Color(0.10, 0.42, 0.30), 0.25, 0.4], "Glow": [Color(1, 0.96, 0.88), 0.5, 0.0],
-	}
+	var looks := {"Concrete": [Color(0.72, 0.71, 0.68), 0.85, 0.0], "Glow": [Color(1, 0.96, 0.88), 0.5, 0.0]}
 	var made := {}
 	for key: String in looks:
 		var look: Array = looks[key]
@@ -411,47 +376,14 @@ func _city_materials() -> Dictionary:
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.roughness = look[1]
 		material.metallic = look[2]
-		if look[0] is String:
-			material.albedo_texture = load("res://textures/%s.png" % look[0])
-			material.uv1_scale = look[3]
-			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			# Relief and roughness: window panes mirror the sky, plaster does not.
-			if ResourceLoader.exists("res://textures/%s_n.png" % look[0]):
-				material.normal_enabled = true
-				material.normal_texture = load("res://textures/%s_n.png" % look[0])
-			if ResourceLoader.exists("res://textures/%s_r.png" % look[0]):
-				material.roughness = 1.0
-				material.roughness_texture = load("res://textures/%s_r.png" % look[0])
-				material.metallic_specular = 0.6
-		else:
-			material.albedo_color = look[0]
+		material.albedo_color = look[0]
 		made[key] = material
-	made.Shop.emission_enabled = true
-	made.Shop.emission = Color.BLACK
-	made.Shop.emission_texture = load("res://textures/town_shop_lit.png")
-	made.Shop.emission_energy_multiplier = 1.6
-	for kind: String in ["Upper", "House", "GlassWall"]:
-		made[kind].emission_enabled = true
-		made[kind].emission = Color.BLACK
-		made[kind].emission_energy_multiplier = 0.0
-		made[kind].emission_texture = load("res://textures/town_%s_lit.png" % {"Upper": "upper", "House": "house", "GlassWall": "glass"}[kind])
 	made.Glow.emission_enabled = true
 	made.Glow.emission = Color(1, 0.95, 0.85)
 	return made
 
 
 func _build_ground() -> void:
-	_sea = PlaneMesh.new()
-	_sea.size = Vector2(1700, CHUNK_LENGTH + 6.0)
-	var water := StandardMaterial3D.new()
-	water.albedo_color = Color(0.05, 0.16, 0.20)
-	water.roughness = 0.08
-	water.metallic = 0.2
-	water.normal_enabled = true
-	water.normal_texture = load("res://textures/asphalt_normal.png")
-	water.normal_scale = 0.35
-	water.uv1_scale = Vector3(70, 2, 1)
-	_sea.material = water
 	_ground = ShaderMaterial.new()
 	_ground.shader = load("res://shaders/ground.gdshader")
 	_ground.set_shader_parameter("grass_tex", load("res://textures/grass.png"))
@@ -699,34 +631,13 @@ func _build_chunk(slot: int) -> Chunk:
 		woods.visible = false
 		chunk.root.add_child(woods)
 		chunk.woods.append(woods)
-	chunk.sea = _add_mesh(chunk.root, _sea)
-	chunk.sea.position = Vector3(0, -0.055, -CHUNK_LENGTH / 2.0)
 	# x counts from the outer edge of the road: below 0 on the left, above 0 on the right.
-	# A few street trees everywhere, and more in the open fields.
-	for x: float in [-1.5, 1.5]:
-		_prop(chunk, "TreeRound", Vector3(x, 0.1, _rng.randf_range(-8, 14)), _rng.randf() * TAU, _rng.randf_range(0.45, 0.62), "street")
-	# What only this city has, on both pavements.
-	for z: float in [12.0, -8.0]:
-		_prop(chunk, "Bush", Vector3(-1.35, 0.15, z), 0.0, 1.0, "local")
-		_prop(chunk, "Bush", Vector3(1.35, 0.15, z - 9.0), 0.0, 1.0, "local")
-	for i in 7:
-		var side := -1.0 if i % 2 else 1.0
-		_prop(chunk, TREES[_rng.randi() % TREES.size()], Vector3(side * _rng.randf_range(5, 62), -0.1, _rng.randf_range(-18, 18)),
-			_rng.randf() * TAU, _rng.randf_range(0.8, 1.4), "field")
-	for i in 4:
-		_prop(chunk, "Bush", Vector3((1.0 if i % 2 else -1.0) * _rng.randf_range(3.0, 9.0), -0.1, _rng.randf_range(-19, 19)), _rng.randf() * TAU, _rng.randf_range(0.7, 1.3), "field")
 	for z: float in [-10.0, 10.0]:
 		chunk.chevrons.append(_prop(chunk, "ChevronRight", Vector3(0, 0, z), 0.0, 1.15, "chevron"))
 	if slot % GANTRY_EVERY == 3:
 		chunk.gantry = _prop(chunk, "Gantry", Vector3.ZERO, 0.0, 1.0, "gantry")
 		for x: float in [-3.5, 3.5]:
 			chunk.gantry_signs.append(_text(chunk.gantry, Vector3(x, 7.5, 0.66), LIGHT_TEXT))
-	if slot % GANTRY_EVERY == 6:
-		chunk.board = _prop(chunk, "Billboard", Vector3(-8.5, 0, 0), 0.25, 0.8, "board")
-		_text(chunk.board, Vector3(0, 7.6, 0.18), Color(0.70, 0.08, 0.07), 0.013)
-	for i in 2:
-		chunk.shops.append(_sign(chunk, "ShopSign", 0.07, DARK_TEXT))
-		chunk.streets.append(_sign(chunk, "StreetSign", 2.5, LIGHT_TEXT))
 	return chunk
 
 
@@ -737,19 +648,15 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 	var a := route.lines[number]
 	var b := route.lines[posmod(index + 1, route.chunks)]
 	var lanes := route.lanes[number]
-	var side := route.openings[number]
-	var divided := lanes[0] == Route.Kind.DIVIDED
-	var town := lanes[3] & Route.TOWN > 0
+	var tunnel := lanes[3] & Route.TUNNEL > 0
 	var bridge := lanes[3] & Route.BRIDGE > 0
-	var at_sea := number * CHUNK_LENGTH >= route.sea.x and (number + 1) * CHUNK_LENGTH <= route.sea.y
 	var parts := 1
-	if divided:
-		parts |= 1 << (Part.MEDIAN if _biome.is_empty() else Part.MEDIAN_GUARD)
-		if town or map.get("theme", "") == "neon":
-			parts |= 1 << Part.HEDGE                                # The lamps.
+	parts |= 1 << Part.MEDIAN_GUARD
+	if map.get("lamps", false) and not tunnel:
+		parts |= 1 << Part.HEDGE                                    # The lamps.
 	var drop := Vector2(route.lift[number], route.lift[posmod(index + 1, route.chunks)])
 	var high := maxf(drop.x, drop.y)
-	parts |= 1 << (Part.RAIL if (bridge or high > 2.0) and not at_sea else Part.GUARD)
+	parts |= 1 << (Part.RAIL if bridge or high > 2.0 else Part.GUARD)
 	var bends: Array[float] = []
 	var room := route.room.slice(number * 4, number * 4 + 5)
 	for i in 5:
@@ -767,57 +674,32 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 		strip.set_instance_shader_parameter("left_to", Vector3(b[0], b[1], b[2]))
 		strip.set_instance_shader_parameter("right_to", Vector3(b[3], b[4], b[5]))
 		strip.set_instance_shader_parameter("road_info", Vector4(lanes[1], lanes[2], lanes[0], parts))
-		strip.set_instance_shader_parameter("gaps", Vector4(side[0], side[1], side[2], side[3]))
 	chunk.city.mesh = _city.get(number)
-	chunk.sea.visible = at_sea
-	chunk.strips[Strip.FIELD].visible = not at_sea
 	chunk.strips[Strip.FIELD].set_instance_shader_parameter("drop", drop)
-	if at_sea:
-		# The water stays level under the bridge, as high as at its lower end.
-		var low := minf(route.height_at(route.sea.x), route.height_at(route.sea.y))
-		chunk.sea.position.y = low - 5.0 - route.height_at(number * CHUNK_LENGTH)
-	var open: bool = _density[number] < 3 and not at_sea and _biome.is_empty()
-	if not _biome.is_empty():
-		_plant(chunk, index)
-	chunk.strips[Strip.GRASS].visible = not at_sea and high < 0.1 and (_biome.is_empty() or _biome.get("blades", false))
-	chunk.strips[Strip.MEADOW].visible = (open or _biome.get("blades", false)) and high < 0.1
+	_plant(chunk, index)
+	var grown: bool = _biome.get("blades", false) and high < 0.1 and not tunnel
+	chunk.strips[Strip.GRASS].visible = grown
+	chunk.strips[Strip.MEADOW].visible = grown
 	for prop in chunk.props:
 		var at: Vector3 = prop.at
 		var turn_it: Basis = prop.basis
 		var along := CHUNK_LENGTH / 2.0 - at.z
 		match prop.use:
-			"field":
-				prop.node.visible = open
-				if prop.tree >= 0:
-					prop.node.mesh = _props[map.trees[posmod(number + prop.tree, map.trees.size())]]
-			"local":
-				var thing: String = map.street[posmod(number * 4 + [12.0, 3.0, -8.0, -17.0].find(at.z), map.street.size())]
-				var gap := 0 if at.x < 0.0 else 2
-				prop.node.visible = thing != "" and not at_sea and not bridge and number > 0 and absf(along - side[gap]) > side[gap + 1] + 1.0
-				if not town:
-					at.x *= 1.6
-				if thing != "":
-					prop.node.mesh = _props[thing]
-					turn_it = Basis(Vector3.UP, -signf(at.x) * (PI / 2.0 if thing in ["Penjor", "TeaRow"] else PI / 3.0)).scaled(Vector3.ONE * STREET_SIZE.get(thing, 1.1))
-			"street": prop.node.visible = false and (number + int(at.z)) % 3 == 0
-			"board": prop.node.visible = open and high < 0.1
 			"chevron":
 				# On the outside of sharp bends, starting a little before them.
 				var worst := turn
 				for ahead in 2:
 					if absf(route.turn_of(index + ahead)) > absf(worst):
 						worst = route.turn_of(index + ahead)
-				prop.node.visible = absf(worst) >= SHARP
+				prop.node.visible = absf(worst) >= SHARP and not tunnel
 				prop.node.mesh = _props.ChevronRight if worst > 0.0 else _props.ChevronLeft
 				at.x = -0.5 if worst > 0.0 else 0.5
 		if prop.use != "gantry":
 			var x := at.x + route.line_at(Route.Line.EDGE_LEFT if at.x < 0.0 else Route.Line.EDGE_RIGHT, index * CHUNK_LENGTH + along)
 			# Not where the inside of a tight bend would put it back on the road.
-			if x * route.bend_at(index * CHUNK_LENGTH + along) > 0.7 or not route.has_land(x + signf(x) * (2.0 if prop.use == "field" else 0.2), number * CHUNK_LENGTH + along):
+			if x * route.bend_at(index * CHUNK_LENGTH + along) > 0.7 or not route.has_land(x + signf(x) * 0.2, number * CHUNK_LENGTH + along):
 				prop.node.visible = false
-			_put(prop.node, index, Vector3(x, at.y - route.lift_at(index * CHUNK_LENGTH + along), at.z), turn_it)
-	if chunk.board:
-		(chunk.board.get_child(0) as Label3D).text = BOARDS[posmod(index / GANTRY_EVERY, BOARDS.size())]
+			_put(prop.node, index, Vector3(x, at.y, at.z), turn_it)
 	if chunk.gantry:
 		# Only large roads have signs overhead. Its legs stand beside our side of the road.
 		var from := route.line_at(Route.Line.EDGE_LEFT, index * CHUNK_LENGTH + 20.0) - 0.9
@@ -826,7 +708,6 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 		_fit_gantry(chunk.gantry, from, to)
 		_put(chunk.gantry, index, Vector3(chunk.gantry.position.x, 0, 0), chunk.gantry.basis)
 		_write_gantry(chunk, number * CHUNK_LENGTH)
-	_write_places(chunk, number)
 
 
 ## The gantry was made to reach from x = -13.5 to 11.6.
@@ -842,27 +723,6 @@ func _put(node: Node3D, index: int, at: Vector3, basis_: Basis) -> void:
 	var spot := frame * Vector3(at.x, at.y, 0)
 	spot.y += Route._climb(route.slope_of(index), along)
 	node.transform = Transform3D(frame.basis * basis_, spot)
-
-
-func _write_places(chunk: Chunk, number: int) -> void:
-	for node in chunk.shops + chunk.streets:
-		node.visible = false
-	var used := [0, 0]
-	for place: Dictionary in _places.get(number, []):
-		var street := place.has("street")
-		var pool := chunk.streets if street else chunk.shops
-		if used[int(street)] >= pool.size():
-			continue
-		var node := pool[used[int(street)]]
-		used[int(street)] += 1
-		node.visible = true
-		var label: Label3D = node.get_child(0)
-		label.text = place.text
-		label.pixel_size = minf(0.0042 if street else 0.0075, (1.75 if street else 3.1) / (maxi(place.text.length(), 4) * 60.0))
-		var beside := 1.2 if street else 2.0
-		var x := route.line_at(Route.Line.EDGE_LEFT, place.at) - beside if place.side < 0 else route.line_at(Route.Line.EDGE_RIGHT, place.at) + beside
-		node.visible = route.has_land(x, place.at)
-		_put(node, chunk.index, Vector3(x, 0.0 if street else 3.9, CHUNK_LENGTH / 2.0 - fmod(place.at, CHUNK_LENGTH)), Basis.IDENTITY)
 
 
 func _write_gantry(chunk: Chunk, distance: float) -> void:
@@ -912,12 +772,6 @@ func _fit_finish() -> void:
 	_finish_tiles.transform = Transform3D(Basis.from_scale(Vector3(to - from, 1, 1)), Vector3((from + to) / 2.0, 0, 0))
 
 
-func _sign(chunk: Chunk, prop: String, height: float, color: Color) -> Node3D:
-	var node := _add_mesh(chunk.root, _props[prop])
-	_text(node, Vector3(0, height - (0.07 if prop == "ShopSign" else 0.0), 0.10), color)
-	return node
-
-
 func _text(parent: Node3D, at: Vector3, color: Color, pixel := 0.0085) -> Label3D:
 	var label := Label3D.new()
 	label.position = at
@@ -934,7 +788,7 @@ func _text(parent: Node3D, at: Vector3, color: Color, pixel := 0.0085) -> Label3
 
 func _prop(chunk: Chunk, prop: String, at: Vector3, turn: float, grow: float, use: String) -> MeshInstance3D:
 	var node := _add_mesh(chunk.root, _props[prop])
-	chunk.props.append({"node": node, "at": at, "basis": Basis(Vector3.UP, turn).scaled(Vector3.ONE * grow), "use": use, "tree": chunk.props.size() if prop in TREES else -1})
+	chunk.props.append({"node": node, "at": at, "basis": Basis(Vector3.UP, turn).scaled(Vector3.ONE * grow), "use": use})
 	return node
 
 

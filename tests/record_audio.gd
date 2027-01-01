@@ -17,7 +17,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var map := args[1] if args.size() > 1 else "surabaya"
+	var map := args[1] if args.size() > 1 else "sakura"
 	var solo := args[2] if args.size() > 2 else ""
 	var game: Game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)

@@ -25,12 +25,15 @@ var source: Traffic               # Split screen, second view: shows the vehicle
 var _next_for_partner := 0.0
 var _twins := {}                  # Id of a vehicle of `source` to the one shown here.
 var oncoming: OncomingTraffic     # The other direction.
+var lorries := 0.0                # Share of extra lorries on this map.
+var _convoy := 0
 var _recent: Array[String] = []   # The kinds of the last few that came in.
 var _racer_timer := 12.0          # Until somebody comes racing up from behind.
 var route: Route                 # The road, because hills slow heavy vehicles down.
 var level := 1.0                  # Set per map (data/maps.json, "traffic"). Higher is busier.
 ## Who is on the road, in parts of a thousand.
 const KINDS := {"mpv": 200, "sedan": 130, "hatch": 120, "suv": 170, "van": 70, "boxvan": 50, "pickup": 40, "dcab": 60, "truck": 75, "dumptruck": 35, "tanker": 30, "taxi": 20}
+const CONVOY := ["truck", "tanker", "dumptruck", "boxvan"]
 const FAST_KINDS := ["sport", "gt", "hachi", "hyper", "sedan", "hatch"]      # Those in a great hurry drive these.
 const HEAVY := ["truck", "dumptruck", "tanker", "boxvan", "angkot", "pickup"]
 ## Pulling away and comfortable braking in m/s2, distance kept in seconds.
@@ -68,7 +71,9 @@ func spacing(distance: float) -> float:
 ## Traffic lights send traffic off in waves: under 1 is a pack, over 1 is open road.
 func _wave(spot: float) -> float:
 	var swell := 0.5 + 0.5 * sin(spot / 95.0 + 1.7 * sin(spot / 330.0 + road_seed))
-	return lerpf(0.55, 1.6, swell * swell)
+	# And busy stretches take turns with quiet ones, about every two kilometres.
+	var stretch := 1.0 + 0.32 * sin(spot / 340.0 + road_seed * 1.7)
+	return lerpf(0.55, 1.6, swell * swell) * stretch
 
 
 func reset(distance := 0.0) -> void:
@@ -78,6 +83,7 @@ func reset(distance := 0.0) -> void:
 		return
 	rng.seed = hash([road_seed, int(distance)])
 	_recent.clear()
+	_convoy = 0
 	_racer_timer = 12.0
 	_next_at = distance + (75.0 if partner == null or distance > 0.0 else 120.0)
 	_behind_timer = 0.0
@@ -310,6 +316,14 @@ func _fill(next: float, at: float, other_at: float, distance: float) -> float:
 func _pick_kind() -> String:
 	# Not the same kind again and again: whatever came by last has to wait a little.
 	var luck := rng.randf()
+	if _convoy > 0:
+		_convoy -= 1
+		return CONVOY[int(luck * CONVOY.size())]
+	if luck < 0.018 + lorries * 0.12:
+		_convoy = 2                                               # Three lorries after each other.
+		return CONVOY[0]
+	if rng.randf() < lorries:
+		return CONVOY[int(luck * CONVOY.size())]
 	var kind := kind_for(luck)
 	for again in 3:
 		if not kind in _recent:

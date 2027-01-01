@@ -25,15 +25,15 @@ func _run() -> void:
 	game.sound_menu.open()
 	await _save("sound")
 	game.sound_menu.close()
-	game.career.times = {"surabaya": 400.0, "malang": 330.0, "bali": 372.0}
+	game.career.times = {"sakura": 400.0, "canyon": 330.0, "fjord": 372.0}
 	game.career.money = 61500000
 	game.career.garage = {"sedan": {"engine": 1}, "angkot": {}, "suv": {"tyres": 2}}
 	game.career.car = "suv"
 	game._open_career(true)
 	game.career_menu._looking = ""
-	game.career_menu._looking = "makassar"
+	game.career_menu._looking = "autumn"
 	game.career_menu._draw_maps()
-	game.load_map("makassar")
+	game.load_map("autumn")
 	await create_timer(0.6).timeout
 	await _save("campaign")
 	game.career_menu.close()
@@ -47,7 +47,7 @@ func _run() -> void:
 	game._cruise(0.016)
 	await _save("garage_hyper")
 	game.career_menu.close()
-	game.load_map("surabaya")
+	game.load_map("sakura")
 	game.new_round(Game.Mode.JOURNEY)
 	game.distance = 9000.0
 	game.checkpoint = 3
@@ -76,9 +76,9 @@ func _run() -> void:
 		game.simulate(1.0 / 60, 0, 0, 0)
 	await create_timer(1.4).timeout
 	await _save("result")
-	var spots := {"surabaya": 700.0, "malang": 6000.0, "semarang": 5200.0, "yogyakarta": 6000.0, "manado": 7000.0, "bali": 3000.0, "makassar": 2300.0, "jakarta": 5200.0, "bandung": 5000.0}
+	var spots := {"sakura": 700.0, "canyon": 6000.0, "snow": 5200.0, "savanna": 6000.0, "pines": 7000.0, "fjord": 3000.0, "autumn": 2300.0, "night": 5200.0, "alpine": 5000.0}
 	for id: String in spots:
-		var car: String = {"surabaya": "sedan", "malang": "angkot", "semarang": "hachi", "yogyakarta": "sport", "manado": "gt", "bali": "suv", "makassar": "sport", "jakarta": "gt", "bandung": "hyper"}[id]
+		var car: String = {"sakura": "sedan", "canyon": "angkot", "snow": "hachi", "savanna": "sport", "pines": "gt", "fjord": "suv", "autumn": "sport", "night": "gt", "alpine": "hyper"}[id]
 		game.load_map(id)
 		game.use_car(car)
 		for seat in [false, true]:

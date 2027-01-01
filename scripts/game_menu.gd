@@ -4,7 +4,6 @@ extends CanvasLayer
 
 const HINTS := [["ENTER", "Choose"], ["ARROWS", "Move"]]
 const DRIVE_HINTS := [["W S", "Gas, brake"], ["A D", "Steer"], ["SHIFT", "Nitro"], ["H", "Horn"], ["C", "View"], ["RMB", "Look"], ["ESC", "Pause"]]
-const CREDIT := "Map data © OpenStreetMap contributors, heights Open-Meteo"      # Required by the OpenStreetMap licence.
 
 var _page: Control
 var _first: Button
@@ -38,7 +37,7 @@ func open_main(items: Array, chips: Array, car: String, place: String) -> void:
 	where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UI.place(where, Control.PRESET_BOTTOM_RIGHT, Rect2(-700, -76, 652, 26))
 	_page.add_child(where)
-	_page.add_child(UI.footer(DRIVE_HINTS, CREDIT))
+	_page.add_child(UI.footer(DRIVE_HINTS))
 	for part: Control in [logo, kerb]:
 		UI.enter(part)
 

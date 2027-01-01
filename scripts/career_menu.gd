@@ -9,7 +9,7 @@ signal show_map(id: String)            # Preview behind the menu.
 signal show_car(id: String)
 
 const WEATHER := {"sore": "LATE AFTERNOON", "pagi": "MISTY MORNING", "fajar": "SUNRISE", "siang": "MIDDAY SUN", "senja": "SUNSET", "malam": "NIGHT", "kabut": "RAIN AND FOG", "badai": "STORMY NIGHT",
-	"sakura": "SPRING EVENING", "canyon": "DESERT SUN", "pines": "FOREST LIGHT", "fjord": "SEA AIR", "savanna": "GOLDEN HOUR", "alpine": "CLEAR SKY", "snow": "WINTER DAY", "neon": "NEON NIGHT"}
+	"sakura": "SPRING EVENING", "canyon": "DESERT SUN", "pines": "FOREST LIGHT", "fjord": "SEA AIR", "savanna": "GOLDEN HOUR", "alpine": "CLEAR SKY", "snow": "WINTER DAY", "autumn": "AUTUMN LIGHT", "tropic": "SEA BREEZE", "night": "MOONLIGHT"}
 
 const TILE_GAP := 9
 
@@ -35,13 +35,7 @@ func setup(the_career: Career) -> void:
 func open_maps() -> void:
 	_view = "maps"
 	_looking = career.map
-	if not career.seen_highways:
-		career.seen_highways = true
-		career.save()
-		_looking = Maps.of_set("highway")[0].id
 	_show()
-	if _looking != career.map:
-		show_map.emit(_looking)
 
 
 func open_garage() -> void:
@@ -78,10 +72,6 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if _view == "maps" and not event.is_echo():
-		if event.is_action_pressed("pick_set"):
-			_other_set()
-			get_viewport().set_input_as_handled()
-			return
 		if event.is_action_pressed("pick_sky"):
 			_next_sky()
 		elif event.is_action_pressed("pick_rival"):
@@ -159,8 +149,7 @@ func _new_card() -> Control:
 # ---------------------------------------------------------------- maps
 
 func _draw_maps() -> void:
-	_start_page("TIME ATTACK", [["ENTER", "Start"], ["< >", "Choose a road"], ["TAB", "Highways or toll roads"], ["BACK", "Back"]])
-	_draw_sets()
+	_start_page("TIME ATTACK", [["ENTER", "Start"], ["< >", "Choose a road"], ["BACK", "Back"]])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", TILE_GAP)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -168,7 +157,7 @@ func _draw_maps() -> void:
 	_page.add_child(row)
 	var chosen: Button = null
 	var number := 0
-	for info: Dictionary in Maps.of_set(Maps.find(_looking).set):
+	for info: Dictionary in Maps.all():
 		number += 1
 		var tile := _map_tile(info, number)
 		row.add_child(tile)
@@ -178,36 +167,11 @@ func _draw_maps() -> void:
 	chosen.grab_focus()
 
 
-## Two kinds of maps: highways made for racing, and real toll roads.
-func _draw_sets() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	UI.place(row, Control.PRESET_TOP_LEFT, Rect2(330, 34, 700, 42))
-	_page.add_child(row)
-	var now: String = Maps.find(_looking).set
-	for kind: Array in [["highway", "HIGHWAYS"], ["toll", "TOLL ROADS"]]:
-		var chip := UI.chip(kind[1], 24, UI.SIGN if kind[0] == now else UI.INK, UI.INK if kind[0] == now else UI.PAPER, true)
-		chip.mouse_filter = Control.MOUSE_FILTER_STOP
-		chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		chip.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and kind[0] != now:
-				_other_set.call_deferred())
-		row.add_child(chip)
-
-
-func _other_set() -> void:
-	UI.sound("select", -14.0)
-	var list := Maps.of_set("toll" if Maps.find(_looking).set == "highway" else "highway")
-	_looking = list[0].id
-	_draw_maps()
-	show_map.emit(_looking)
-
-
 func _map_tile(info: Dictionary, number: int) -> Button:
 	var open := career.is_open(info.id)
 	var medal := career.medal(info.id)
 	var tile := Button.new()
-	tile.custom_minimum_size = Vector2(minf(190.0, (1220.0 + TILE_GAP) / Maps.of_set(info.set).size() - TILE_GAP), 196)       # All of them fit side by side.
+	tile.custom_minimum_size = Vector2(minf(190.0, (1220.0 + TILE_GAP) / Maps.all().size() - TILE_GAP), 196)       # All of them fit side by side.
 	tile.disabled = not open
 	tile.clip_contents = false
 	for look: String in ["normal", "hover", "disabled", "pressed", "hover_pressed"]:
