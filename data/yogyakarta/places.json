@@ -1,0 +1,855 @@
+[
+{
+"at": 4706.3,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 7180.7,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 7074.8,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 11464.1,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 6127.2,
+"side": -1,
+"text": "RESTO"
+},
+{
+"at": 1906.7,
+"side": 1,
+"text": "TOKO ALAT"
+},
+{
+"at": 1240.2,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 1517.5,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 1838.0,
+"side": -1,
+"text": "ATM"
+},
+{
+"at": 1942.8,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 2599.0,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 2425.0,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 2729.2,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 2440.1,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 4273.5,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 3294.2,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 788.4,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 3897.7,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 4782.6,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 4814.8,
+"side": -1,
+"text": "ATM"
+},
+{
+"at": 5283.2,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 4941.7,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 549.3,
+"side": 1,
+"text": "SPBU"
+},
+{
+"at": 978.8,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 1948.8,
+"side": 1,
+"text": "RESTO"
+},
+{
+"at": 1341.6,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 2227.0,
+"side": -1,
+"text": "RESTO"
+},
+{
+"at": 2282.1,
+"side": -1,
+"text": "KOPI"
+},
+{
+"at": 1111.3,
+"side": 1,
+"text": "RUMAH SAKIT SILOAM"
+},
+{
+"at": 77.7,
+"side": -1,
+"text": "PALM KIDS"
+},
+{
+"at": 129.8,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 9427.3,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 11522.2,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 11323.0,
+"side": -1,
+"text": "RESTO"
+},
+{
+"at": 6409.2,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 7267.5,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 5229.0,
+"side": 1,
+"text": "DEALER MOBIL"
+},
+{
+"at": 4036.3,
+"side": -1,
+"text": "DEALER MOBIL"
+},
+{
+"at": 3061.4,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 4549.6,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 3588.6,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 6689.2,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 9203.6,
+"side": 1,
+"text": "ATM"
+},
+{
+"at": 7706.7,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 8175.8,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 9363.0,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 8566.0,
+"side": -1,
+"text": "DEALER MOBIL"
+},
+{
+"at": 9241.9,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 7827.7,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 10247.1,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 10351.1,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 6228.5,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 1257.4,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 4153.8,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 3515.7,
+"side": -1,
+"text": "TOKO BANGUNAN"
+},
+{
+"at": 2769.7,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 3351.2,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 784.4,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 1062.5,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 5145.4,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 12474.1,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 12618.7,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 12698.9,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 1188.2,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 1033.0,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 9513.7,
+"side": -1,
+"text": "SD KANISIUS KALASAN"
+},
+{
+"at": 10320.0,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 9354.7,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 7767.0,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 8649.0,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 11585.9,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 8352.1,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 11828.5,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 11470.4,
+"side": 1,
+"text": "SPBU"
+},
+{
+"at": 9095.9,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 10877.8,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 11683.9,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 11294.7,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 10031.9,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 12097.7,
+"side": -1,
+"text": "RESTO"
+},
+{
+"at": 12214.4,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 1728.9,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 7597.7,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 7208.9,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 11768.3,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 7116.9,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 7500.7,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 253.8,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 10450.2,
+"side": 1,
+"text": "BANK"
+},
+{
+"at": 11065.5,
+"side": -1,
+"text": "KOPI"
+},
+{
+"at": 9840.1,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 10823.8,
+"side": -1,
+"text": "ATM"
+},
+{
+"at": 8796.8,
+"side": -1,
+"text": "ATM"
+},
+{
+"at": 10962.7,
+"side": -1,
+"text": "KOPI"
+},
+{
+"at": 7732.9,
+"side": 1,
+"text": "KOPI"
+},
+{
+"at": 2295.5,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 6543.7,
+"side": 1,
+"text": "SD NEGERI 1 SOROGENEN"
+},
+{
+"at": 9600.6,
+"side": 1,
+"text": "KOPI"
+},
+{
+"at": 1087.0,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 9261.6,
+"side": -1,
+"text": "SWALAYAN"
+},
+{
+"at": 10506.4,
+"side": -1,
+"text": "KOPI"
+},
+{
+"at": 3248.8,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 2869.3,
+"side": -1,
+"text": "RESTO"
+},
+{
+"at": 3491.7,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 11682.9,
+"side": -1,
+"text": "MASJID BAITUSSAFAR"
+},
+{
+"at": 1152.4,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 9705.3,
+"side": -1,
+"text": "SMP KANISIUS"
+},
+{
+"at": 11266.8,
+"side": -1,
+"text": "MASJID NUR UMMI"
+},
+{
+"at": 1663.0,
+"side": -1,
+"text": "INSTITUT PERTANIAN STIPER"
+},
+{
+"at": 1130.3,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 5079.6,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 3725.0,
+"side": -1,
+"text": "SWALAYAN"
+},
+{
+"at": 3003.5,
+"side": -1,
+"text": "SPBU"
+},
+{
+"at": 2489.9,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 2840.5,
+"side": 1,
+"text": "SPBU"
+},
+{
+"at": 2043.7,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 2147.4,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 175.5,
+"side": -1,
+"text": "KLINIK"
+},
+{
+"at": 3681.5,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 3769.6,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 9528.8,
+"side": 1,
+"text": "MASJID KRINGINAN"
+},
+{
+"at": 9547.4,
+"side": -1,
+"text": "RS PARU PARU"
+},
+{
+"at": 5537.5,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 10621.7,
+"side": -1,
+"text": "SMP N 1 KALASAN"
+},
+{
+"at": 10674.6,
+"side": -1,
+"text": "RUMAH SAKIT BHAYANGKARA"
+},
+{
+"at": 8754.5,
+"side": -1,
+"text": "MASJID AR-ROHMAN -"
+},
+{
+"at": 10252.7,
+"side": 1,
+"text": "MASJID KALIBENING"
+},
+{
+"at": 10008.5,
+"side": -1,
+"text": "SDN KALASAN I"
+},
+{
+"at": 10747.0,
+"side": -1,
+"text": "POLSEK KALASAN"
+},
+{
+"at": 475.6,
+"side": 1,
+"text": "SDN DEMANGAN"
+},
+{
+"at": 880.7,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 970.5,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 1055.6,
+"side": -1,
+"text": "BANK"
+},
+{
+"at": 739.8,
+"side": -1,
+"text": "HOTEL"
+},
+{
+"at": 4319.5,
+"side": -1,
+"text": "TRANSMART MAGUWO"
+},
+{
+"at": 9992.8,
+"side": 1,
+"text": "MINIMARKET"
+},
+{
+"at": 9962.8,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 8286.7,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 8337.6,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 3264.1,
+"side": -1,
+"text": "BONSAI EVRY"
+},
+{
+"at": 12383.5,
+"side": 1,
+"text": "SMA NEGERI 1 KALASAN"
+},
+{
+"at": 2347.5,
+"side": -1,
+"text": "TAMAN AMBARRUKMO"
+},
+{
+"at": 3649.2,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 2894.5,
+"side": -1,
+"text": "RESTO"
+},
+{
+"at": 2931.7,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 2964.8,
+"side": -1,
+"text": "MINIMARKET"
+},
+{
+"at": 1854.1,
+"side": 1,
+"text": "HOTEL"
+},
+{
+"at": 8857.5,
+"side": -1,
+"text": "RSIY PDHI"
+},
+{
+"at": 11766.2,
+"side": -1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 1598.0,
+"side": 1,
+"text": "UIN SUNAN KALIJAGA"
+},
+{
+"at": 9451.1,
+"side": 1,
+"text": "WARUNG MAKAN"
+},
+{
+"at": 5376.0,
+"side": -1,
+"text": "POS POLISI LALU LINTAS"
+},
+{
+"at": 3306.0,
+"side": -1,
+"text": "POS POLISI LALU LINTAS"
+},
+{
+"at": 3398.3,
+"side": -1,
+"text": "BARSA CITY"
+},
+{
+"at": 13047.1,
+"side": 1,
+"text": "SATUAN PATROLI JALAN RAYA"
+},
+{
+"at": 5866.0,
+"side": -1,
+"text": "Jl. Anggrek",
+"street": true
+},
+{
+"at": 4599.6,
+"side": -1,
+"text": "Jl. Kyai Haji Muhdi",
+"street": true
+},
+{
+"at": 4364.6,
+"side": -1,
+"text": "Gg. Ismoyo",
+"street": true
+},
+{
+"at": 2680.1,
+"side": -1,
+"text": "Jl. Perumnas",
+"street": true
+},
+{
+"at": 5151.6,
+"side": -1,
+"text": "Jl. Nanas",
+"street": true
+},
+{
+"at": 6702.0,
+"side": -1,
+"text": "Jl. Sorogenen",
+"street": true
+},
+{
+"at": 12829.9,
+"side": -1,
+"text": "Jl. Prambanan Kulon",
+"street": true
+},
+{
+"at": 2561.8,
+"side": -1,
+"text": "Jl. Ampta",
+"street": true
+},
+{
+"at": 7690.3,
+"side": -1,
+"text": "Jl. Ukrim",
+"street": true
+},
+{
+"at": 7917.6,
+"side": -1,
+"text": "Jl. Cempaka",
+"street": true
+},
+{
+"at": 8037.7,
+"side": -1,
+"text": "Jl. N. Mawar",
+"street": true
+},
+{
+"at": 6815.2,
+"side": -1,
+"text": "Jl. Karanglo",
+"street": true
+},
+{
+"at": 433.5,
+"side": -1,
+"text": "Jl. Tribrata",
+"street": true
+}
+]

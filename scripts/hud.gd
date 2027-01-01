@@ -88,6 +88,12 @@ func _ready() -> void:
 	show_crash(false)
 
 
+## For half a screen: messages come below the board instead of beside it.
+func make_narrow() -> void:
+	UI.place(_popup, Control.PRESET_CENTER_TOP, Rect2(0, 212, 0, 48))
+	UI.place(_bend, Control.PRESET_CENTER_TOP, Rect2(-100, 272, 200, 56))
+
+
 func setup(route: Route) -> void:
 	_map.route = route
 	_route_bar.route = route
@@ -124,10 +130,11 @@ func show_drive(car: PlayerCar, facts: Array, distance: float) -> void:
 	_streaks.material.set_shader_parameter("strength", rush)
 
 
-## Everybody in order, all the time: on the board at the left, and above every car in sight.
-func show_standings(order: Array, player_at: float, camera: Camera3D) -> void:
-	_board.visible = not order.is_empty()
-	_names.visible = _board.visible
+## Who is where: on the board at the left in split screen, and above the other car.
+func show_standings(order: Array, player_at: float, camera: Camera3D, board := true) -> void:
+	_board.visible = board and not order.is_empty()
+	_names.visible = not order.is_empty()
+	_names.numbered = board
 	if order.is_empty():
 		return
 	_board.order = order
@@ -137,6 +144,11 @@ func show_standings(order: Array, player_at: float, camera: Camera3D) -> void:
 	_names.player_at = player_at
 	_names.camera = camera
 	_names.queue_redraw()
+
+
+## The chip with the ghost: green in front of it, red behind it.
+func show_lead(behind: float) -> void:
+	(_goal.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = UI.SIGN if absf(behind) < 0.05 else UI.GREEN if behind < 0.0 else UI.RED
 
 
 func show_bend(curve: float, too_fast: bool) -> void:
@@ -221,7 +233,7 @@ class Dial extends Control:
 				_slab(Rect2(12 + i * piece, 146, (piece - 4.0) * full, 15), paint)
 
 
-## The places of all six, with how far each is from you.
+## Both players in order, with how far the other one is from you.
 class Board extends Control:
 	const ROW := 27.0
 
@@ -249,10 +261,11 @@ class Board extends Control:
 			draw_string(UI.font(false), Vector2(size.x - 14 - wide, top + 19), gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
 
 
-## A name and a place above every opponent in sight. Labels that would overlap move up.
+## A name above the ghost or the other player, when in sight. Labels that would overlap move up.
 class Names extends Control:
 	var order := []
 	var player_at := 0.0
+	var numbered := true
 	var camera: Camera3D
 
 	func _init() -> void:
@@ -275,7 +288,7 @@ class Names extends Control:
 				continue
 			var away := absf(order[i].at - player_at)
 			var tall := int(lerpf(21.0, 15.0, clampf(away / 300.0, 0.0, 1.0)))
-			var text := "%d  %s" % [i + 1, order[i].who]
+			var text: String = "%d  %s" % [i + 1, order[i].who] if numbered else order[i].who
 			var wide := face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x + 18.0
 			var area := Rect2(clampf(spot.x - wide / 2.0, 4.0, size.x - wide - 4.0), spot.y - tall - 12.0, wide, tall + 8.0)
 			var moved := true

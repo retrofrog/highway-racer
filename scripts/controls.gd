@@ -45,10 +45,14 @@ static func notice(event: InputEvent) -> bool:
 
 ## Name of a key, or of the gamepad button that does the same.
 static func key_name(key: String) -> String:
-	if not pad_used:
+	return name_for(key, pad_used, pad)
+
+
+static func name_for(key: String, on_pad: bool, device: int) -> String:
+	if not on_pad:
 		return "ESC" if key == "BACK" else key
 	var button: String = XBOX.get(key, key)
-	var brand := Input.get_joy_name(pad).to_lower()
+	var brand := Input.get_joy_name(device).to_lower()
 	for word: String in ["ps3", "ps4", "ps5", "playstation", "dualshock", "dualsense", "sony"]:
 		if word in brand:
 			return PLAYSTATION.get(button, button)
@@ -66,10 +70,16 @@ static func steering(delta: float) -> float:
 ## A key is all or nothing, so it starts at a good part of the wheel and turns further the longer you hold it.
 ## Short taps make small corrections, holding takes a sharp bend.
 static func shape(value: float, delta: float) -> float:
-	if value == 0.0 or signf(value) != signf(_held):
-		_held = 0.0
-	_held += value * delta
-	return value * lerpf(KEY_START, 1.0, smoothstep(0.05, KEY_TIME, absf(_held)))
+	_held = held_on(_held, value, delta)
+	return wheel_of(value, _held)
+
+
+static func held_on(held: float, value: float, delta: float) -> float:
+	return (0.0 if value == 0.0 or signf(value) != signf(held) else held) + value * delta
+
+
+static func wheel_of(value: float, held: float) -> float:
+	return value * lerpf(KEY_START, 1.0, smoothstep(0.05, KEY_TIME, absf(held)))
 
 
 ## One bump. `heavy` is the slow motor, `light` the quick one.
@@ -79,16 +89,22 @@ static func bump(light: float, heavy: float, seconds: float) -> void:
 		_hum_wait = seconds
 
 
-## Steady vibration while driving: gravel, scraping, sliding, brakes, nitro and speed.
-static func feel(delta: float, car: PlayerCar, driving: bool) -> void:
-	_hum_wait -= delta
-	if _hum_wait > 0.0 or not pad_used or vibration <= 0.0:
-		return
+## What the two motors should do now.
+static func hum_of(car: PlayerCar, driving: bool) -> Vector2:
 	var fast := clampf(car.speed / PlayerCar.TOP_SPEED, 0.0, 1.0)
 	var want := Vector2.ZERO
 	if driving and not car.crashed:
 		want.x = 0.10 * fast * fast + 0.30 * car.sliding * fast + 0.25 * car.boost + (0.6 if car.scraping else 0.0)
 		want.y = 0.65 * car.rough * fast + 0.22 * car.brake_force * fast + 0.12 * car.boost + (0.4 if car.scraping else 0.0)
+	return want
+
+
+## Steady vibration while driving: gravel, scraping, sliding, brakes, nitro and speed.
+static func feel(delta: float, car: PlayerCar, driving: bool) -> void:
+	_hum_wait -= delta
+	if _hum_wait > 0.0 or not pad_used or vibration <= 0.0:
+		return
+	var want := hum_of(car, driving)
 	if want.length() < 0.03:
 		if _hum != Vector2.ZERO:
 			_hum = Vector2.ZERO

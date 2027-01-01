@@ -1,6 +1,6 @@
 extends SceneTree
 ## Takes the pictures for the campaign tiles (needs a display):
-##   godot_console --audio-driver Dummy --path . --script res://tests/make_map_pictures.gd
+##   godot_console --audio-driver Dummy --path . --script res://tests/make_map_pictures.gd [-- <map id> ...]
 
 func _initialize() -> void:
 	GameAudio.settings_path = "user://capture_settings.cfg"
@@ -17,8 +17,11 @@ func _run() -> void:
 	game.hud.visible = false
 	game.camera.view = ChaseCamera.View.CHASE
 	# How far before its landmark each picture is taken.
-	var spots := {"surabaya": 125.0, "malang": 120.0, "bali": 270.0, "suramadu": 420.0, "jakarta": 260.0, "puncak": 140.0}
+	var spots := {"surabaya": 125.0, "malang": 120.0, "semarang": 260.0, "yogyakarta": 250.0, "manado": 260.0, "bali": 270.0, "suramadu": 420.0, "jakarta": 260.0, "puncak": 140.0}
+	var wanted := OS.get_cmdline_user_args()
 	for id: String in spots:
+		if not wanted.is_empty() and id not in wanted:
+			continue
 		game.load_map(id)
 		game.use_car("gt")
 		game.new_round(Game.Mode.JOURNEY)

@@ -12,6 +12,9 @@ const BEHIND := {
 }
 
 var view := View.SEAT
+var seat: Seat                   # In split screen: the player who looks through it.
+var lens := 1.0                 # In split screen the picture is wide and low, so it shows less up and down.
+var _wide := 70.0                # The lens before that.
 var showing_garage := false     # Moves the car clear of the garage panels.
 var _blur: MotionBlur
 var _shake := 0.0
@@ -46,6 +49,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Goes to the next view and returns its name.
 func next_view() -> String:
 	view = ((view + 1) % View.size()) as View
+	if seat:
+		return NAMES[view]
 	var file := ConfigFile.new()
 	file.load(GameAudio.settings_path)
 	file.set_value("view", "camera", int(view))
@@ -78,12 +83,17 @@ func follow(delta: float, player: PlayerCar, _ahead: Vector3, weight := -1.0) ->
 		_from_behind(delta, player, BEHIND[now], fast, weight)
 	else:
 		_from_car(delta, player, now == View.BUMPER, fast, weight)
+	_apply_lens()
 	_look_around(delta, now >= View.CLOSE, player)
 	_blur.update(delta, player, self)
 
 
+func _apply_lens() -> void:
+	fov = _wide if lens == 1.0 else rad_to_deg(2.0 * atan(tan(deg_to_rad(_wide) / 2.0) * lens))
+
+
 func _look_around(delta: float, outside: bool, player: PlayerCar) -> void:
-	var stick := Vector2(Input.get_joy_axis(Controls.pad, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(Controls.pad, JOY_AXIS_RIGHT_Y))
+	var stick := seat.look() if seat else Vector2(Input.get_joy_axis(Controls.pad, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(Controls.pad, JOY_AXIS_RIGHT_Y))
 	if stick.length() > 0.25:
 		_look = _look.lerp(stick * Vector2(2.4, 0.9), 1.0 - exp(-8.0 * delta))
 	elif not _looking:
@@ -111,7 +121,7 @@ func _from_car(delta: float, player: PlayerCar, bumper: bool, fast: float, weigh
 	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * rumble
 	var eye := Vector3(0, 0.62, -player.model.size.z / 2.0 - 0.08) if bumper else Cockpit.EYE + Vector3(0, player.car.seat, 0) + _head
 	transform = seat * Transform3D(Basis.from_euler(Vector3(-0.01 if bumper else -0.085, _turn, 0)), eye + jitter)
-	fov = lerpf(fov, lerpf(60.0, 88.0, pow(fast, 1.5)) + player.boost * 9.0 - player.brake_force * 5.0, soft)
+	_wide = lerpf(_wide, lerpf(60.0, 88.0, pow(fast, 1.5)) + player.boost * 9.0 - player.brake_force * 5.0, soft)
 	h_offset = 0.0
 	v_offset = 0.0
 	if not bumper:
@@ -130,7 +140,7 @@ func _from_behind(delta: float, player: PlayerCar, spot: Array, fast: float, wei
 	var turned := Basis(Vector3.RIGHT, _slope) * Basis(Vector3.UP, _yaw)
 	position = player.position + turned * Vector3(0, lerpf(spot[1], spot[3], fast), _back)
 	basis = turned * Basis.looking_at(Vector3(0, spot[4], -16.0)) * Basis(Vector3.BACK, -_lean)
-	fov = lerpf(fov, lerpf(spot[5], spot[6], pow(fast, 1.5)) + player.boost * 10.0 - player.brake_force * 6.0, soft)
+	_wide = lerpf(_wide, lerpf(spot[5], spot[6], pow(fast, 1.5)) + player.boost * 10.0 - player.brake_force * 6.0, soft)
 	var shake := _shake + maxf(0.0, fast - 0.4) * 0.045 + player.boost * 0.02 + player.rough * fast * 0.10 + (0.05 if player.scraping else 0.0)
 	h_offset = randf_range(-1, 1) * shake
 	v_offset = randf_range(-1, 1) * shake
@@ -141,11 +151,16 @@ func show_off(player: PlayerCar, ahead: Vector3) -> void:
 	_blur.visible = false
 	player.show_from(false, true)
 	_was = -1
-	fov = 50.0
+	_wide = 50.0
+	_apply_lens()
 	h_offset = 0.0
 	v_offset = 0.0
 	position = player.position + Vector3(-4.4, 1.55, 6.4)
 	basis = Basis.looking_at(player.position + Vector3(-2.3 + ahead.x * 0.1, 1.0, -3.0) - position)
+	if seat:
+		# Half a screen: the car in the middle, under the panel with its numbers.
+		position = player.position + Vector3(-4.6, 1.7, 7.0)
+		basis = Basis.looking_at(player.position + Vector3(0, 1.9, 0) - position)
 	if showing_garage:
 		# From the front corner, slowly swinging, with the car low and right of the list.
 		var swing := sin(Time.get_ticks_msec() * 0.00035) * 0.5

@@ -1,6 +1,6 @@
 class_name CareerMenu
 extends CanvasLayer
-## The campaign and the garage. The place or the car itself fills the screen; choices sit along the bottom.
+## The maps for time attack, and the garage. The place or the car itself fills the screen; choices sit along the bottom.
 ## Mouse, keyboard and gamepad all work; Esc goes back.
 
 signal closed
@@ -8,7 +8,9 @@ signal start_map(id: String)
 signal show_map(id: String)            # Preview behind the menu.
 signal show_car(id: String)
 
-const WEATHER := {"sore": "LATE AFTERNOON", "pagi": "MISTY MORNING", "siang": "MIDDAY SUN", "senja": "SUNSET", "malam": "NIGHT", "kabut": "RAIN AND FOG"}
+const WEATHER := {"sore": "LATE AFTERNOON", "pagi": "MISTY MORNING", "fajar": "SUNRISE", "siang": "MIDDAY SUN", "senja": "SUNSET", "malam": "NIGHT", "kabut": "RAIN AND FOG"}
+
+const TILE_GAP := 9
 
 var is_open := false
 var career: Career
@@ -122,12 +124,12 @@ func _new_card() -> Control:
 	return _card
 
 
-# ---------------------------------------------------------------- campaign
+# ---------------------------------------------------------------- maps
 
 func _draw_maps() -> void:
-	_start_page("CAMPAIGN", [["ENTER", "Start"], ["< >", "Choose a road"], ["BACK", "Back"]])
+	_start_page("TIME ATTACK", [["ENTER", "Start"], ["< >", "Choose a road"], ["BACK", "Back"]])
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", TILE_GAP)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	UI.place(row, Control.PRESET_BOTTOM_WIDE, Rect2(30, -262, -60, 196))
 	_page.add_child(row)
@@ -147,7 +149,7 @@ func _map_tile(info: Dictionary, number: int) -> Button:
 	var open := career.is_open(info.id)
 	var medal := career.medal(info.id)
 	var tile := Button.new()
-	tile.custom_minimum_size = Vector2(190, 196)
+	tile.custom_minimum_size = Vector2(minf(190.0, (1220.0 + TILE_GAP) / Maps.all().size() - TILE_GAP), 196)       # All of them fit side by side.
 	tile.disabled = not open
 	tile.clip_contents = false
 	for look: String in ["normal", "hover", "disabled", "pressed", "hover_pressed"]:
@@ -168,12 +170,12 @@ func _map_tile(info: Dictionary, number: int) -> Button:
 	strip.show_behind_parent = true
 	UI.place(strip, Control.PRESET_BOTTOM_WIDE, Rect2(0, -58, 0, 58))
 	tile.add_child(strip)
-	var name := UI.text(info.name, 25, UI.PAPER if open else Color(UI.PAPER, 0.45), true)
-	name.position = Vector2(12, 3)
+	var name := UI.text(info.name, 20, UI.PAPER if open else Color(UI.PAPER, 0.45), true)
+	name.position = Vector2(9, 6)
 	strip.add_child(name)
 	var note: String = "LOCKED" if not open else Maps.MEDALS[medal] if medal > 0 else "FINISHED" if career.times.has(info.id) else "NEW"
 	var line := UI.text(note, 16, Color(UI.PAPER, 0.45) if not open else UI.MEDALS[medal] if medal > 0 else UI.DIM if career.times.has(info.id) else UI.GREEN)
-	line.position = Vector2(12, 33)
+	line.position = Vector2(9, 33)
 	strip.add_child(line)
 	var badge := UI.chip(str(number), 21, UI.INK if open else Color(UI.INK, 0.7), UI.PAPER, true)
 	badge.position = Vector2(8, 8)
@@ -233,7 +235,8 @@ func _draw_map_card() -> void:
 	tags.add_child(UI.chip("CLIMBS %d M" % roundi(Route.new(info.id).climb), 19))
 	tags.add_child(UI.chip(WEATHER[info.theme], 19))
 	tags.add_child(UI.chip("TRAFFIC  " + "I".repeat(clampi(roundi((info.traffic - 0.85) * 16.0) + 2, 1, 5)), 19))
-	tags.add_child(UI.chip("5 OPPONENTS", 19, UI.SIGN, UI.INK))
+	var ghost := Ghost.load_for(info.id, Maps.length_of(info.id))
+	tags.add_child(UI.chip("GHOST  %s" % Scores.clock(ghost.time) if ghost else "NO GHOST YET", 19, UI.NITRO if ghost else Color(UI.INK, 0.88), UI.INK if ghost else UI.PAPER))
 	var sight := UI.text("LANDMARK   %s" % info.landmark.name, 20, UI.SIGN, true)
 	UI.place(sight, Control.PRESET_TOP_LEFT, Rect2(62, 408, 500, 26))
 	card.add_child(sight)
@@ -243,10 +246,10 @@ func _draw_map_card() -> void:
 	card.add_child(goals)
 	for medal in [3, 2, 1]:
 		var row := HBoxContainer.new()
-		var label := UI.text(Race.ORDINALS[3 - medal] + " PLACE", 20, UI.MEDALS[medal])
-		label.custom_minimum_size.x = 105
+		var label := UI.text("%s  %s" % [Maps.MEDALS[medal], Scores.clock(Maps.medal_time(info.id, medal))], 20, UI.MEDALS[medal])
+		label.custom_minimum_size.x = 150
 		row.add_child(label)
-		row.add_child(UI.text(Cars.money(info.reward * Maps.PLACE_PAY[3 - medal]), 23, UI.PAPER, true))
+		row.add_child(UI.text(Cars.money(info.reward * Maps.MEDAL_PAY[medal]), 23, UI.PAPER, true))
 		if medal == career.medal(info.id):
 			row.add_child(UI.text("    YOUR BEST  %s" % Scores.clock(career.times[info.id]), 19, UI.GREEN))
 		goals.add_child(row)

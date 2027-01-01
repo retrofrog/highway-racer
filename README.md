@@ -3,16 +3,17 @@
 Race real Indonesian roads at up to 480 km/h, from the driver's seat, past the real buildings along them.
 Made with Godot 4.8 and Blender 5.3.
 
-- **Races:** five opponents on every map, in low racing cars with the engines, brakes and grip of the cars in your garage, on the same hills and in the same traffic as you. They tune their cars when you tune yours. They overtake, brake, use nitro and crash by the same rules. Racers drive through each other; everything else on the road is solid. Names, places and gaps are always on screen. The first three win gold, silver and bronze, and first place pays most.
+- **Time attack:** drive every map against the ghost of your own fastest run. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are fixed times.
+- **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. All cars and maps are free there, without upgrades, and nothing counts for your own progress.
 - **Hills:** the real height of the land along each route, plus flyovers and rolling hills, up to 12% steep. Climbing costs speed, a crest makes the car light and a dip presses it down.
-- **Landmarks:** one on every map, at its real size: Tugu Pahlawan, the ferris wheel of Batu, Garuda Wisnu Kencana, the Suramadu bridge, Monas and the Atta'awun mosque. Some stand closer to the road than in reality, so you can see them.
-- **Campaign:** six maps of about five to six minutes. Finish one to open the next.
+- **Landmarks:** one on every map, at its real size: Tugu Pahlawan, the ferris wheel of Batu, Lawang Sewu, Garuda Wisnu Kencana, the Prambanan temples, the Suramadu bridge, the Christ Blessing statue of Manado, Monas and the Atta'awun mosque. Some stand closer to the road than in reality, so you can see them.
+- **Maps:** nine (Surabaya, Malang, Semarang, Bali, Yogyakarta, Suramadu, Manado, Jakarta and Puncak) of about five to six minutes. Finish one to open the next.
 - **Garage:** seven cars that drive differently, and upgrades for engine, tyres, nitro and brakes.
 - **Endless:** three lives on any open map; pays per kilometre.
 
 You steer the car itself: with the wheel straight it goes straight on, whatever the road does. Dirt on both sides can be driven, but it is slippery and slower.
 **Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. Minibuses pull over, vehicles stand at the roadside. Nothing keeps a lane open for you, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Every bend can still be held at top speed.
-A hard crash does not end a race: the two cars share their momentum, so a truck stops you more than a car. You lose speed and engine power for a moment, snake a little, and drive on. In endless mode you have three lives.
+A hard crash does not end a drive: the two cars share their momentum, so a truck stops you more than a car. You lose speed and engine power for a moment, snake a little, and drive on. In endless mode you have three lives.
 
 - **Play:** double-click `Play.cmd`
 - **Edit:** run `Play.cmd -e`, or import this folder in Godot
@@ -48,13 +49,14 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 
 ## Changing the game
 - `scripts/ui.gd`: colours, typeface and shapes shared by every screen
-- `scripts/hud.gd`, `game_menu.gd`, `career_menu.gd`, `sound_menu.gd`: the screens. Campaign pictures come from `tests/make_map_pictures.gd`
+- `scripts/hud.gd`, `game_menu.gd`, `career_menu.gd`, `sound_menu.gd`: the screens. Map pictures come from `tests/make_map_pictures.gd`
 - `scripts/cars.gd`: cars, their numbers, prices and upgrades
-- `data/maps.json`: maps, rewards and how sharp the bends are and hills; `scripts/maps.gd`: what each place pays
+- `data/maps.json`: maps, rewards and how sharp the bends are and hills; `scripts/maps.gd`: the times for the medals and what they pay
 - `scripts/career.gd`: starting money and what everything pays
 - `scripts/scenery.gd`: time of day and weather per map
 - `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, the driver and everything that moves in there
-- `scripts/race.gd` and `racer.gd`: the opponents, their cars and skill per map, contacts and standings
+- `scripts/ghost.gd`: recording and playing back your fastest drive; `scripts/race.gd` and `racer.gd`: the ghost or the other player on the road
+- `scripts/split_screen.gd`: two players; `scripts/seat.gd`: the controls of one of them
 - `scripts/player_car.gd`: engine, brakes, tyre and steering model
 - `scripts/traffic.gd`: how much traffic (`spacing`), how fast each lane goes (`LANE_SPEED`) and how drivers behave (`TEMPER`); `traffic` in `data/maps.json` makes one map busier
 - `scripts/highway.gd`: road layout (buildings are placed for the current width by `blender/city.py`)
@@ -70,6 +72,8 @@ Add an entry to `data/maps.json` with a start and end coordinate and a theme, th
     blender -b --factory-startup -P blender/fetch_height.py -- <id>  (needs internet)
     blender -b --factory-startup -P blender/city.py -- <id>
 
+It also needs a song (a function in `blender/music.py` and its name in `SONGS` in `scripts/music.gd`), a landmark in `blender/landmarks.py` and a picture (`tests/make_map_pictures.gd`).
+
 Real: route shape, building footprints, streets, rivers, place names. Guessed: most building heights, all colours and roofs, and the road width.
 Not real: bends are sharper than on the road, S-bends are added on long straights, and the hills are steeper than in reality: flat cities get rolling hills that are not there.
 
@@ -81,13 +85,15 @@ Not real: bends are sharper than on the road, S-bends are added on long straight
     blender -b --factory-startup -P blender/textures.py
     blender -b --factory-startup -P blender/town_textures.py
     blender -b --factory-startup -P blender/sounds.py
-    blender -b --factory-startup -P blender/music.py -- menu surabaya malang bali suramadu jakarta puncak
+    blender -b --factory-startup -P blender/music.py -- menu surabaya malang semarang bali yogyakarta suramadu manado jakarta puncak
 
 Each run also saves editable copies in `blender/files/`, and overwrites them, so save hand edits under another name.
 
 ## Tests
     godot_console --headless --path . --script res://tests/run_tests.gd -- basics career traffic
     ... -- drive-bali-suv     (any map and car, whole route)
+
+    godot_console --headless --path . --script res://tests/run_split_tests.gd -- rules race-semarang race-bali-apart
 
 ## Credits
 All music and sounds are original and generated by the scripts in `blender/`; nothing is sampled.

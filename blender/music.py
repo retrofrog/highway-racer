@@ -1,5 +1,5 @@
 """Composes and plays every song:  blender -b --factory-startup -P blender/music.py -- <song> [<song> ...]
-Songs: menu surabaya malang bali suramadu jakarta puncak. All notes are written here; nothing is sampled.
+Songs: menu surabaya malang semarang bali yogyakarta suramadu manado jakarta puncak. All notes are written here; nothing is sampled.
 Each song becomes two files of equal length that the game plays together:
   music/<song>_base.ogg   chords, bass, light beat: always heard
   music/<song>_drive.ogg  full drums, runs and melody: fades in with speed
@@ -265,13 +265,12 @@ def choir(f, d):
     return out*env(len(t), .18, .35)*.55
 
 
-def phonk(name, bpm, root, riffs, line, kicks, *, bars=48, chords=(0, 0, -4, -2), choir_on=True, bell_up=12, drive=1.6, seed=1, shuffle=.0, swing808=0):
+def phonk(name, bpm, root, riffs, line, kicks, *, bars=48, chords=(0, 0, -4, -2), choir_on=True, bell_up=12, drive=1.6, seed=1, shuffle=.0, swing808=0, plan=('intro', 'drop', 'drop2', 'break', 'drop', 'drop2')):
     """riffs: four one-bar cowbell figures (step:semitones). line: 808 as (step, length, semitones). Everything hits together, loud."""
     global rng
     rng = np.random.default_rng(seed); T = Track(bpm, bars); at_ = lambda s: s + (shuffle if int(s) % 2 else 0)
-    PLAN = ['intro', 'drop', 'drop2', 'break', 'drop', 'drop2']
     for bar in range(bars):
-        part = PLAN[(bar//8) % 6]; at = bar*16; off = chords[bar % len(chords)]; last = bar % 8 == 7; full = part.startswith('drop')
+        part = plan[(bar//8) % 6]; at = bar*16; off = chords[bar % len(chords)]; last = bar % 8 == 7; full = part.startswith('drop')
         riff = [tuple(int(v) for v in n.split(':')) for n in riffs[(bar % 4)].split()]
         for s, semi in riff:                                   # The hook is always there; its echo and octave come with speed.
             T.note('base', at + at_(s), 1.4, root + 24 + bell_up + semi, cowbell, .52 if s % 4 == 0 else .44, -.12, .22)
@@ -298,8 +297,9 @@ def phonk(name, bpm, root, riffs, line, kicks, *, bars=48, chords=(0, 0, -4, -2)
     T.finish(name, pump=.60, drive=drive, room=2.0, wet=.40, low=.62, high=1.9)
 
 
-def menu():       # Idling outside the garage: the same hook, half asleep.
-    phonk('menu', 112, 41, ['0:0 3:0 6:3 10:-2', '0:0 3:0 6:3 8:5 12:3', '0:0 3:0 6:3 10:-2', '0:7 4:5 8:3 12:2'], [(0, 6, 0), (10, 4, 0)], (0, 10), chords=(0, 0, -4, -2), seed=3, drive=1.2)
+def menu():       # The hook of the game, right from the first bar: full phonk while you choose a car.
+    phonk('menu', 130, 41, ['0:0 2:0 3:3 6:0 8:7 10:5 11:3 14:-2', '0:0 2:0 3:3 6:5 8:3 10:0 12:-2 14:-5', '0:0 2:0 3:3 6:0 8:7 10:5 11:3 14:-2', '0:12 2:10 3:7 6:5 8:7 10:5 12:3 14:2'],
+          [(0, 3, 0), (3, 3, 0), (6, 3, 0), (10, 2, 3), (12, 4, 0)], (0, 3, 6, 10, 12), chords=(0, 0, -4, -2), seed=3, drive=1.7, plan=('drop', 'drop2', 'break', 'drop', 'drop2', 'drop'))
 
 
 def surabaya():   # City exit at dusk: classic drift.
@@ -330,6 +330,21 @@ def jakarta():    # One in the morning, empty flyovers, full throttle.
 def puncak():     # Mountain pass in the rain: the touge one.
     phonk('puncak', 150, 38, ['0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:0 2:7 3:0 5:8 6:0 8:10 10:8 11:7 13:3 14:2', '0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:12 2:11 3:8 5:7 6:5 8:3 10:2 11:3 13:-1 14:0'],
           [(0, 3, 0), (3, 3, 0), (6, 5, 0), (11, 2, -1), (13, 3, 0)], (0, 3, 6, 11, 13), chords=(0, 0, -4, -5), seed=16, drive=1.7)
+
+
+def semarang():   # Down Gombel hill at night: falling lines, a heavy half-step.
+    phonk('semarang', 146, 41, ['0:12 3:10 6:8 8:7 11:3 14:0', '0:12 3:10 6:8 8:7 11:5 14:7', '0:12 3:10 6:8 8:7 11:3 14:1', '0:0 2:1 4:3 6:7 8:8 10:7 12:3 14:1'],
+          [(0, 3, 0), (4, 2, 0), (6, 4, 0), (11, 2, 1), (13, 3, 0)], (0, 4, 6, 11), chords=(0, 0, 1, -4), seed=17, drive=1.7)
+
+
+def yogyakarta(): # Sunrise over the temples: five notes of the pelog scale, like a gamelan with an 808.
+    phonk('yogyakarta', 134, 43, ['0:0 2:3 4:7 6:8 8:7 12:3 14:2', '0:0 2:3 4:7 6:8 8:12 12:8 14:7', '0:12 2:8 4:7 6:3 8:2 12:3 14:0', '0:7 2:8 4:12 6:8 8:7 10:3 12:2 14:0'],
+          [(0, 4, 0), (4, 3, 0), (8, 3, 0), (11, 4, 3)], (0, 4, 8, 11), chords=(0, 0, -4, 3), seed=18, choir_on=False)
+
+
+def manado():     # From the bay up the mountain in full sun: quick, bright, always climbing.
+    phonk('manado', 154, 40, ['0:0 2:3 3:5 6:7 8:10 11:7 14:5', '0:3 2:5 3:7 6:10 8:12 11:10 14:7', '0:0 2:3 3:5 6:7 8:10 11:12 14:15', '0:15 2:12 4:10 6:7 8:10 10:7 12:5 14:3'],
+          [(0, 3, 0), (3, 3, 0), (8, 3, 0), (11, 2, 0), (14, 2, 3)], (0, 3, 8, 11, 14), chords=(0, 3, -4, -2), seed=19, drive=1.6)
 
 
 for name in sys.argv[sys.argv.index('--') + 1:]:

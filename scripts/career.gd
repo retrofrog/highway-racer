@@ -15,7 +15,6 @@ var car := "sedan"
 var map := "surabaya"
 var garage := {"sedan": {}}      # Owned cars and their upgrade levels.
 var times := {}                  # Best time per map in seconds. Present once finished.
-var places := {}                 # Best place per map, 1 is first.
 
 
 func _init() -> void:
@@ -27,7 +26,6 @@ func _init() -> void:
 	map = file.get_value("career", "map", "surabaya")
 	garage = file.get_value("career", "garage", {"sedan": {}})
 	times = file.get_value("career", "times", {})
-	places = file.get_value("career", "places", {})
 	if not garage.has(car) or not Cars.LIST.has(car):
 		car = "sedan"
 	if not is_open(map):
@@ -36,7 +34,7 @@ func _init() -> void:
 
 func save() -> void:
 	var file := ConfigFile.new()
-	for key: String in ["money", "car", "map", "garage", "times", "places"]:
+	for key: String in ["money", "car", "map", "garage", "times"]:
 		file.set_value("career", key, get(key))
 	var error := file.save(path)
 	if error != OK:
@@ -81,12 +79,12 @@ func buy_upgrade(id: String, part: String) -> bool:
 	return true
 
 
-## The first map is open. Finishing a map opens the next one.
+## The first map is open. Finishing a map opens the next one. A finished map stays open, also when a new one is put before it.
 func is_open(id: String) -> bool:
 	var before := ""
 	for info: Dictionary in Maps.all():
 		if info.id == id:
-			return before == "" or times.has(before)
+			return before == "" or times.has(before) or times.has(id)
 		before = info.id
 	return false
 
@@ -98,30 +96,27 @@ func choose_map(id: String) -> void:
 
 
 func medal(id: String) -> int:
-	if places.has(id):
-		return maxi(0, 4 - int(places[id]))
-	return Maps.medal_for(id, times.get(id, 0.0))        # Won before there were opponents.
+	return Maps.medal_for(id, times.get(id, 0.0))
 
 
-## Books a finished race. Returns the lines for the result screen.
-func finish(id: String, time: float, crashes: int, near_misses: int, place := 1) -> Dictionary:
+## Books a finished drive. `beaten`: faster than the ghost. Returns the lines for the result screen.
+func finish(id: String, time: float, crashes: int, near_misses: int, beaten := false) -> Dictionary:
 	var info := Maps.find(id)
-	var won := maxi(0, 4 - place)
+	var won := Maps.medal_for(id, time)
 	var after := _next(id)
 	var opens: bool = after != "" and not is_open(after)
 	var pay := {
-		"reward": roundi(info.reward * Maps.PLACE_PAY[place - 1]),
+		"reward": roundi(info.reward * Maps.MEDAL_PAY[won]),
+		"ghost": roundi(info.reward * Maps.GHOST_PAY) if beaten else 0,
 		"clean": roundi(info.reward * CLEAN_BONUS) if crashes == 0 else 0,
 		"near": near_misses * NEAR_MISS_PAY,
 		"medal": won,
-		"place": place,
 		"record": not times.has(id) or time < times[id],
 		"opened": Maps.find(after).name if opens else "",
 	}
-	pay.total = pay.reward + pay.clean + pay.near
+	pay.total = pay.reward + pay.clean + pay.near + pay.ghost
 	if pay.record:
 		times[id] = time
-	places[id] = mini(place, places.get(id, 6))
 	money += pay.total
 	save()
 	return pay

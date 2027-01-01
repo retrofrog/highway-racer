@@ -207,7 +207,118 @@ def attaawun():
     join(T, 'Attaawun')
 
 
-for build in (tugu_pahlawan, monas, batu, gwk, attaawun): build()
+def lawang_sewu():
+    """The "thousand doors" of Semarang: the Dutch railway office. Two towers with red domes at the corner, and long
+    wings with rows of arches under tiled roofs."""
+    T = []; P, X = T.append, T.extend; wall = mat('Lime wall', (.80, .78, .72), .7); trim = mat('Brick trim', (.50, .20, .12), .75); dome_ = mat('Dome red', (.52, .10, .06), .5); roof = mat('Old tile', (.36, .13, .08), .75)
+    def arch(at, rot, w, h, deep=.35):           # A dark opening with a round top and a pale edge.
+        at = V(at); P(rbox((w, deep, h - w/2), at + rot @ V((0, 0, (h - w/2)/2)), dark, 0, 1, rot))
+        for r, y, m in ((w/2, 0, dark), (w/2 + .22, .14, trim)):
+            o = lathe([(-deep/2, 0), (-deep/2, r), (deep/2, r), (deep/2, 0)], m, 'Y', 20); o.data.transform(Matrix.Translation(at + rot @ V((0, y, h - w/2))) @ rot.to_4x4()); P(o)
+    for s in (1, -1):                               # The wings run back from the corner, at right angles to each other.
+        rot = R(s*math.radians(45)) if s > 0 else R(math.radians(-45)); along = rot @ V((s, 0, 0)); out = rot @ V((0, -1, 0)); L = 62; mid = along*(L/2 + 9) + V((0, 9, 0)); q = rot
+        P(rbox((L, 15, 13.5), mid + V((0, 0, 6.75)), wall, .05, 1, q)); P(rbox((L + .6, 15.6, .6), mid + V((0, 0, 6.4)), trim, .05, 1, q)); P(rbox((L + 1.2, 16.4, .5), mid + V((0, 0, 13.6)), trim, .05, 1, q)); P(rbox((L, 16.0, 1.0), mid + V((0, 0, .5)), trim, .05, 1, q))
+        n = 15
+        for i in range(n):
+            x = (i - (n - 1)/2)*L/n
+            for z, h in ((1.1, 4.6), (7.0, 5.0)):
+                arch(mid + q @ V((x, -7.45, z)), q, 2.6, h); arch(mid + q @ V((x, 7.45, z)), q @ R(math.pi), 2.6, h)
+        def slab(half, deep, z0, z1, over=1.2):
+            rows = [[mid + q @ V((sx*(half + over), sy*(deep + over), z0)) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))], [mid + q @ V((sx*(half + over), sy*(deep + over), z0 + .3)) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))], [mid + q @ V((sx*(half - deep*.8), sy*.35, z1)) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))]]
+            P(loft([[tuple(p) for p in r] for r in rows], roof, angle=20))
+        slab(L/2, 7.5, 13.8, 20.6)
+        for i in range(7):                         # Dormers with little hipped roofs.
+            c_ = mid + q @ V(((i - 3)*L/7.6, -5.0, 16.4)); P(rbox((2.6, 2.6, 1.9), c_, wall, .03, 1, q)); P(rbox((1.9, .1, 1.1), c_ + q @ V((0, -1.33, .1)), dark, 0, 1, q)); P(loft([[tuple(c_ + q @ V((sx*w, sy*w, z))) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))] for w, z in ((1.75, .95), (1.75, 1.1), (.1, 2.3))], roof))
+    # The corner: a tall gable with the stained glass window, between two eight-sided towers.
+    P(block((15, 14, 17), (0, 6, 8.5), wall, .1)); P(block((9, 1.2, 21), (0, -1.0, 10.5), wall, .1)); P(block((9.8, 1.6, .7), (0, -1.0, 21.2), trim, .05)); P(block((7, 1.4, 1.6), (0, -1.0, 22.2), wall, .1)); arch((0, -1.65, 6.6), R(0), 4.6, 11.5); arch((0, -1.75, .9), R(0), 4.2, 5.0)
+    for x in (-2.7, 0, 2.7): P(block((.14, .4, 9), (x*.55, -1.85, 11.6), mat('Stained glass', (.55, .38, .12), .3, 0, .6), 0))
+    def octagon(x, y, r, z0, z1, m): return loft([[(x + math.cos(a)*r, y + math.sin(a)*r, z) for a in [math.pi/8 + math.pi/4*i for i in range(8)]] for z in (z0, z1)], m, angle=20)
+    for s in (1, -1):
+        x, y = 8.2*s, 0
+        P(octagon(x, y, 4.3, 0, 19.0, wall)); [P(octagon(x, y, 4.55, z, z + .55, trim)) for z in (.2, 6.3, 12.6, 18.7)]; P(octagon(x, y, 3.7, 19.2, 25.0, wall)); P(octagon(x, y, 4.2, 24.9, 25.5, trim))
+        for k in range(8):
+            q = R(math.pi/4*k)
+            for z, h, w, r in ((1.2, 4.2, 1.7, 3.95), (7.4, 4.4, 1.7, 3.95), (13.6, 4.2, 1.6, 3.95), (19.9, 4.5, 1.7, 3.40)): arch(V((x, y, z)) + q @ V((0, -r, 0)), q, w, h, .2)
+        P(lathe([(25.4, 3.9), (26.0, 4.05), (27.2, 4.0), (28.6, 3.4), (29.9, 2.3), (30.8, 1.25), (31.4, .9), (32.2, 1.0), (32.6, .8), (33.6, .25), (35.6, .06)], dome_, 'Z', 32, (x, y, 0)))
+        for k in range(8): a_ = math.pi/4*k + math.pi/8; P(tube([(x + math.cos(a_)*r*1.01, y + math.sin(a_)*r*1.01, z) for z, r in ((25.5, 3.95), (27.2, 4.0), (28.6, 3.4), (29.9, 2.3), (30.8, 1.25))], .10, trim, 5))
+    P(disc(74, -5, .05, lawn, (0, 26))); P(block((34, 16, .16), (0, -14, .06), step, 0)); [P(block((8 - i*.6, .8, .3), (0, -4.6 + i*.7, .15 + i*.28), step, .02)) for i in range(4)]
+    for i in range(9):
+        for s in (1, -1): d = 12 + i*6.6; x, y = s*d*.707 + s*7, d*.707 - 8; P(tube([(x, y, 0), (x, y, 2.6)], .16, mat('Trunk', (.16, .10, .06), .9), 6)); P(ball((x, y, 4.1), (2.1, 2.1, 1.7), mat('Leaves', (.06, .15, .045), 1), 10))
+    join(T, 'LawangSewu')
+
+
+def prambanan():
+    """The temples of Prambanan: Shiva of 47 m between Brahma and Vishnu, three smaller ones in front, all of dark andesite."""
+    T = []; P, X = T.append, T.extend; rock, pale = mat('Andesite', (.17, .165, .16), .92), mat('Andesite light', (.25, .24, .225), .92)
+    def plan(r, cut=.28):                          # A square with stepped corners.
+        a, b, c = r, r*(1 - cut*.5), r*(1 - cut); quarter = [(a, -c), (a, c), (b, c), (b, b), (c, b), (c, a)]
+        return [tuple(R(k*math.pi/2) @ V((x, y, 0)))[:2] for k in range(4) for x, y in quarter[1:]]
+    def slab(x, y, r, z0, z1, m, r1=None, cut=.28): return loft([[(x + px, y + py, z0) for px, py in plan(r, cut)], [(x + px, y + py, z1) for px, py in plan(r1 or r, cut)]], m, angle=20)
+    def ratna(x, y, z, h, seg=8): return lathe([(z, h*.20), (z + h*.10, h*.24), (z + h*.20, h*.19), (z + h*.28, h*.23), (z + h*.50, h*.17), (z + h*.62, h*.09), (z + h*.72, h*.10), (z + h, 0)], rock, 'Z', seg, (x, y, 0), angle=50)
+    def temple(x, y, h, r, face=0, tiers=6, fine=True):
+        q = R(face); z = 0
+        for w, k in ((1.62, .030), (1.55, .020), (1.58, .025), (1.46, .020)): P(slab(x, y, r*w, z, z + h*k, pale if k == .020 else rock)); z += h*k
+        P(slab(x, y, r*1.40, z, z + h*.045, rock))   # Gallery with a row of small bells on the wall.
+        n = 7 if fine else 4
+        for k in range(4):
+            for i in range(n): p = R(k*math.pi/2) @ V((r*1.40, (i - (n - 1)/2)*2.0*r*1.16/n, 0)); P(ratna(x + p.x, y + p.y, z + h*.045, h*.058, 6))
+            p = q @ R(k*math.pi/2) @ V((0, -r*1.02, 0)); w = q @ R(k*math.pi/2)
+            P(rbox((r*.52, r*.34, h*.21), V((x + p.x, y + p.y, z + h*.12)), rock, .05, 1, w)); P(rbox((r*.26, r*.36, h*.14), V((x + p.x, y + p.y, z + h*.095)) + w @ V((0, -.06, 0)), dark, .02, 1, w)); P(rbox((r*.62, r*.40, h*.02), V((x + p.x, y + p.y, z + h*.235)), pale, .03, 1, w)); P(ratna(x + p.x, y + p.y, z + h*.24, h*.075, 8))
+            p = R(k*math.pi/2) @ V((r*1.52, 0, 0)); [P(rbox((r*.10, r*.42, .35), V((x, y, .2 + i*.45)) + q @ R(k*math.pi/2) @ V((r*(1.95 - i*.055), 0, 0)), pale, 0, 1, q @ R(k*math.pi/2))) for i in range(6)]
+        z += h*.012; P(slab(x, y, r*.90, z, z + h*.04, pale)); P(slab(x, y, r*.84, z + h*.04, z + h*.215, rock, r*.82)); [P(slab(x, y, r*.88, z + h*u, z + h*(u + .010), pale)) for u in (.075, .125, .175)]; P(slab(x, y, r*.96, z + h*.215, z + h*.24, pale, r*.90)); z += h*.24
+        left = h - z; w = r*.86
+        for i in range(tiers):                     # Every storey of the roof is a smaller temple with bells along its edge.
+            u = i/tiers; tall = left*.90*(1.35 - .7*u)/tiers/1.0; w0 = r*(.86 - .66*u**.92); P(slab(x, y, w0*1.03, z, z + tall*.16, pale)); P(slab(x, y, w0*.86, z + tall*.16, z + tall*.80, rock, w0*.80)); P(slab(x, y, w0*.93, z + tall*.80, z + tall, pale, w0*.84))
+            m_ = max(2, round((5 if fine else 3) - i*.7))
+            for k in range(4):
+                for j in range(m_): p = R(k*math.pi/2) @ V((w0*.93, (j - (m_ - 1)/2)*2*w0*.93/max(1, m_ - 1)*(.78 if m_ > 1 else 0), 0)); P(ratna(x + p.x, y + p.y, z + tall*.14, tall*(1.02 if j in (0, m_ - 1) else .86), 6))
+                p = R(k*math.pi/2 + math.pi/4) @ V((w0*1.12, 0, 0)); P(ratna(x + p.x, y + p.y, z + tall*.10, tall*1.08, 6))
+            z += tall
+        P(slab(x, y, r*.20, z - .2, z + h*.012, pale)); P(ratna(x, y, z + h*.01, h - z - h*.01 if h - z > h*.07 else h*.085, 12))
+    temple(0, 14, 47, 11.5); temple(-33, 15, 33, 7.6); temple(33, 15, 33, 7.6)
+    for x, h, r in ((0, 25, 6.0), (-32, 22, 5.4), (32, 22, 5.4)): temple(x, -20, h, r, tiers=5)
+    for x in (-52, 52): temple(x, -4, 16, 3.6, tiers=4, fine=False)
+    P(block((128, 86, 1.4), (0, -1, .1), pale, .1)); P(block((132, 90, .7), (0, -1, .05), rock, .1))
+    for k in range(4):                              # The wall round the courtyard, and rubble of the 224 small temples.
+        for i in range(24): p = R(k*math.pi/2) @ V((0, 0, 0)); u = (i - 11.5)/12; q_ = [(u*64, -44), (u*64, 42), (-64, u*43), (64, u*43)][k]; P(block((4.6 if k < 2 else 1.1, 1.1 if k < 2 else 3.1, 1.5), (q_[0], q_[1], 1.5), rock, .1))
+    for i in range(170):
+        a_ = random.uniform(0, 6.283); d = random.uniform(70, 88); x, y = math.cos(a_)*d*1.05, math.sin(a_)*d*.86; s_ = random.uniform(.5, 1.7); P(rbox((s_*1.5, s_, s_*random.uniform(.6, 1.6)), (x, y, s_*.4), random.choice((rock, pale)), .05, 1, R(random.uniform(0, 3))))
+    P(disc(100, -5, .04, lawn, (0, 0))); join(T, 'Prambanan')
+
+
+def christ():
+    """Christ Blessing, Manado: a white statue of 30 m on a base of 20 m, arms wide, leaning forward over the city."""
+    T = []; P, X = T.append, T.extend; S = []; skin = mat('Statue white', (.56, .57, .58), .55)
+    H = lambda x, y, z: V((x, y, z)); n = 72
+    rows = []                                       # The robe: folds that deepen towards the hem.
+    for j in range(25):
+        u = j/24; z = 20.2*u; rx = 4.3 - 1.35*u + .35*math.sin(u*3.1); ry = 3.3 - 1.0*u; f = .16*(1 - u)**.7 + .035
+        rows.append([(math.cos(a)*rx*(1 + f*math.sin(a*11 + 2.2*math.sin(u*2.4))*.55 + f*.4*math.sin(a*5 + 1)), math.sin(a)*ry*(1 + f*math.sin(a*11 + 2.2*math.sin(u*2.4))*.55), z) for a in [2*math.pi*i/n for i in range(n)]])
+    S.append(loft(rows, skin, 'robe', 70)); e = lambda x, y, z, rx, ry, rz, rot=None: S.append(ball((x, y, z), (rx, ry, rz), skin, 20, rot))
+    e(0, 0, 20.6, 3.5, 2.3, 2.5); e(0, -.3, 18, 3.1, 2.3, 3.4)
+    for s in (1, -1):
+        S.append(tube([(2.0*s, 0, 21.4), (5.2*s, -.5, 21.5), (9.0*s, -1.2, 21.3), (11.6*s, -1.9, 21.8)], [1.75, 1.5, 1.35, 1.15], skin, 14)); S.append(tube([(11.4*s, -1.9, 21.8), (12.9*s, -2.3, 22.2), (14.0*s, -2.5, 22.7)], [.62, .55, .30], skin, 10))
+        for k in range(4): S.append(tube([(13.2*s, -2.3 + (k - 1.5)*.26, 22.3), (14.5*s, -2.6 + (k - 1.5)*.32, 23.0 + .1*k)], [.19, .12], skin, 6))
+        for k in range(7): u = k/6; x = (4.0 + 7.4*u)*s; S.append(tube([(x, -.4 - 1.3*u, 20.6), (x - .5*s, .1 - u, 18.6 - 2.6*(1 - u*.3)), (x - 1.0*s, .3 - .8*u, 16.4 + 1.6*u)], [.95, .60, .16], skin, 8))      # Sleeves hanging from the arms.
+    S.append(tube([(3.0, -1.9, 21.6), (.8, -2.75, 17.5), (-1.6, -2.7, 13.0), (-2.9, -2.2, 8.0)], [.75, .62, .60, .45], skin, 10)); S.append(tube([(3.4, -1.2, 21), (2.2, -2.6, 15), (.4, -3.0, 9), (-1.0, -3.2, 3.5)], [.65, .5, .5, .4], skin, 10))
+    e(0, -.3, 23.4, 1.05, 1.0, 1.5); e(0, -.55, 25.6, 1.35, 1.5, 1.85); e(0, -1.0, 24.2, .85, .85, .95); e(0, -2.05, 25.5, .24, .36, .45); e(0, .35, 25.8, 1.65, 1.5, 2.1)
+    for s in (1, -1): S.append(tube([(1.0*s, .1, 27.0), (1.6*s, 0, 25.2), (1.55*s, -.1, 23.2), (1.9*s, -.2, 21.8)], [.75, .75, .70, .45], skin, 10)); e(.5*s, -1.85, 26.0, .28, .2, .16)
+    st = melt(S, skin, .17, 'statue', 2, .45); st.data.transform(Matrix.Translation((0, 0, 20)) @ Matrix.Rotation(math.radians(11), 4, 'X')); st.data.shade_smooth(); P(st)
+    # The base: dark stone ring, white block, on top of a hill with steps.
+    P(block((9.5, 9.5, 3), (0, 0, 18.7), skin, .2)); P(loft([square(6.6, 6, .3), square(5.6, 17.4, .3)], stone, angle=20)); P(loft([square(7.6, 5.4, .3), square(7.6, 6.2, .3)], step)); P(loft([square(6.3, 17.2, .3), square(6.3, 17.8, .3)], dark))
+    P(disc(13.5, 5.3, 5.6, step)); P(lathe([(5.5, 13.2), (6.6, 13.2), (6.6, 13.5), (5.5, 13.5)], skin, 'Z', 48))
+    for i in range(12): P(block((5, 1.1, .4), (0, -14.4 - i*1.1, 5.3 - i*.27), step, .02))
+    for o in T: o.data.transform(Matrix.Translation((0, 0, 15.6)))
+    slope = [(74, -6), (68, 0), (54, 7), (38, 14.5), (25, 19.5), (15, 20.9), (0, 21)]                 # The hill, with forest all round.
+    P(lathe([(z, r) for r, z in slope], lawn, 'Z', 56))
+    for i in range(170):
+        a_ = random.uniform(0, 6.283); r = 23 + 45*math.sqrt(random.random()); x, y = math.cos(a_)*r, math.sin(a_)*r; h = random.uniform(4, 7.5)
+        if abs(x) < 7 and y < 0: continue
+        z = next(z0 + (z1 - z0)*(r - r0)/(r1 - r0) for (r0, z0), (r1, z1) in zip(slope, slope[1:]) if r1 <= r <= r0); P(tube([(x, y, z - 1), (x, y, z + h*.6)], .2, mat('Trunk', (.16, .10, .06), .9), 6)); P(ball((x, y, z + h), (h*.42, h*.42, h*.38), mat('Leaves', (.06, .15, .045), 1), 10))
+    join(T, 'ChristBlessing')
+
+
+for build in (tugu_pahlawan, monas, batu, gwk, attaawun, lawang_sewu, prambanan, christ): build()
 os.makedirs(os.path.join(ROOT, 'blender', 'files'), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'blender', 'files', 'landmarks.blend'), check_existing=False)
 bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, 'models', 'landmarks.glb'), export_format='GLB', export_yup=True, export_apply=True)

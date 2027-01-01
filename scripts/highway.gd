@@ -78,6 +78,8 @@ func _ready() -> void:
 	_rng.seed = 7
 	_props = _meshes_of("res://models/props.glb")
 	_city_look = _city_materials()
+	for key: String in _city_look:
+		_city_look[key].resource_name = key       # The city models are shared: whoever loads them next finds these in them.
 	_open_city(Maps.all()[0])
 	_build_ground()
 	_make_strips()
@@ -146,7 +148,7 @@ func _show_landmark(distance: float) -> void:
 	frame.origin = frame * Vector3(map.landmark.x, 0, 0)
 	frame.origin.y = route.height_at(at) - route.height_at(distance)
 	# Turned half towards those who are coming.
-	_landmark.transform = Transform3D(frame.basis * Basis(Vector3.UP, -PI / 4.0), frame.origin)
+	_landmark.transform = Transform3D(frame.basis * Basis(Vector3.UP, -PI / 4.0 * signf(map.landmark.x)), frame.origin)
 	if _wheel:
 		var angle := Time.get_ticks_msec() * 0.00012
 		_wheel.rotation.z = angle

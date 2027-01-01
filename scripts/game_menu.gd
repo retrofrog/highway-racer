@@ -73,7 +73,11 @@ func open(title: String, subtitle: String, rows: Array, items: Array, title_colo
 		row.create_tween().tween_property(row, "modulate:a", 1.0, 0.18).set_delay(late)
 		late += 0.09
 	var used := 172.0 + (30.0 if subtitle != "" else 0.0) + rows.size() * 40.0
-	_list(items, maxf(used + 24.0, 300.0), 34)
+	# A long list of results leaves no room below it for the buttons.
+	if rows.size() > 5:
+		_list(items, 172.0, 34, 600.0)
+	else:
+		_list(items, maxf(used + 24.0, 300.0), 34)
 	_page.add_child(UI.footer(hints))
 	UI.enter(heading)
 	UI.enter(kerb, Vector2(-80, 0), 0.05)
@@ -128,10 +132,10 @@ func _new_page(dark: float) -> void:
 	_page.add_child(shade)
 
 
-func _list(items: Array, top: float, font_size: int) -> void:
+func _list(items: Array, top: float, font_size: int, left := 46.0) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
-	UI.place(column, Control.PRESET_TOP_LEFT, Rect2(46, top, 500, 10))
+	UI.place(column, Control.PRESET_TOP_LEFT, Rect2(left, top, 500, 10))
 	_page.add_child(column)
 	_first = null
 	for i in items.size():

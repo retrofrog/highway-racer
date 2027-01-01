@@ -13,9 +13,15 @@ const BEHIND := 130.0
 const MOST := 80                 # Vehicles at once.
 const FLOW := 26.0               # m/s, 94 km/h. New traffic comes in at about this speed.
 const SIGNAL_TIME := 1.0
+const MIRRORED := [&"road_position", &"speed", &"lane", &"from_lane", &"next_lane", &"offset", &"sideways", &"wrecked", &"shove", &"limp", &"parked", &"knocked", &"fall", &"slide"]
+const TOUCHED := [&"speed", &"wrecked", &"shove", &"limp", &"next_lane", &"knocked", &"slide"]
 const LANE_CHANGE_SPEED := 2.4
 
 static var density := 1.0          # 1 = normal. Tests use it to compare.
+var partner: Game                # Split screen: the second player, who needs traffic as well.
+var source: Traffic               # Split screen, second view: shows the vehicles of this one.
+var _next_for_partner := 0.0
+var _twins := {}                  # Id of a vehicle of `source` to the one shown here.
 var route: Route                 # The road, because hills slow heavy vehicles down.
 var level := 1.0                  # Set per map (data/maps.json, "traffic"). Higher is busier.
 const KINDS := {"sedan": 26, "suv": 27, "angkot": 12, "van": 11, "pickup": 11, "truck": 13}
@@ -45,6 +51,7 @@ func clear() -> void:
 	for vehicle in vehicles:
 		if not vehicle is Racer:
 			vehicle.free()
+	_twins.clear()
 	vehicles.clear()
 	vehicles.append_array(racers)
 
@@ -62,21 +69,30 @@ func _wave(spot: float) -> float:
 
 func reset(distance := 0.0) -> void:
 	clear()
+	if source:
+		_mirror(distance)
+		return
 	rng.seed = hash([road_seed, int(distance)])
-	_next_at = distance + (75.0 if racers.is_empty() or distance > 0.0 else 170.0)
+	_next_at = distance + (75.0 if partner == null or distance > 0.0 else 120.0)
 	_behind_timer = 0.0
+	_next_for_partner = _next_at
 	_fill_road(distance)
 
 
 func stop_spawning() -> void:
 	clear()
 	_next_at = INF
+	_next_for_partner = INF
 	_behind_timer = INF
 
 
 func update(delta: float, distance: float, player: PlayerCar) -> void:
+	if source:
+		_mirror(distance)
+		return
 	_clock += delta
 	_next_at += FLOW * delta
+	_next_for_partner += FLOW * delta
 	_sort_vehicles()
 	for index in vehicles.size():
 		var vehicle := vehicles[index]
@@ -101,8 +117,7 @@ func update(delta: float, distance: float, player: PlayerCar) -> void:
 			_choose_line(index, delta, distance, player)
 		_follow(index, delta, distance, player)
 	for i in range(vehicles.size() - 1, -1, -1):
-		var gap := vehicles[i].road_position - distance
-		if (gap < -BEHIND or gap > AHEAD + 60.0) and not vehicles[i] is Racer:
+		if not vehicles[i] is Racer and not _in_reach(vehicles[i], distance) and not (partner and _in_reach(vehicles[i], partner.distance)):
 			vehicles[i].free()
 			vehicles.remove_at(i)
 	_fill_road(distance)
@@ -112,7 +127,54 @@ func update(delta: float, distance: float, player: PlayerCar) -> void:
 		_behind_timer = 1.5
 		if player.speed < 21.0 and vehicles.size() < MOST:
 			_try_spawn(distance - BEHIND + 15.0, distance)
+		if partner and partner.player.speed < 21.0 and vehicles.size() < MOST:
+			_try_spawn(partner.distance - BEHIND + 15.0, distance)
 	place(distance)
+
+
+func _in_reach(vehicle: TrafficVehicle, distance: float) -> bool:
+	var gap := vehicle.road_position - distance
+	return gap >= -BEHIND and gap <= AHEAD + 60.0
+
+
+## Split screen, second view: the same vehicles as in the first, seen from here.
+func _mirror(distance: float) -> void:
+	var seen := {}
+	for origin in source.vehicles:
+		if origin is Racer or not _in_reach(origin, distance):
+			continue
+		var id := origin.get_instance_id()
+		seen[id] = true
+		var twin: TrafficVehicle = _twins.get(id)
+		if twin == null:
+			twin = TrafficVehicle.new()
+			twin.kind = origin.kind
+			twin.model = CarModel.create(origin.kind, origin.paint, origin.look)
+			twin.add_child(twin.model)
+			twin.was_ahead = origin.road_position > distance
+			add_child(twin)
+			vehicles.append(twin)
+			_twins[id] = twin
+		for field: StringName in MIRRORED:
+			twin.set(field, origin.get(field))
+		twin.position.x = origin.position.x
+		twin.model.copy_from(origin.model)
+	for id: int in _twins.keys():
+		if not seen.has(id):
+			vehicles.erase(_twins[id])
+			_twins[id].free()
+			_twins.erase(id)
+	place(distance)
+
+
+## What the second player did to a vehicle happens to the real one.
+func give_back() -> void:
+	for id: int in _twins:
+		var origin: TrafficVehicle = instance_from_id(id)
+		var twin: TrafficVehicle = _twins[id]
+		if twin.speed != origin.speed or twin.wrecked != origin.wrecked or twin.shove != origin.shove:
+			for field: StringName in TOUCHED:
+				origin.set(field, twin.get(field))
 
 
 ## Keeps the list in road order, so each vehicle only looks at the few in front of it.
@@ -136,25 +198,29 @@ func place(distance: float) -> void:
 ## x across and z along, which is what all the traffic logic uses.
 func show_on(highway: Highway) -> void:
 	for vehicle in vehicles:
-		if vehicle is Racer:
-			var ahead := -vehicle.position.z
-			vehicle.visible = ahead > -115.0 and ahead < 650.0
-			if not vehicle.visible:
-				continue
-		var frame := highway.frame_at(vehicle.road_position)
-		frame.origin = frame * Vector3(vehicle.position.x, 0, 0)
-		if vehicle.fall > 0.0:
-			# Lying on its side, a little above the ground so nothing sinks in.
-			frame = frame * Transform3D(Basis(Vector3.UP, vehicle.fall * 0.9) * Basis(Vector3.BACK, -signf(vehicle.slide + 0.001) * vehicle.fall * 1.45), Vector3(0, vehicle.fall * 0.25, 0))
-		elif vehicle.wrecked and not vehicle.parked:
-			frame.basis = frame.basis * Basis(Vector3.UP, -signf(vehicle.shove + 0.001) * 0.55 * sin(clampf(vehicle.limp / 1.2, 0.0, 1.0) * PI))
-		elif vehicle is Racer:
-			frame.basis = frame.basis * (vehicle as Racer).stance()
-		elif vehicle.kind == "motorbike":
-			frame = frame * Transform3D(Basis(Vector3.BACK, -vehicle.sideways * 0.16) * Basis(Vector3.UP, -vehicle.sideways * 0.05), Vector3.ZERO)
-		else:
-			frame.basis = frame.basis * Basis(Vector3.UP, -vehicle.sideways / maxf(vehicle.speed, 8.0))
-		vehicle.model.transform = vehicle.transform.affine_inverse() * frame
+		show_one(vehicle, highway)
+
+
+func show_one(vehicle: TrafficVehicle, highway: Highway) -> void:
+	if vehicle is Racer:
+		var ahead := -vehicle.position.z
+		vehicle.visible = ahead > -115.0 and ahead < 650.0 and not (vehicle.ghost and vehicle.out_of_race())
+		if not vehicle.visible:
+			return
+	var frame := highway.frame_at(vehicle.road_position)
+	frame.origin = frame * Vector3(vehicle.position.x, 0, 0)
+	if vehicle.fall > 0.0:
+		# Lying on its side, a little above the ground so nothing sinks in.
+		frame = frame * Transform3D(Basis(Vector3.UP, vehicle.fall * 0.9) * Basis(Vector3.BACK, -signf(vehicle.slide + 0.001) * vehicle.fall * 1.45), Vector3(0, vehicle.fall * 0.25, 0))
+	elif vehicle.wrecked and not vehicle.parked:
+		frame.basis = frame.basis * Basis(Vector3.UP, -signf(vehicle.shove + 0.001) * 0.55 * sin(clampf(vehicle.limp / 1.2, 0.0, 1.0) * PI))
+	elif vehicle is Racer:
+		frame.basis = frame.basis * (vehicle as Racer).stance()
+	elif vehicle.kind == "motorbike":
+		frame = frame * Transform3D(Basis(Vector3.BACK, -vehicle.sideways * 0.16) * Basis(Vector3.UP, -vehicle.sideways * 0.05), Vector3.ZERO)
+	else:
+		frame.basis = frame.basis * Basis(Vector3.UP, -vehicle.sideways / maxf(vehicle.speed, 8.0))
+	vehicle.model.transform = vehicle.transform.affine_inverse() * frame
 
 
 ## Vehicles the player went past in this step, as {vehicle, gap, closing}.
@@ -214,10 +280,21 @@ func _tumble(vehicle: TrafficVehicle, delta: float) -> void:
 
 
 func _fill_road(distance: float) -> void:
-	while _next_at < distance + AHEAD:
+	_next_at = _fill(_next_at, distance, partner.distance if partner else -INF, distance)
+	if partner:
+		_next_for_partner = _fill(_next_for_partner, partner.distance, distance + 0.001, distance)
+
+
+## New vehicles from `next` to the far end of the traffic round `at`. Returns where the next one goes.
+## Whoever is behind the other player drives into traffic that is already there.
+func _fill(next: float, at: float, other_at: float, distance: float) -> float:
+	while next < at + AHEAD:
+		if other_at > at and next > other_at - BEHIND:
+			return at + AHEAD
 		if vehicles.size() < MOST:
-			_try_spawn(_next_at, distance)
-		_next_at += spacing(distance) * _wave(_next_at) * rng.randf_range(0.5, 1.5)
+			_try_spawn(next, distance)
+		next += spacing(at) * _wave(next) * rng.randf_range(0.5, 1.5)
+	return next
 
 
 func _pick_kind() -> String:
@@ -259,7 +336,9 @@ func _try_spawn(at: float, distance: float, kind := "", lane := -1) -> void:
 			vehicle.offset = Highway.LANE_WIDTH / 2.0             # On the line between two lanes.
 	if kind == "angkot":
 		color = Color(0.90, 0.72, 0.06) if where < 0.6 else Color(0.10, 0.36, 0.20)
-	vehicle.model = CarModel.create(kind, color, vehicle.rng.randi() if kind == "motorbike" else 0)
+	vehicle.look = vehicle.rng.randi() if kind == "motorbike" else 0
+	vehicle.paint = color
+	vehicle.model = CarModel.create(kind, color, vehicle.look)
 	vehicle.lane = lane
 	vehicle.from_lane = lane
 	vehicle.road_position = at
@@ -417,7 +496,7 @@ func _look_in_mirror(vehicle: TrafficVehicle, distance: float, player: PlayerCar
 	var closing := player.speed - vehicle.speed
 	if absf(vehicle.position.x - player.position.x) > 2.0 or ahead < 0.0:
 		ahead = -1.0
-		for racer in racers:                                      # Opponents get room as well.
+		for racer in racers:                                      # The other player gets room as well.
 			var gap := vehicle.road_position - racer.road_position
 			if gap > 0.0 and gap < 200.0 and absf(vehicle.position.x - racer.position.x) < 2.0 and not racer.out_of_race():
 				ahead = gap
@@ -517,28 +596,23 @@ func _follow(index: int, delta: float, distance: float, player: PlayerCar) -> vo
 
 
 ## What a sensible driver would do in the player's place. Used by tests and for pictures, never while you drive.
-func best_line(distance: float, player: PlayerCar) -> Vector2:
-	return plan(distance, player.position.x, player.speed, player.model.size.x / 2.0, player.model.size.z, player.car.brakes, null, null, 0.0)
-
-
-## Looks at everybody ahead and beside, and returns (best line across the road, speed that is still safe).
-## `me` is left out. Racers and the player are only given some room.
-func plan(at: float, my_x: float, my_speed: float, half: float, long: float, brakes: float, me: TrafficVehicle, player: PlayerCar, player_at: float) -> Vector2:
+## Looks at everybody ahead, and returns (best line across the road, speed that is still safe).
+## `bold`: above 1 cuts in later and brakes later.
+func best_line(distance: float, player: PlayerCar, bold := 1.0) -> Vector2:
+	var at := distance
+	var my_x := player.position.x
+	var my_speed := player.speed
+	var half := player.model.size.x / 2.0
+	var long := player.model.size.z
+	var brakes: float = player.car.brakes
 	# Each as: middle along the road, half length, left, right, speed, x now, x soon.
 	var seen: Array[PackedFloat32Array] = []
-	var beside: Array[float] = []
 	for vehicle in vehicles:
 		var gap := vehicle.road_position - at
-		if vehicle == me or vehicle.knocked or gap > 345.0 or gap < -30.0:
-			continue
-		if vehicle is Racer:
-			if absf(gap) < 16.0:
-				beside.append(vehicle.position.x)                 # They cannot touch, but nobody likes to drive inside another car.
+		if vehicle is Racer or vehicle.knocked or gap > 345.0 or gap < -30.0:
 			continue
 		var heading := vehicle.position.x if vehicle.parked else vehicle.target_x()
 		seen.append(PackedFloat32Array([gap, vehicle.half_length(), vehicle.half_width(), vehicle.speed, vehicle.position.x, heading]))
-	if player and absf(player_at - at) < 16.0:
-		beside.append(player.position.x)
 	var best := my_x
 	var most := -INF
 	for i in 11:
@@ -560,11 +634,9 @@ func plan(at: float, my_x: float, my_speed: float, half: float, long: float, bra
 			# Something in the way while crossing over?
 			if moved > 0.6 and maxf(x, my_x) > from and minf(x, my_x) < to:
 				var leading := my_x > from + 0.2 and my_x < to - 0.2
-				if gap - maxf(closing, 0.0) * (0.25 + 0.14 * moved) * (0.75 if leading else 1.0) < 1.5:
+				if gap - maxf(closing, 0.0) / bold * (0.25 + 0.14 * moved) * (0.75 if leading else 1.0) < 1.5:
 					score = -1000.0
 		score -= moved * 5.0
-		for other_x in beside:
-			score -= 40.0 * clampf(1.0 - absf(x - other_x) / 2.0, 0.0, 1.0)
 		if score > most:
 			most = score
 			best = x
@@ -578,10 +650,10 @@ func plan(at: float, my_x: float, my_speed: float, half: float, long: float, bra
 		# No need to brake for somebody you are already steering round.
 		if absf(best - other[4]) > widths and absf(best - other[5]) > widths:
 			var needed := widths - absf(aside) if signf(best - other[4]) == signf(aside) else widths + absf(aside)
-			if gap > (my_speed - other[3]) * (0.30 + 0.17 * needed) + 1.0:
+			if gap > (my_speed - other[3]) / bold * (0.30 + 0.17 * needed) + 1.0:
 				continue
-		safe = minf(safe, other[3] + sqrt(2.0 * 14.0 * brakes * maxf(0.0, gap - 5.0)))
-	return Vector2(best, safe)
+		safe = minf(safe, other[3] + sqrt(2.0 * 14.0 * minf(bold, 1.35) * brakes * maxf(0.0, gap - 5.0)))
+	return Vector2(best, maxf(safe, 5.0))              # Always enough to steer out from behind something that stands still.
 
 
 func _blink(vehicle: TrafficVehicle, side: int) -> void:

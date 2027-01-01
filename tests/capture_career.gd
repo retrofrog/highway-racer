@@ -76,9 +76,9 @@ func _run() -> void:
 		game.simulate(1.0 / 60, 0, 0, 0)
 	await create_timer(1.4).timeout
 	await _save("result")
-	var spots := {"surabaya": 700.0, "malang": 6000.0, "bali": 3000.0, "suramadu": 2300.0, "jakarta": 5200.0, "puncak": 5000.0}
+	var spots := {"surabaya": 700.0, "malang": 6000.0, "semarang": 5200.0, "yogyakarta": 6000.0, "manado": 7000.0, "bali": 3000.0, "suramadu": 2300.0, "jakarta": 5200.0, "puncak": 5000.0}
 	for id: String in spots:
-		var car: String = {"surabaya": "sedan", "malang": "angkot", "bali": "suv", "suramadu": "sport", "jakarta": "gt", "puncak": "hyper"}[id]
+		var car: String = {"surabaya": "sedan", "malang": "angkot", "semarang": "hachi", "yogyakarta": "sport", "manado": "gt", "bali": "suv", "suramadu": "sport", "jakarta": "gt", "puncak": "hyper"}[id]
 		game.load_map(id)
 		game.use_car(car)
 		for seat in [false, true]:

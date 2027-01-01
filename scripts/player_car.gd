@@ -86,6 +86,8 @@ var pull := 0.0                  # Forward acceleration, for the driver's head.
 var brake_force := 0.0           # What the brakes are doing now, 0 to 1.
 var stun := 0.0                  # Seconds left of the shock after a crash.
 var ghost := 0.0                 # Seconds left in which nothing can be hit.
+const STANDING := 3.0            # Slower than this (m/s) something stands still. There is no reverse gear, so after
+const GHOST_STANDING := 2.8      # touching it from behind a car may drive through it for this long.
 var _snake := 0.0                # Strength and side of the snaking after a crash.
 var _shifting := 0.0
 var _wheel_speed := 0.0          # How fast the steering wheel is moving.
@@ -109,12 +111,14 @@ func _ready() -> void:
 
 
 ## Swaps the car: looks, engine, tyres and seat height.
-func set_car(id: String, levels: Dictionary) -> void:
+func set_car(id: String, levels: Dictionary, paint := Color.TRANSPARENT) -> void:
 	if model:
 		if cockpit.get_parent():
 			model.remove_child(cockpit)
 		model.free()
 	car = Cars.stats(id, levels)
+	if paint.a > 0.0:
+		car.color = paint
 	top_speed = car.top / 3.6
 	air_drag = (car.power / top_speed - car.mass * ROLLING) / (top_speed * top_speed)
 	model = CarModel.create(id, car.color)

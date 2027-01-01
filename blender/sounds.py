@@ -1,15 +1,17 @@
-"""Synthesises every sound:  blender -b --factory-startup -P blender/sounds.py
+"""Synthesises every sound:  blender -b --factory-startup -P blender/sounds.py [-- <name> ...]
 Loops are filtered in a circle, so their end joins their start without a click."""
-import os, wave
+import os, sys, wave
 import numpy as np
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'sounds')
 os.makedirs(OUT, exist_ok=True)
 SR = 44100
 rng = np.random.default_rng(11)
+ONLY = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 
 
 def save(name, x, peak=.8, loop=False):
+    if ONLY and name not in ONLY: return
     x = x - x.mean()
     x = x / np.abs(x).max() * peak
     if not loop:
@@ -93,15 +95,6 @@ save('whoosh', sweep(.55, lambda u: 1900*(1 - .72*u), bell(.32, 2, 1.8), .7), .8
 n = int(.9*SR); t = np.arange(n)/SR
 thump = np.sin(2*np.pi*(48*t + 60/9*(1 - np.exp(-9*t))))*np.exp(-6*t)
 save('nitro_start', sweep(.9, lambda u: 350*(1 + 9*u**.6), lambda u: np.exp(-2.6*u)*np.minimum(1, u*40), .8)*.5 + thump*2.2, .9)
-n = int(1.9*SR); t = np.arange(n)/SR
-hit = noise(1.9, 60, 2400, 2)*np.exp(-9*t) + 2.0*np.sin(2*np.pi*(42*t + 5*(1 - np.exp(-14*t))))*np.exp(-7*t)
-metal = sum(np.sin(2*np.pi*f*t + rng.uniform(0, 6))*np.exp(-d*t)*a for f, d, a in
-            [(187, 5, .5), (311, 6, .5), (523, 7, .4), (846, 8, .3), (1390, 10, .25), (2210, 12, .2)])
-glass = np.zeros(n)
-for _ in range(46):
-    s = int(rng.uniform(.05, 1.1)**1.2*SR); m = min(n - s, int(.12*SR)); q = np.arange(m)/SR
-    glass[s:s+m] += np.sin(2*np.pi*rng.uniform(2800, 8200)*q)*np.exp(-q*rng.uniform(35, 90))*rng.uniform(.05, .3)
-save('crash', np.tanh((hit*.9 + metal*.8 + glass*.9)*1.1), .95)
 n = int(.5*SR); t = np.arange(n)/SR
 ding = sum(np.where(t > s, np.sin(2*np.pi*f*(t - s))*np.exp(-9*(t - s)), 0) + .25*np.where(t > s, np.sin(4*np.pi*f*(t - s))*np.exp(-14*(t - s)), 0)
            for s, f in ((0, 880), (.07, 1318.5)))
@@ -147,3 +140,50 @@ save('finish', fanfare([(0, .22, (62, 65, 69)), (.24, .22, (65, 69, 72)), (.48, 
 # Added last, so the random numbers behind every older sound stay the same. A small four with a raspy intake, revving high.
 hachi = dict(fire=[1, .90, .97, .87], lag=[0, .03, 0, -.03], deep=.82, rough=.05, rasp=.48)
 engine('engine_hachi_low', 20, 2.0, .80, **hachi); engine('engine_hachi_high', 45, 2.0, 1.75, **hachi)
+
+
+# ---- crashes. Folding sheet metal is a shower of small kicks; every kick makes the body panels ring. Then glass, loose
+# parts on the road, and the street that answers.
+def grains(sec, spread, count, power=1.6):
+    """Kicks that come thick at first and then fewer, over about `spread` seconds."""
+    x = np.zeros(int(sec*SR)); at = rng.exponential(spread, count); at = at[at < sec - .05]
+    x[(at*SR).astype(int)] += rng.choice([-1, 1], len(at))*rng.uniform(.15, 1, len(at))**power*np.exp(-at/spread*.55); return x
+
+
+def through(x, y):
+    n_ = len(x) + len(y); return np.fft.irfft(np.fft.rfft(x, n_)*np.fft.rfft(y, n_), n_)[:len(x)]
+
+
+def panels(sec, low, high, count, dull):
+    """How a dented panel rings: many unrelated tones that die quickly, the high ones first."""
+    t = ts(sec); out = np.zeros(len(t))
+    for f in np.geomspace(low, high, count)*rng.uniform(.90, 1.10, count): out += np.sin(2*np.pi*f*t + rng.uniform(0, 6.28))*np.exp(-t*(dull + f*.012)*rng.uniform(.7, 1.4))*(low/f)**.35
+    return out
+
+
+def wreck(name, sec, *, weight, crunch, glass, parts, seed, peak=.95):
+    global rng
+    rng = np.random.default_rng(seed); t = ts(sec); unit = lambda x: x/(np.abs(x).max() + 1e-9)
+    blow = np.zeros(len(t))
+    for at, g in ((0, 1), (rng.uniform(.055, .085), .55), (rng.uniform(.15, .21), .30)):      # Bumper, then the frame, then the car settles.
+        q = np.clip(t - at, 0, None); on = t >= at
+        blow += on*g*(1.25*np.sin(2*np.pi*(40*q + 60/22*(1 - np.exp(-22*q))))*np.exp(-q*10) + .9*noise(sec, 70, 420, 1)*.5*np.exp(-q*26) + .8*noise(sec, 600, 9000, 1)*.4*np.exp(-q*130))
+    kicks = grains(sec, .085*crunch, int(240*crunch)); metal = unit(through(kicks, panels(sec, 210, 5200, 46, 16))); tear = unit(through(kicks, noise(.05, 500, 4200, 1)*np.exp(-ts(.05)*90)))
+    x = weight*unit(blow)*1.05 + metal*1.15 + tear*1.45
+    for _ in range(int(150*glass)):                                            # The window goes a moment after the blow and rains down.
+        s_ = int((.035 + rng.exponential(.20))*SR); m = min(len(t) - s_, int(.09*SR))
+        if m > 400: q = np.arange(m)/SR; f = rng.uniform(3100, 10500); x[s_:s_ + m] += (np.sin(2*np.pi*f*q) + .5*np.sin(2*np.pi*f*1.47*q))*np.exp(-q*rng.uniform(55, 150))*rng.uniform(.03, .17)*np.exp(-s_/SR*1.5)
+    for _ in range(parts):                                                     # Plastic and trim bouncing away, quicker each time.
+        at, gap, g, tone_ = rng.uniform(.28, .75), rng.uniform(.10, .19), rng.uniform(.10, .24), rng.uniform(500, 1700)
+        while at < sec - .12 and g > .015:
+            m = int(.06*SR); q = np.arange(m)/SR; s_ = int(at*SR); x[s_:s_ + m] += g*(np.sin(2*np.pi*tone_*q)*np.exp(-q*95) + .6*noise(.06, 900, 5000, 1)[:m]*.4*np.exp(-q*160)); at += gap; gap *= .74; g *= .62
+    x = np.tanh(x*1.55)
+    street = noise(.55, 160, 3200, 1)*np.exp(-ts(.55)*8.5); street[:int(.018*SR)] = 0
+    wet = through(x, street); save(name, shape(x + unit(wet)*.26, lambda f: f**4/(f**4 + 32.0**4)), peak)
+
+
+wreck('crash', 2.2, weight=1.0, crunch=1.0, glass=1.0, parts=4, seed=71)
+wreck('crash_2', 2.2, weight=1.15, crunch=1.5, glass=.55, parts=5, seed=72)
+wreck('crash_3', 2.0, weight=.95, crunch=.8, glass=1.5, parts=3, seed=73)
+wreck('thud', .7, weight=.9, crunch=.35, glass=0, parts=0, seed=74, peak=.85)          # Body against body.
+wreck('kerb', .9, weight=.55, crunch=.6, glass=0, parts=1, seed=75, peak=.85)          # Wheels and sill against concrete.

@@ -3,8 +3,9 @@ extends RefCounted
 ## The routes, from data/maps.json. Each is a real road; they open one after another.
 
 const MEDALS := ["", "BRONZE", "SILVER", "GOLD"]
-const MEDAL_SPEED := [0.0, 27.0, 34.0, 41.0]     # Average m/s needed over the whole route.
-const PLACE_PAY := [2.0, 1.4, 1.1, 0.8, 0.65, 0.5]     # Share of the reward of a map for each place.
+const MEDAL_SPEED := [0.0, 36.0, 43.0, 50.0]     # Average m/s needed over the whole route.
+const MEDAL_PAY := [0.65, 1.1, 1.4, 2.0]         # Share of the reward of a map for no medal, bronze, silver and gold.
+const GHOST_PAY := 0.5                           # Extra share for beating your ghost.
 
 static var _list: Array = []
 static var _lengths := {}

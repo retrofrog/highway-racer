@@ -57,6 +57,7 @@ func _run() -> void:
 		_test_sound_menu()
 		_test_display()
 		_test_crash_and_restart()
+		_test_standing_wreck()
 		_test_pause_and_keys()
 		await _test_gamepad()
 	if "career" in groups:
@@ -68,7 +69,8 @@ func _run() -> void:
 		if group.begins_with("drive-"):
 			_test_map(group.get_slice("-", 1), group.get_slice("-", 2), group.get_slice("-", 3))
 	if "traffic" in groups:
-		_test_race()
+		_test_ghost()
+		_test_hills()
 		_test_traffic_behaves()
 	if "bot" in groups:
 		_test_bot(range(12))
@@ -79,6 +81,7 @@ func _run() -> void:
 	print("RESULT: ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
 	DirAccess.remove_absolute(GameAudio.settings_path)
 	DirAccess.remove_absolute(Scores.path)
+	Ghost.forget_all()
 	DirAccess.remove_absolute(Career.path)
 	quit(mini(failures, 1))
 
@@ -201,7 +204,7 @@ func _test_city() -> void:
 		for metres in range(-60, 660, 20):
 			var frame := game.highway.frame_at(mark.at - 300.0 + metres)
 			clear = minf(clear, Vector2(frame.origin.x - spot.x, frame.origin.z - spot.z).length())
-		_check("%s stands beside the road, not on it" % mark.name, game.highway._landmark.visible and clear > 60.0 and absf(clear - mark.x) < 12.0, "%.0f m from it" % clear)
+		_check("%s stands beside the road, not on it" % mark.name, game.highway._landmark.visible and clear > 60.0 and absf(clear - absf(mark.x)) < 12.0, "%.0f m from it" % clear)
 	game.load_map("surabaya")
 	var highway := game.highway
 	var buildings := 0
@@ -630,6 +633,35 @@ func _test_sound_menu() -> void:
 	_check("reset restores defaults", audio.volumes == GameAudio.DEFAULT_VOLUMES and not audio.muted)
 
 
+## Nose against a wreck and no reverse gear: you must still get away.
+func _test_standing_wreck() -> void:
+	game.load_map("surabaya")
+	_start(5)
+	game.race.clear()
+	game.distance = 700.0
+	game.traffic.reset(700.0)
+	var wreck: TrafficVehicle = game.traffic.vehicles.filter(func(v: TrafficVehicle) -> bool: return v.kind != "motorbike")[0]
+	for other: TrafficVehicle in game.traffic.vehicles.duplicate():
+		if other != wreck:
+			other.road_position -= 5000.0
+	wreck.wrecked = true
+	wreck.speed = 0.0
+	wreck.position.x = -7.1
+	wreck.road_position = 700.0 + (wreck.model.size.z + game.player.model.size.z) / 2.0 + 0.2
+	wreck.parked = true
+	game.traffic._next_at = INF                      # Nobody else joins.
+	game.traffic._behind_timer = INF
+	game.traffic.place(game.distance)
+	game.player.position.x = -7.1
+	game.player.speed = 2.0
+	var touched := game.rubs
+	for i in 300:
+		game.simulate(STEP, 1.0, 0.0, 0.0)
+	touched = game.rubs - touched
+	_check("nobody gets stuck behind a wreck", touched > 0 and touched < 5 and game.distance > 735.0, "%.0f m further after 5 s, touched it %d times" % [game.distance - 700.0, touched])
+
+
+
 func _test_crash_and_restart() -> void:
 	_start(3, false)
 	game.traffic._try_spawn(60.0, 0.0, "sedan", 1)
@@ -783,48 +815,57 @@ func _test_gamepad() -> void:
 
 
 ## Opponents obey the rules of the player.
-func _test_race() -> void:
+## Time attack against a recording of your own drive.
+func _test_ghost() -> void:
+	Ghost.forget_all()
+	game.career.times = {}
+	game.load_map("surabaya")
+	var finish := game.highway.route.finish()
 	game.new_round(Game.Mode.JOURNEY)
-	var race := game.race
-	_check("five opponents start in front of you", race.racers.size() == 5 and race.place_of_player(game.distance) == 6)
-	game.traffic.stop_spawning()
-	var racer := race.racers[0]
-	var route := game.highway.route
-	# Into the back of a slow car, first gently, then hard.
-	for closing: float in [6.0, 30.0]:
-		racer.place_at(300.0, 0.0)
-		game.traffic.stop_spawning()
-		game.traffic._try_spawn(1500.0, 1400.0, "sedan", 1)
-		var car: TrafficVehicle = game.traffic.vehicles.filter(func(v: TrafficVehicle) -> bool: return not v is Racer)[0]
-		racer.place_at(1500.0 - 4.0, Highway.lane_x(1), car.speed + closing)
-		racer.ghost = 0.0
-		race._check_contacts(racer)
-		_check("an opponent hits a car %s" % ("gently and keeps going" if closing < 10.0 else "hard and loses speed"), (racer.stun > 0.0) == (closing > 10.0) and racer.crashes == int(closing > 10.0))
-	_check("and drives on from there", racer.speed > 8.0 and racer.speed < 45.0 and racer.stun > 0.0 and racer.road_position > 1400.0, "%.0f km/h" % (racer.speed * 3.6))
-	# Racers are air to each other.
-	game.traffic.stop_spawning()
-	game.distance = 3000.0
-	racer.place_at(3000.0, 0.0, 60.0)
-	race.racers[1].place_at(3001.0, 0.0, 20.0)
-	racer.ghost = 0.0
-	race.racers[1].ghost = 0.0
-	game.player.position.x = 0.0
-	game.traffic.place(game.distance)
-	race._check_contacts(racer)
-	_check("racers drive through each other and through you", racer.speed == 60.0 and game.traffic.find_hit(game.player) == null)
-	# Two are home before you: third place, bronze.
+	_check("the first drive has no ghost and no opponents", game.race.racers.is_empty() and game.race.ghost == null and game.hud._goal.get_child(0).text == "NO GHOST YET")
+	# A short drive: the middle of the road is skipped.
+	var seen: Array[Vector3] = []
+	_drive_short(finish, 50.0, seen)
+	_check("finishing keeps the drive", game.state == Game.State.FINISHED and Ghost.load_for("surabaya", finish) != null and game._paid.ghost == 0)
+	var first := Ghost.load_for("surabaya", finish)
+	_check("the recording is whole", absf(first.time - game.time) < 0.01 and absf(first.at(first.time)[0] - finish) < 12.0 and first.car == game.career.car, "%.1f s, %d samples" % [first.time, first.count()])
+	# It drives exactly as I did.
 	game.new_round(Game.Mode.JOURNEY)
+	_check("now a ghost drives along", game.race.racers.size() == 1 and game.race.racers[0].ghost != null and game.race.racers[0].who == "GHOST")
+	_check("traffic does not see a ghost", not game.race.racers[0] in game.traffic.vehicles and game.traffic.racers.is_empty())
+	var off := 0.0
+	for spot in seen:
+		game.race.follow(spot.x, game.player, game.distance)
+		off = maxf(off, Vector2(game.race.racers[0].road_position - spot.y, game.race.racers[0].position.x - spot.z).length())
+	_check("the ghost is where I was", off < 1.2 and seen.size() > 100, "at most %.2f m off" % off)
+	# Slower: the ghost stays. Faster: it is replaced and pays extra.
+	_drive_short(finish, 40.0, [] as Array[Vector3])
+	_check("a slower drive keeps the old ghost", game._paid.ghost == 0 and game._paid.behind > 0.5 and is_equal_approx(Ghost.load_for("surabaya", finish).time, first.time), "%.1f s behind" % game._paid.behind)
+	game.new_round(Game.Mode.JOURNEY)
+	_drive_short(finish, 62.0, [] as Array[Vector3])
+	_check("a faster drive beats it and becomes the ghost", game._paid.ghost == roundi(game.highway.map.reward * Maps.GHOST_PAY) and game._paid.behind < 0.0 and Ghost.load_for("surabaya", finish).time < first.time, "%.1f s" % game._paid.behind)
+	game.new_round(Game.Mode.ENDLESS)
+	_check("endless has no ghost", game.race.racers.is_empty())
+	# A road that has changed since makes a ghost useless, and a broken file is no reason to crash.
+	_check("a ghost of another road is not used", Ghost.load_for("surabaya", finish + 40.0) == null)
+	Ghost.forget_all()
+	game.career.times = {}
+
+
+## 8 seconds at the start and the last 300 m, at one speed, with a slow weave.
+func _drive_short(finish: float, pace: float, seen: Array[Vector3]) -> void:
 	game.traffic.stop_spawning()
-	for i in 5:
-		race.racers[i].finished_at = 200.0 + i if i < 2 else 0.0
-		race.racers[i].road_position = route.finish() + 50.0 if i < 2 else 2000.0
-	game.distance = route.finish() - 5.0
-	game.checkpoint = route.checkpoints.size() - 2
-	for i in 20:
-		game.simulate(STEP, 1, 0, 0)
-	_check("third place pays bronze", game.state == Game.State.FINISHED and game._paid.place == 3 and game._paid.medal == 1 and game._paid.reward == roundi(game.highway.map.reward * Maps.PLACE_PAY[2]))
-	_check("winning pays most", Maps.PLACE_PAY[0] > Maps.PLACE_PAY[1] and Maps.PLACE_PAY[1] > Maps.PLACE_PAY[2])
-	race.clear()
+	while game.state == Game.State.DRIVING and game.time < 60.0:
+		game.player.speed = pace
+		if game.time >= 8.0 and game.distance < finish - 400.0:
+			game.distance = finish - 300.0
+			game.checkpoint = game.highway.route.checkpoints.size() - 2
+		if game.time < 7.5:
+			seen.append(Vector3(game.time, game.distance, game.player.position.x))
+		game.simulate(STEP, 0.5, 0.0, game.player.steer_for(2.5 * sin(game.time)))
+
+
+func _test_hills() -> void:
 	# Hills: what goes up costs speed, and a crest takes weight off the wheels.
 	var speeds := []
 	for slope: float in [0.10, -0.10]:
@@ -969,12 +1010,12 @@ func _test_map(map: String, car: String, who := "") -> void:
 				game.simulate(STEP, gas, brake, _finger_steer(plan.x) if human else _steer_towards(plan.x))
 			arrived += int(game.state == Game.State.FINISHED)
 			crashes += game.crashes
-			places += "%d (others: %s) " % [game.place, ", ".join(game.race.racers.map(func(r: Racer) -> String: return "%s %s x%d" % [r.who, Scores.clock(r.finished_at) if r.finished_at > 0.0 else "%.1fkm" % (r.road_position / 1000.0), r.crashes]))]
+			places += Maps.MEDALS[Maps.medal_for(map, game.time)]
 			best = minf(best, game.time)
 			total += game.time
 		var ok: bool = arrived == tries and crashes <= tries * (14 if human else 5)
 		_check("%s with %s, %s" % [map, car, "ordinary player" if human else "attentive driver"], ok,
-			"%.1f km in %s on average, best %s, %.1f crashes per run, braking %.0f%% of the time, place %s" % [goal / 1000.0, Scores.clock(total / tries), Scores.clock(best), float(crashes) / tries, 100.0 * braked / total, places])
+			"%.1f km in %s on average, best %s, %.1f crashes per run, braking %.0f%% of the time, %s" % [goal / 1000.0, Scores.clock(total / tries), Scores.clock(best), float(crashes) / tries, 100.0 * braked / total, places])
 	game.traffic.road_seed = 1
 
 
@@ -984,11 +1025,13 @@ func _test_career() -> void:
 	_check("a new career has one car and one map", c.garage.size() == 1 and c.is_open("surabaya") and not c.is_open("malang"))
 	_check("you cannot buy what you cannot pay", not c.buy_car("hyper") and c.money == Career.START_MONEY)
 	var length := Maps.length_of("surabaya")
-	var pay := c.finish("surabaya", length / 36.0, 0, 10, 2)
+	var pay := c.finish("surabaya", length / 44.0, 0, 10)
 	_check("finishing pays and opens the next map", c.is_open("malang") and not c.is_open("bali") and pay.medal == 2 and pay.opened == "MALANG - BATU"
 		and c.money == Career.START_MONEY + pay.total and pay.near == 600000 and pay.clean > 0, "%s for silver" % Cars.money(pay.total))
-	var slower := c.finish("surabaya", length / 25.0, 3, 0, 4)
-	_check("a worse run pays less and keeps the record", slower.total < pay.total and not slower.record and is_equal_approx(c.times.surabaya, length / 36.0))
+	var slower := c.finish("surabaya", length / 25.0, 3, 0)
+	_check("a worse run pays less and keeps the record", slower.total < pay.total and not slower.record and is_equal_approx(c.times.surabaya, length / 44.0))
+	_check("a better medal pays more, and so does beating the ghost", Maps.MEDAL_PAY[3] > Maps.MEDAL_PAY[2] and Maps.MEDAL_PAY[2] > Maps.MEDAL_PAY[1] and Maps.MEDAL_PAY[1] > Maps.MEDAL_PAY[0]
+		and c.finish("surabaya", length / 25.0, 3, 0, true).total == slower.total + roundi(Maps.find("surabaya").reward * Maps.GHOST_PAY))
 	c.money = 60000000
 	_check("cars can be bought", c.buy_car("angkot") and c.car == "angkot" and c.money == 51000000)
 	var before: Dictionary = c.stats("angkot")
@@ -998,6 +1041,8 @@ func _test_career() -> void:
 	_check("upgrades work and have a limit", bought == Cars.MOST_LEVELS and c.stats("angkot").power > before.power * 1.2 and c.stats("angkot").top > before.top)
 	var loaded := Career.new()
 	_check("the career is saved", loaded.money == c.money and loaded.car == "angkot" and loaded.level("angkot", "engine") == 3 and loaded.is_open("malang"))
+	c.times = {"surabaya": 300.0, "malang": 300.0, "bali": 300.0}
+	_check("a new map in between does not lock what was open", c.is_open("bali") and c.is_open("semarang") and c.is_open("yogyakarta") and not c.is_open("jakarta"))
 	_check("giving up pays a little", loaded.give_up("surabaya", 0.5) == 1050000 and loaded.give_up("surabaya", 0.0) == 0)
 	for id: String in Cars.ORDER:
 		game.use_car(id)

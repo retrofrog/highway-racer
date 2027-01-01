@@ -3,7 +3,7 @@ extends Node
 ## Plays and mixes all sound. The clips come from blender/sounds.py, the songs from blender/music.py.
 
 const LOOPS := ["engine_low", "engine_high", "wind", "road", "nitro_loop", "scrape", "skid", "gravel", "rain", "turbo"]
-const CLIPS := ["crash", "nitro_start", "near_miss", "whoosh", "horn", "blowoff", "shift", "click", "select", "refuse",
+const CLIPS := ["crash", "crash_2", "crash_3", "thud", "kerb", "nitro_start", "near_miss", "whoosh", "horn", "blowoff", "shift", "click", "select", "refuse",
 	"checkpoint", "cash", "medal", "finish"]
 const SILENT := 0.0005
 const DEFAULT_VOLUMES := {"Master": 0.5, "Music": 0.75, "Engine": 0.8, "Effects": 0.8}
@@ -13,6 +13,7 @@ static var current: GameAudio      # So buttons anywhere can click.
 
 var volumes := DEFAULT_VOLUMES.duplicate()     # Slider positions, 0 to 1.
 var muted := false
+var gain := 1.0                  # Below 1 in split screen, where two cars are heard.
 var preview := false             # Lets the sound menu play the engine while adjusting.
 var rpm := PlayerCar.IDLE_RPM
 var _loops := {}
@@ -26,6 +27,7 @@ var music := Music.new()
 var raining := false
 var _turbo := 0.0                 # How strong this car's turbo sounds.
 var _spool := 0.0
+var _last_crash := 0
 
 
 func _ready() -> void:
@@ -102,7 +104,8 @@ func save_settings() -> void:
 func update(delta: float, car: PlayerCar, state: Game.State) -> void:
 	var driving := state == Game.State.DRIVING or state == Game.State.FINISHED
 	var pushing := clampf(inverse_lerp(Music.SLOW, Music.FAST, car.speed) + car.boost * 0.3, 0.0, 1.0)
-	music.update(delta, pushing if driving else 0.65 if state == Game.State.READY else 0.0, state == Game.State.PAUSED or state == Game.State.CRASHED)
+	music.update(delta, pushing if driving else 0.9 if state == Game.State.READY else 0.0,
+		state == Game.State.PAUSED or state == Game.State.CRASHED or (driving and car.stun > 0.4))      # A hard blow dulls the ears.
 	var paused := state == Game.State.PAUSED and not preview
 	for sound: String in _loops:
 		_loops[sound].stream_paused = paused
@@ -168,11 +171,17 @@ func _play_preview(delta: float) -> void:
 			_: _mix(delta, sound, 0.0, 1.0)
 
 
+## A hard crash. Never quite the same one twice.
+func play_crash(volume_db: float, side := 0.0) -> void:
+	_last_crash = posmod(_last_crash + _rng.randi_range(1, 2), 3)
+	play(["crash", "crash_2", "crash_3"][_last_crash], volume_db, _rng.randf_range(0.90, 1.05), side)
+
+
 ## Plays a one-off sound. `side` pans it: -1 left, 1 right.
 func play(sound: String, volume_db := 0.0, pitch := 1.0, side := 0.0) -> void:
 	var player := AudioStreamPlayer.new()
 	player.stream = _clips[sound]
-	player.volume_db = volume_db
+	player.volume_db = volume_db + linear_to_db(gain)
 	player.pitch_scale = pitch
 	player.bus = ["Left", "Effects", "Right"][int(signf(side)) + 1]
 	player.finished.connect(player.queue_free)
@@ -197,7 +206,7 @@ func near_miss(side: float) -> void:
 func _mix(delta: float, sound: String, level: float, pitch: float) -> void:
 	_levels[sound] = lerpf(_levels[sound], level, 1.0 - exp(-delta * 16.0))
 	var player: AudioStreamPlayer = _loops[sound]
-	player.volume_linear = _levels[sound] if _levels[sound] > SILENT else 0.0
+	player.volume_linear = _levels[sound] * gain if _levels[sound] > SILENT else 0.0
 	player.pitch_scale = clampf(pitch, 0.1, 3.0)
 
 

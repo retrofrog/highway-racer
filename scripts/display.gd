@@ -50,7 +50,7 @@ static func apply(window: Window) -> void:
 	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if window.scaling_3d_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
 
 
-static func apply_quality(window: Window, environment: Environment, sun: DirectionalLight3D) -> void:
+static func apply_quality(window: Viewport, environment: Environment, sun: DirectionalLight3D) -> void:
 	window.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][quality]
 	window.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	environment.ssr_enabled = quality == 2

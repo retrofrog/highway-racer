@@ -79,6 +79,15 @@ func set_shadow_only(on: bool) -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
+## Lights and wheels as on the same vehicle in the view of the other player.
+func copy_from(other: CarModel) -> void:
+	_brake_light.visible = other._brake_light.visible
+	for key: int in _blinkers:
+		_blinkers[key].visible = other._blinkers[key].visible
+	for i in _wheels.size():
+		_wheels[i].rotation = other._wheels[i].rotation
+
+
 ## Turns the front wheels; right is positive.
 func steer_wheels(angle: float) -> void:
 	for wheel in _front_wheels:
