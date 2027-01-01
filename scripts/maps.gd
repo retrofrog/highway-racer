@@ -30,6 +30,11 @@ static func find(id: String) -> Dictionary:
 	return all()[0]
 
 
+## The maps of one kind: "highway" (designed to race on) or "toll" (real toll roads).
+static func of_set(kind: String) -> Array:
+	return all().filter(func(info: Dictionary) -> bool: return info.set == kind)
+
+
 ## Changes whenever the road does, so that a ghost of the old one is not used.
 static func road_of(id: String) -> int:
 	find(id)

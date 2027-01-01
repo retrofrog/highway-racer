@@ -17,6 +17,7 @@ var garage := {"sedan": {}}      # Owned cars and their upgrade levels.
 var finished := {}               # Maps that were driven to the end, on any version of their road.
 var roads := {}                  # Which version of the road each best time belongs to.
 var old_times := {}              # Best times on roads that have changed since. Kept, but no longer the ones to beat.
+var seen_highways := false       # The map screen shows them first, once.
 var sky := {}                    # Time of day and weather you chose for a map.
 var player_name := ""            # On ghosts you send to friends.
 var times := {}                  # Best time per map in seconds. Present once finished.
@@ -32,6 +33,7 @@ func _init() -> void:
 	garage = file.get_value("career", "garage", {"sedan": {}})
 	times = file.get_value("career", "times", {})
 	finished = file.get_value("career", "finished", {})
+	seen_highways = file.get_value("career", "seen_highways", false)
 	roads = file.get_value("career", "roads", {})
 	sky = file.get_value("career", "sky", {})
 	old_times = file.get_value("career", "old_times", {})
@@ -57,7 +59,7 @@ func _init() -> void:
 
 func save() -> void:
 	var file := ConfigFile.new()
-	for key: String in ["money", "car", "map", "garage", "times", "finished", "roads", "old_times", "sky", "player_name"]:
+	for key: String in ["money", "car", "map", "garage", "times", "finished", "roads", "old_times", "seen_highways", "sky", "player_name"]:
 		file.set_value("career", key, get(key))
 	var error := file.save(path)
 	if error != OK:
@@ -102,10 +104,12 @@ func buy_upgrade(id: String, part: String) -> bool:
 	return true
 
 
-## The first map is open. Finishing a map opens the next one. A finished map stays open, also when a new one is put before it.
+## The designed highways are all open. Of the toll roads the first one is. Finishing a map opens the next one. A finished map stays open, also when a new one is put before it.
 func is_open(id: String) -> bool:
 	var before := ""
-	for info: Dictionary in Maps.all():
+	if Maps.find(id).set == "highway":
+		return true
+	for info: Dictionary in Maps.of_set("toll"):
 		if info.id == id:
 			return before == "" or finished.has(before) or finished.has(id) or times.has(before) or times.has(id)
 		before = info.id
@@ -172,7 +176,7 @@ func endless(metres: float, near_misses: int) -> int:
 
 
 func _next(id: String) -> String:
-	var list := Maps.all()
+	var list := Maps.of_set(Maps.find(id).set)
 	for i in list.size() - 1:
 		if list[i].id == id:
 			return list[i + 1].id

@@ -24,6 +24,23 @@ const THEMES := {
 	"badai": {"top": Color(0.012, 0.014, 0.024), "middle": Color(0.030, 0.034, 0.050), "horizon": Color(0.11, 0.095, 0.10), "glow": Color(0.05, 0.06, 0.09),
 		"sun": Vector2(-50, 130), "light": Color(0.50, 0.60, 0.95), "energy": 0.24, "fog": Color(0.070, 0.072, 0.090), "haze": 0.0039, "wet": 1.0, "clouds": 0.95,
 		"cloud_dark": Color(0.02, 0.02, 0.03), "cloud_light": Color(0.10, 0.09, 0.11), "windows": 1.5, "lamps": 2.8, "beams": 15.0, "stars": 0.0, "disc": 0.0, "ambient": Color(0.44, 0.47, 0.62), "rain": true},
+	"sakura": {"top": Color(0.36, 0.44, 0.70), "middle": Color(0.90, 0.72, 0.74), "horizon": Color(1.0, 0.90, 0.80), "glow": Color(1.0, 0.62, 0.50),
+		"sun": Vector2(-32, 52), "light": Color(1, 0.90, 0.84), "energy": 1.9, "fog": Color(0.96, 0.82, 0.80), "haze": 0.0011, "wet": 0.10, "clouds": 0.48, "cloud_dark": Color(0.80, 0.62, 0.70), "cloud_light": Color(1.0, 0.93, 0.88)},
+	"canyon": {"top": Color(0.50, 0.34, 0.36), "middle": Color(0.96, 0.66, 0.42), "horizon": Color(1.0, 0.86, 0.58), "glow": Color(1.0, 0.72, 0.36),
+		"sun": Vector2(-16, 14), "light": Color(1, 0.82, 0.60), "energy": 2.0, "fog": Color(0.96, 0.72, 0.50), "haze": 0.0012, "wet": 0.0, "clouds": 0.26, "cloud_dark": Color(0.80, 0.46, 0.36), "cloud_light": Color(1.0, 0.86, 0.66)},
+	"pines": {"top": Color(0.26, 0.40, 0.42), "middle": Color(0.70, 0.76, 0.58), "horizon": Color(0.96, 0.92, 0.68), "glow": Color(1.0, 0.90, 0.56),
+		"sun": Vector2(-30, -48), "light": Color(1, 0.95, 0.76), "energy": 1.8, "fog": Color(0.74, 0.80, 0.66), "haze": 0.0015, "wet": 0.20, "clouds": 0.52, "cloud_dark": Color(0.50, 0.58, 0.48), "cloud_light": Color(0.96, 0.95, 0.78)},
+	"fjord": {"top": Color(0.14, 0.34, 0.50), "middle": Color(0.56, 0.74, 0.80), "horizon": Color(0.92, 0.93, 0.86), "glow": Color(1.0, 0.94, 0.78),
+		"sun": Vector2(-40, 34), "light": Color(1, 0.97, 0.90), "energy": 1.9, "fog": Color(0.76, 0.85, 0.88), "haze": 0.0011, "wet": 0.24, "clouds": 0.55, "cloud_dark": Color(0.58, 0.66, 0.72), "cloud_light": Color(1.0, 0.99, 0.95)},
+	"savanna": {"top": Color(0.20, 0.46, 0.72), "middle": Color(0.72, 0.82, 0.80), "horizon": Color(1.0, 0.91, 0.66), "glow": Color(1.0, 0.86, 0.50),
+		"sun": Vector2(-28, -36), "light": Color(1, 0.91, 0.70), "energy": 2.0, "fog": Color(0.94, 0.86, 0.68), "haze": 0.0010, "wet": 0.0, "clouds": 0.38, "cloud_dark": Color(0.74, 0.68, 0.62), "cloud_light": Color(1.0, 0.97, 0.88)},
+	"alpine": {"top": Color(0.10, 0.34, 0.72), "middle": Color(0.44, 0.68, 0.90), "horizon": Color(0.86, 0.93, 0.96), "glow": Color(1.0, 0.96, 0.84),
+		"sun": Vector2(-46, 46), "light": Color(1, 0.98, 0.94), "energy": 2.1, "fog": Color(0.76, 0.86, 0.94), "haze": 0.0010, "wet": 0.08, "clouds": 0.42, "cloud_dark": Color(0.60, 0.68, 0.80), "cloud_light": Color(1.0, 1.0, 1.0)},
+	"snow": {"top": Color(0.16, 0.36, 0.66), "middle": Color(0.52, 0.70, 0.88), "horizon": Color(0.90, 0.94, 1.0), "glow": Color(1.0, 0.94, 0.88),
+		"sun": Vector2(-24, -50), "light": Color(0.96, 0.96, 1.0), "energy": 1.35, "fog": Color(0.82, 0.89, 0.97), "haze": 0.0016, "wet": 0.34, "clouds": 0.40, "cloud_dark": Color(0.62, 0.70, 0.84), "cloud_light": Color(1.0, 1.0, 1.0)},
+	"neon": {"top": Color(0.030, 0.018, 0.090), "middle": Color(0.14, 0.05, 0.22), "horizon": Color(0.62, 0.18, 0.42), "glow": Color(0.30, 0.10, 0.35),
+		"sun": Vector2(-48, 140), "light": Color(0.62, 0.58, 1.0), "energy": 0.36, "fog": Color(0.22, 0.09, 0.26), "haze": 0.0020, "wet": 0.95, "clouds": 0.34,
+		"cloud_dark": Color(0.06, 0.03, 0.12), "cloud_light": Color(0.34, 0.12, 0.34), "windows": 1.6, "lamps": 2.4, "beams": 12.0, "stars": 0.8, "disc": 0.15, "ambient": Color(0.50, 0.44, 0.74)},
 }
 
 var _rain: CPUParticles3D

@@ -1,25 +1,43 @@
 shader_type spatial;
-// Grass beside the road that rises and falls with it.
+// The land beside the road that rises and falls with it, and the strip between both directions.
 #include "res://shaders/road.gdshaderinc"
 
 uniform sampler2D grass_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 low_tint : source_color = vec3(0.3, 0.4, 0.2);      // Two colours of the land, for designed highways.
+uniform vec3 high_tint : source_color = vec3(0.4, 0.5, 0.2);
+uniform float painted = 0.0;                     // 1: these colours instead of the photograph of grass.
 instance uniform float road_offset = 0.0;
-
 instance uniform vec2 drop = vec2(0.0);       // How far below the road the land lies at both ends, under bridges.
 
 varying vec2 place;
+varying float high;
 
 void vertex() {
-	float out_by = max(0.0, abs(VERTEX.x) - 84.0);
-	VERTEX.y -= out_by * out_by * 0.004;          // The outer edge drops away, so it always meets the ground behind it.
-	VERTEX.y -= mix(drop.x, drop.y, (20.0 - VERTEX.z) / 40.0);
+	bool middle = CUSTOM0.x > 1.5 && CUSTOM0.x < 2.5;
+	float out_by = abs(VERTEX.x);
+	float s = along_from + 20.0 - VERTEX.z;
+	high = 0.0;
+	if (!middle) {
+		bool left = CUSTOM0.x < 0.5;
+		high = bank_at(out_by, s, left);
+		vec2 slope = vec2(bank_at(out_by + 1.0, s, left) - high, bank_at(out_by, s + 1.0, left) - high);
+		NORMAL = normalize(vec3(left ? slope.x : -slope.x, 1.0, slope.y));
+		float edge = max(0.0, out_by - 84.0);
+		VERTEX.y += high - edge * edge * 0.004;          // The outer edge drops away, so it always meets the ground behind it.
+		VERTEX.y -= mix(drop.x, drop.y, (20.0 - VERTEX.z) / 40.0);
+	}
 	float x = across(CUSTOM0, VERTEX);
 	place = vec2(x, VERTEX.z - road_offset);
 	lay(x, VERTEX, NORMAL, TANGENT);
 }
 
 void fragment() {
-	ALBEDO = texture(grass_tex, place / 8.0).rgb;
+	vec3 grass = texture(grass_tex, place / 8.0).rgb;
+	float patches = texture(noise_tex, place * 5.0 / 800.0).r;
+	float fine = texture(noise_tex, place * 31.0 / 800.0).r;
+	vec3 flat_look = mix(low_tint, high_tint, smoothstep(0.42, 0.58, patches * 0.75 + fine * 0.25 + clamp(high * 0.02, -0.1, 0.15)));
+	ALBEDO = mix(grass, flat_look * (0.93 + 0.14 * fine), painted);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 }

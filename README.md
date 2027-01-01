@@ -1,6 +1,6 @@
 # Highway Racer (working title)
 
-Race the real toll roads of Indonesia at up to 480 km/h, from the driver's seat.
+Race through traffic at up to 480 km/h, from the driver's seat: on highways designed to flow, and on the real toll roads of Indonesia.
 Made with Godot 4.8 and Blender 5.3.
 
 - **Time attack:** drive every map against the ghost of your own fastest run with the same car. Every car has its own ghost, so it is always a fair race. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are times that suit each road.
@@ -9,6 +9,7 @@ Made with Godot 4.8 and Blender 5.3.
 - **Time and weather:** T on the map screen changes any map to morning, sunrise, midday, late afternoon, sunset, night, rain or a stormy night.
 - **Replay:** after a finish, watch the drive again from beside the road, with the traffic that was there. C changes the camera.
 - **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. All cars and maps are free there, without upgrades, and nothing counts for your own progress. One race, best of 3 or best of 5, and optional extra nitro for whoever is far behind.
+- **Highways:** eight worlds made to race on, with four wide lanes, long bends that open and close gradually, rolling hills and a view far ahead: Sakura Valley, Red Canyon, Pine Forest, Fjord Coast, Golden Plains, Alpine Run, Frozen Pass and Neon Bay. 12 to 15 km each, about three to four minutes, and all open from the start. Tab on the map screen switches between highways and toll roads.
 - **Real toll roads:** every route follows OpenStreetMap, within about half a metre on average: every bend, interchange, viaduct, overpass and toll gate, on the real height of the land. There are at least three wide lanes each way and an emergency lane you can drive on. Mountains stand on the horizon in their real direction and at their real size.
 - **Hills:** only those that are there. Climbing costs speed, a crest makes the car light and a dip presses it down.
 - **Landmarks:** one on every map, at its real place: the Al-Akbar mosque beside the toll road of Surabaya, the Dirgantara statue at Pancoran, the Phinisi tower of Makassar, the Al-Jabbar mosque of Bandung, the Bali Mandara sea bridge, and the mountains Arjuno, Ungaran, Merapi and Klabat.
@@ -83,7 +84,15 @@ It also needs a gold time in seconds (`gold`), a song (a function in `blender/mu
 Real: the shape and length of the route, interchanges, medians, viaducts, overpasses, toll gates, heights, building footprints, number of floors where the map knows it, rivers, names of exits, landmarks and mountains.
 Not real: every road has at least three lanes of 3.6 m each way (`LANES` and `LANE` in `blender/route.py`); nobody stops at the toll gates; most building heights, all colours and roofs and the walls against noise are guessed; kilometre signs count from the start of the map.
 
+## Adding a highway
+Add an entry with `"set":"highway"` to `data/maps.json`: `track` (length, sharpest bend, how much it bends, hills, seed, viaducts), `biome` (colours of land and mountains, the shape of the land, what grows there) and a landmark from `blender/biomes.py`. Then:
+
+    blender -b --factory-startup -P blender/make_track.py
+
+Times of day and skies are `THEMES` in `scripts/scenery.gd`.
+
 ## Rebuilding the art
+    blender -b --factory-startup -P blender/biomes.py
     blender -b --factory-startup -P blender/far_cars.py          (after cars.py: the light versions for far away)
     blender -b --factory-startup -P blender/cars.py -- gt hyper hachi sedan suv sport van truck bus pickup angkot motorbike hatch mpv dcab taxi boxvan dumptruck tanker
     blender -b --factory-startup -P blender/cockpit.py

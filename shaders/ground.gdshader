@@ -10,6 +10,10 @@ uniform float heading;
 uniform float water = 0.0;          // 1: the sea, seen from a long bridge.
 uniform sampler2D waves : repeat_enable, filter_linear_mipmap_anisotropic;
 
+uniform vec3 low_tint : source_color = vec3(0.3, 0.4, 0.2);
+uniform vec3 high_tint : source_color = vec3(0.4, 0.5, 0.2);
+uniform float painted = 0.0;
+
 varying vec2 place;
 
 void vertex() {
@@ -31,7 +35,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = texture(grass_tex, place / 8.0).rgb;
+	ALBEDO = mix(texture(grass_tex, place / 8.0).rgb, mix(low_tint, high_tint, smoothstep(0.42, 0.58, texture(waves, place / 160.0).r)), painted);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 	if (water > 0.5) {

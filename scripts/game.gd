@@ -255,7 +255,7 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 		countdown = 0.0 if manual else 3.2
 	hud.show_racers(race.racers)
 	if number == 0:
-		audio.music.play_song(highway.map.id)
+		audio.music.play_song(highway.map.get("song", highway.map.id))
 		_show_song()
 	_start_from(0.0)
 	if mode == Mode.JOURNEY:

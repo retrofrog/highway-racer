@@ -1474,8 +1474,8 @@ func _test_music() -> void:
 	_check("both layers of every song are equally long", fits)
 	var covered := true
 	for info: Dictionary in Maps.all():
-		covered = covered and info.id in Music.SONGS
-	_check("every map has its own song", covered)
+		covered = covered and info.get("song", info.id) in Music.SONGS
+	_check("every map has a song", covered)
 	game.show_main_menu()
 	_check("the menu has its song", music.song == "menu")
 	game.load_map("bali")

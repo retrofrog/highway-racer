@@ -20,6 +20,8 @@ func _run() -> void:
 	game.career.sky = {}
 	# Where each picture is taken, and how tall the landmark (or the mountain, if there is none) fills it. 0: just the road.
 	var spots := {"surabaya": [5950.0, 92.0], "malang": [9000.0, 0.0], "semarang": [14000.0, 0.0], "bali": [3000.0, 0.0], "yogyakarta": [9000.0, 0.0], "makassar": [12700.0, 92.0], "manado": [9000.0, 0.0], "jakarta": [3000.0, 40.0], "bandung": [14000.0, 90.0]}
+	for info: Dictionary in Maps.of_set("highway"):
+		spots[info.id] = [info.landmark.at - (135.0 if absf(info.landmark.x) < 40.0 else 210.0), -1.0]                # The road with its gate or building ahead.
 	var wanted := OS.get_cmdline_user_args()
 	for id: String in spots:
 		if not wanted.is_empty() and id not in wanted:
@@ -44,6 +46,16 @@ func _run() -> void:
 			game.camera.v_offset = 0.0
 			game.camera.basis = Basis.looking_at(mark + Vector3(0, spots[id][1] * 0.36, 0) - game.camera.position)
 			game.camera.fov = clampf(rad_to_deg(2.0 * atan(spots[id][1] * 0.80 / mark.length())), 14.0, 70.0)
+			await process_frame
+		elif spots[id][1] < 0.0:
+			game.player.visible = false
+			game.camera._blur.visible = false
+			game.camera.h_offset = 0.0
+			game.camera.v_offset = 0.0
+			game.camera.position = Vector3(1.0, 5.5, 0.0)
+			var mark := game.highway._landmark.position
+			game.camera.basis = Basis.looking_at(Vector3(mark.x * (0.72 if absf(game.highway.map.landmark.x) > 40.0 else 1.0), 8.0, mark.z) - game.camera.position)
+			game.camera.fov = 44.0
 			await process_frame
 		elif not game.highway._peaks.is_empty():
 			var top := game.highway._peaks[0]

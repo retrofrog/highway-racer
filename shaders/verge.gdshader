@@ -6,6 +6,9 @@ uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 instance uniform float road_offset = 0.0;
 
+uniform float clean = 0.0;
+uniform vec3 smooth_color : source_color = vec3(0.17, 0.16, 0.20);
+
 varying vec3 flat_place;
 varying float out_by;                // Metres from the lanes.
 
@@ -23,7 +26,7 @@ void fragment() {
 	float fine = texture(noise_tex, place * 100.0 / 800.0).r;
 	vec3 tar = texture(albedo_tex, flat_place.xz / 8.0).rgb * (0.66 + 0.30 * patches);
 	float dust = smoothstep(1.6, 3.2, out_by + (patches - 0.5) * 1.4 + (fine - 0.5) * 0.5) * 0.55;
-	ALBEDO = mix(tar, vec3(0.34, 0.29, 0.22) * (0.7 + 0.6 * fine), dust);
+	ALBEDO = mix(mix(tar, vec3(0.34, 0.29, 0.22) * (0.7 + 0.6 * fine), dust), smooth_color * (0.90 + 0.12 * fine), clean);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.25;
 }

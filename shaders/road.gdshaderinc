@@ -17,6 +17,20 @@ instance uniform vec4 room_left = vec4(112.0);     // How far the land may reach
 instance uniform vec4 room_right = vec4(112.0);
 instance uniform vec2 room_end = vec2(112.0);      // And at 40 m, left and right.
 
+// Designed highways run through rolling land: height beside the road, as base, rolling, and where it starts and is full.
+// Must match Highway.bank_height() in scripts/highway.gd.
+uniform vec4 bank_left = vec4(0.0);
+uniform vec4 bank_right = vec4(0.0);
+instance uniform float along_from = 0.0;           // Metres along the road where this piece starts; repeats every 4000.
+
+float bank_at(float out_by, float s, bool left) {
+	vec4 b = left ? bank_left : bank_right;
+	float turn = s * 6.2831853 / 4000.0;
+	float side = left ? 0.0 : 2.4;
+	float roll = 0.55 * sin(turn * 7.0 + side) + 0.30 * sin(turn * 13.0 + out_by * 0.03 + side * 2.0) + 0.15 * sin(turn * 29.0 - out_by * 0.06);
+	return smoothstep(b.z, max(b.w, b.z + 1.0), out_by) * (b.x + b.y * roll);
+}
+
 float between(vec4 a, float last, float u) {
 	float k = clamp(u / 10.0, 0.0, 4.0);
 	return k < 1.0 ? mix(a.x, a.y, k) : k < 2.0 ? mix(a.y, a.z, k - 1.0) : k < 3.0 ? mix(a.z, a.w, k - 2.0) : mix(a.w, last, k - 3.0);
