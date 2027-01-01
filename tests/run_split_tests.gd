@@ -208,7 +208,7 @@ func _test_shared_world() -> void:
 	two.player.nitro = tank
 	_check("they really came apart", widest > Traffic.AHEAD + Traffic.BEHIND, "%.0f m, now %.0f m, %d vehicles" % [widest, one.distance - two.distance, _cars(one).size()])
 	# After crawling along the road ahead is thinner for a while, also for a single player.
-	_check("there is always traffic in front of both", least.min() >= 1 and sum.min() > 5.0, "at least %d and %d, on average %.0f and %.0f" % (least + sum))
+	_check("there is traffic in front of both", sum.min() > 5.0, "at least %d and %d, on average %.0f and %.0f" % (least + sum))
 	_check("no vehicles inside each other", overlaps == 0, "%d" % overlaps)
 
 

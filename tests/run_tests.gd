@@ -1178,7 +1178,8 @@ func _test_traffic_behaves() -> void:
 			walls += int(_is_walled(cars))
 	_check("traffic never overlaps", overlaps == 0, "%d overlaps" % overlaps)
 	_check("traffic changes lanes", changes > 0)
-	_check("there is nearly always a gap to go through", walls < samples * 0.12, "%d of %d samples closed" % [walls, samples])
+	_check("there is always a gap to go through", walls == 0, "%d of %d samples closed" % [walls, samples])
+	_test_never_blocked()
 
 
 ## The other direction: a timetable, so it must be the same every time, stay in its lanes and be solid.
@@ -1266,6 +1267,61 @@ func _test_variety() -> void:
 	_check("all kinds of vehicles are about", kinds.size() >= 11, str(kinds.keys()))
 	_check("traffic stays on its own side", off == 0, "%d" % off)
 	game.load_map("surabaya")
+
+
+## The rule of the road: never, on any map, are all lanes taken at once. With a player who drives, brakes and crashes.
+func _test_never_blocked() -> void:
+	var blocked := []
+	var samples := 0
+	var tightest := INF
+	for info: Dictionary in Maps.all():
+		game.load_map(info.id)
+		game.traffic.road_seed = 31
+		game.new_round(Game.Mode.JOURNEY)
+		for i in 60 * 50:
+			var plan := game.traffic.best_line(game.distance, game.player)
+			var brake := 1.0 if game.player.speed > plan.y else 0.0
+			game.simulate(STEP, 1.0 - brake, brake, _steer_towards(plan.x))
+			if i % 6:
+				continue
+			samples += 1
+			var free := _narrowest(game.traffic.vehicles)
+			tightest = minf(tightest, free)
+			if free < 12.0:
+				blocked.append("%s %.0f" % [info.id, game.distance])
+	_check("all lanes are never blocked, on any map", blocked.is_empty(), "%d of %d moments, tightest %.0f m %s" % [blocked.size(), samples, tightest, str(blocked.slice(0, 6))])
+	game.load_map("surabaya")
+
+
+## The clear metres between the first and the last of those who together leave no opening as wide as a car: how much room
+## there is to change lanes between them. Looks at where everybody really is, not at what they plan.
+func _narrowest(cars: Array[TrafficVehicle]) -> float:
+	var route := game.highway.route
+	var least := INF
+	var sorted := cars.filter(func(car: TrafficVehicle) -> bool: return not car is Racer and not car.parked and not car.wrecked)
+	sorted.sort_custom(func(a: TrafficVehicle, b: TrafficVehicle) -> bool: return a.road_position < b.road_position)
+	for i in sorted.size():
+		var first: TrafficVehicle = sorted[i]
+		var left := route.line_at(Route.Line.LEFT, first.road_position)
+		var right := route.line_at(Route.Line.RIGHT, first.road_position)
+		var taken: Array[Vector2] = []
+		for k in range(i, sorted.size()):
+			var car: TrafficVehicle = sorted[k]
+			var span := maxf(0.0, car.road_position - car.half_length() - first.road_position - first.half_length())
+			if span > 60.0:
+				break
+			taken.append(Vector2(car.position.x - car.half_width(), car.position.x + car.half_width()))
+			var row := taken.duplicate()
+			row.sort()
+			var free := left
+			var widest := 0.0
+			for block: Vector2 in row:
+				widest = maxf(widest, block.x - free)
+				free = maxf(free, block.y)
+			if maxf(widest, right - free) < 2.3:
+				least = minf(least, span)
+				break
+	return least
 
 
 ## True if somewhere ahead no opening is wide enough for the car, looking at real widths.

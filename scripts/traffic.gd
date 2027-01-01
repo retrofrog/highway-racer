@@ -11,7 +11,8 @@ extends Node3D
 const AHEAD := 520.0
 const BEHIND := 130.0
 const MOST := 80                 # Vehicles at once.
-const WALL := 17.0               # Metres before and behind a vehicle that count as beside it.
+const LEAST_CLEAR := 22.0        # And never less than this, whatever happens.
+const CLEAR := 36.0              # Metres that are always free between the first and the last of those who fill all lanes together.
 const FLOW := 24.0               # m/s, 86 km/h. New traffic comes in at about this speed.
 const SIGNAL_TIME := 1.0
 const MIRRORED := [&"road_position", &"speed", &"lane", &"from_lane", &"next_lane", &"offset", &"sideways", &"wrecked", &"shove", &"limp", &"parked", &"knocked", &"fall", &"slide"]
@@ -397,7 +398,7 @@ func _try_spawn(at: float, distance: float, kind := "", lane := -1) -> void:
 	var x := vehicle.target_x()
 	if standing:
 		x = _park_x(vehicle) - vehicle.rng.randf() * 0.4
-	if (not asked and _makes_wall(vehicle, lane, at)) or not _side_is_clear(x, x, at, 5.0 + vehicle.half_length(), 5.0 + vehicle.half_length(), vehicle):
+	if _makes_wall(vehicle, lane, at) or not _side_is_clear(x, x, at, 5.0 + vehicle.half_length(), 5.0 + vehicle.half_length(), vehicle):
 		vehicle.model.free()
 		vehicle.free()
 		return
@@ -471,7 +472,7 @@ func _pull_over(vehicle: TrafficVehicle, delta: float, distance: float) -> void:
 		vehicle.waited += delta
 		if vehicle.waited > 4.0 + 3.0 * vehicle.pulse:
 			_blink(vehicle, 1)
-			if vehicle.waited > 6.0 + 3.0 * vehicle.pulse and _side_is_clear(vehicle.position.x, route.lane_x(0, vehicle.road_position), vehicle.road_position, 42.0, 14.0, vehicle) \
+			if vehicle.waited > 6.0 + 3.0 * vehicle.pulse and not _makes_wall(vehicle, 0, vehicle.road_position) and _side_is_clear(vehicle.position.x, route.lane_x(0, vehicle.road_position), vehicle.road_position, 42.0, 14.0, vehicle) \
 					and (absf(distance - vehicle.road_position) > 90.0 or distance > vehicle.road_position):
 				vehicle.parked = false
 				vehicle.stopping = 0.0
@@ -592,18 +593,62 @@ func _bike_offset(vehicle: TrafficVehicle, lane: int) -> float:
 ## Would this one close the last lane? There is always a way through somewhere: you look for it, brake or wait for it.
 func _makes_wall(vehicle: TrafficVehicle, lane: int, at: float) -> bool:
 	var count := route.lanes_at(at)
-	if count < 3:
+	if count < 2:
 		return false
-	var taken := {lane: true}
+	# Who is near, and in which lanes. While changing lanes somebody takes two.
+	var near: Array[Vector3] = []
 	for other in vehicles:
-		if other != vehicle and not other is Racer and not other.parked and absf(other.road_position - at) < WALL + other.half_length():
-			taken[other.lane] = true
-			taken[other.from_lane] = true
-	return taken.size() >= count
+		var away := absf(other.road_position - at) - other.half_length() - vehicle.half_length()
+		if other != vehicle and not other is Racer and not other.parked and away < CLEAR:
+			near.append(Vector3(other.road_position, other.lane, other.from_lane))
+	var reach := CLEAR + 2.0 * vehicle.half_length()
+	near.append(Vector3(at, lane, vehicle.lane if vehicle.is_inside_tree() else lane))
+	for first in near:
+		if first.x > at or first.x < at - reach:
+			continue
+		var taken := {}
+		for one in near:
+			if one.x >= first.x and one.x <= first.x + reach:
+				taken[int(one.y)] = true
+				taken[int(one.z)] = true
+		if taken.size() >= count:
+			return true
+	return false
+
+
+## Nobody closes the last lane by catching up, either: whoever would do that stays behind the others, and they are
+## asked to make room. Returns the free metres and the speed to follow, like _leader.
+func _stay_behind(index: int) -> Vector2:
+	var vehicle := vehicles[index]
+	var count := route.lanes_at(vehicle.road_position)
+	if count < 2:
+		return Vector2(INF, 0.0)
+	var near := {}
+	for ahead in range(index + 1, vehicles.size()):
+		var other := vehicles[ahead]
+		if other.road_position - vehicle.road_position > CLEAR + 60.0 + vehicle.speed * 3.5:
+			break
+		if other is Racer or other.parked or other.knocked:
+			continue
+		for lane: int in [other.lane, other.from_lane]:
+			if lane != vehicle.lane and lane != vehicle.from_lane and not near.has(lane):
+				near[lane] = other
+	if near.size() + (1 if vehicle.lane == vehicle.from_lane else 2) < count:
+		return Vector2(INF, 0.0)
+	var first: TrafficVehicle = null
+	var last: TrafficVehicle = null
+	for other: TrafficVehicle in near.values():
+		first = other if first == null or other.road_position > first.road_position else first
+		last = other if last == null or other.road_position < last.road_position else last
+	var space := first.road_position - vehicle.road_position - CLEAR - first.half_length() - vehicle.half_length()
+	if space < 12.0 and last.asked <= 0.0 and last.cruise_speed < vehicle.cruise_speed:
+		last.asked = 2.0
+		last.lane_timer = minf(last.lane_timer, 0.4)
+	return Vector2(space, first.speed)
 
 
 func _can_move_to(vehicle: TrafficVehicle, lane: int, distance: float, player: PlayerCar) -> bool:
-	if not vehicle.squeezed and _makes_wall(vehicle, lane, vehicle.road_position):
+	if _makes_wall(vehicle, lane, vehicle.road_position):
 		return false
 	var x := route.lane_x(lane, vehicle.road_position) + (_bike_offset(vehicle, lane) if vehicle.kind == "motorbike" else 0.0)
 	return _may_cross(vehicle, x, 4.0, 5.0, distance, player)
@@ -731,10 +776,24 @@ func _follow(index: int, delta: float, distance: float, player: PlayerCar) -> vo
 	if vehicle.dawdle < -vehicle.sway * 5.0 - 6.0:
 		vehicle.dawdle = vehicle.rng.randf_range(1.0, 2.8) if vehicle.kind != "motorbike" else -0.01
 	var push := -14.0 if vehicle.wrecked else _wish(vehicle, leader)
+	var behind := Vector2(INF, 0.0) if vehicle.wrecked else _stay_behind(index)
+	if behind.x < 1.0:
+		push = minf(push, -9.0 if vehicle.speed > behind.y - 4.0 else 0.0)
+	elif behind.x < INF:
+		# Eases off in time, and brakes as hard as it takes to fall in behind them.
+		var closing := maxf(0.0, vehicle.speed - behind.y)
+		var needed := closing * closing / (2.0 * behind.x)
+		push = minf(push, maxf(_wish(vehicle, behind), -3.0))
+		if needed > 2.0:
+			push = minf(push, -minf(needed * 1.25, 10.0))
 	vehicle.speed = maxf(0.0, vehicle.speed + push * delta)
 	vehicle.model.set_braking(push < -0.9 or vehicle.wrecked)
 	# Never drive into whatever is in front, however suddenly it stops.
 	var step := minf(vehicle.speed * delta, maxf(0.0, leader.x - 0.8))
+	if behind.x < INF:
+		# The hard limit: the last gap may not become shorter than this.
+		var room := behind.x + CLEAR - LEAST_CLEAR
+		step = minf(step, maxf(room, 0.0) if room > 0.0 else behind.y * 0.6 * delta)
 	vehicle.speed = minf(vehicle.speed, step / delta + 1.0)
 	vehicle.road_position += step
 	vehicle.model.roll_wheels(step)

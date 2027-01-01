@@ -17,7 +17,7 @@ Made with Godot 4.8 and Blender 5.3.
 - **Endless:** three lives on any open map; pays per kilometre.
 
 You steer the car itself: with the wheel straight it goes straight on, whatever the road does. The emergency lane is free to use, but lorries break down there.
-**Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. There is nearly always a way through somewhere, but nobody holds it open for you, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Lorries grind uphill at 60 km/h, and now and then somebody comes racing past at 200. There are sixteen kinds of vehicles, from hatchbacks and taxis to dump trucks and tankers. Long bends can be held at high speed, but the ramps of an interchange need real braking.
+**Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. The lanes are never all blocked: there is always a way through somewhere, but you have to find it, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Lorries grind uphill at 60 km/h, and now and then somebody comes racing past at 200. There are sixteen kinds of vehicles, from hatchbacks and taxis to dump trucks and tankers. Long bends can be held at high speed, but the ramps of an interchange need real braking.
 A hard crash does not end a drive: the two cars share their momentum, so a truck stops you more than a car. You lose speed and engine power for a moment, snake a little, and drive on. In endless mode you have three lives.
 
 - **Play:** double-click `Play.cmd`
