@@ -14,7 +14,10 @@ const MOST := 80                 # Vehicles at once.
 const LEAST_CLEAR := 22.0        # And never less than this, whatever happens.
 const CLEAR := 36.0              # Metres that are always free between the first and the last of those who fill all lanes together.
 const FLOW := 24.0               # m/s, 86 km/h. New traffic comes in at about this speed.
-const SIGNAL_TIME := 1.0
+const SIGNAL_TIME := 1.3
+## Only a real touch counts: cars may overlap this much sideways before they collide. Mirrors fold.
+const FORGIVING := 0.34
+const SHY := 0.42                # How far people move over inside their lane when you come past.
 const MIRRORED := [&"road_position", &"speed", &"lane", &"from_lane", &"next_lane", &"offset", &"sideways", &"wrecked", &"shove", &"limp", &"parked", &"knocked", &"fall", &"slide"]
 const TOUCHED := [&"speed", &"wrecked", &"shove", &"limp", &"next_lane", &"knocked", &"slide"]
 const LANE_CHANGE_ACCELERATION := 3.2
@@ -263,7 +266,7 @@ func find_hit(player: PlayerCar) -> TrafficVehicle:
 			continue                                              # Racers drive through each other.
 		var reach := (vehicle.model.size + player.model.size) / 2.0
 		# Slightly forgiving, so only a visible touch counts.
-		if absf(vehicle.position.x - player.position.x) < reach.x - 0.12 \
+		if absf(vehicle.position.x - player.position.x) < reach.x - FORGIVING \
 				and absf(vehicle.position.z - player.position.z) < reach.z - 0.15:
 			return vehicle
 	return null
@@ -513,6 +516,14 @@ func _choose_line(index: int, delta: float, distance: float, player: PlayerCar) 
 	var goal := vehicle.target_x()
 	if vehicle.from_lane == vehicle.lane:
 		goal += (0.16 if bike else 0.09) * sin(_clock * (0.9 if bike else 0.45) + vehicle.sway)
+	# Somebody fast is about to squeeze past: everybody hugs the far side of the lane. So a gap opens where you aim.
+	var gap := vehicle.road_position - distance
+	var beside := vehicle.position.x - player.position.x
+	var wants := 0.0
+	if gap > -6.0 and gap < 75.0 and player.speed > vehicle.speed + 4.0 and absf(beside) > 0.7 and absf(beside) < 4.4 and vehicle.from_lane == vehicle.lane:
+		wants = signf(beside) * minf(SHY, maxf(0.0, route.lane_width(vehicle.road_position) / 2.0 - vehicle.half_width() - 0.1))
+	vehicle.shy = move_toward(vehicle.shy, wants, 1.1 * delta)
+	goal += vehicle.shy
 	# Turns in, drifts across and straightens up again, as somebody at a wheel does.
 	var most := 2.0 if bike else vehicle.swerve
 	var wanted := clampf((goal - before) * 1.5, -most, most)
@@ -671,7 +682,7 @@ func _can_move_to(vehicle: TrafficVehicle, lane: int, distance: float, player: P
 ## Is there room to move sideways to x? They do look in the mirror: nobody cuts right across the player's nose.
 func _may_cross(vehicle: TrafficVehicle, x: float, back: float, front: float, distance: float, player: PlayerCar) -> bool:
 	var ahead := vehicle.road_position - distance
-	if ahead > -12.0 and ahead < 12.0 + maxf(0.0, player.speed - vehicle.speed) * 1.5:
+	if ahead > -12.0 and ahead < 20.0 + maxf(0.0, player.speed - vehicle.speed) * 2.6:
 		var side := signf(x - vehicle.position.x)
 		var beside := (player.position.x - vehicle.position.x) * side
 		if beside > 0.9 and beside < absf(x - vehicle.position.x) + vehicle.half_width() + 1.6:

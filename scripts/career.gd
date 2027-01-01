@@ -1,19 +1,11 @@
 class_name Career
 extends RefCounted
-## Money, cars, upgrades and results, saved on this computer after every change.
-
-const START_MONEY := 3000000
-const NEAR_MISS_PAY := 60000
-const CLEAN_BONUS := 0.25        # Extra share of the reward for a run without crashes.
-const TRY_SHARE := 0.35          # Share of the reward paid for the part driven when you give up.
-const ENDLESS_PAY := 220000      # Per kilometre.
+## Your best times, and the car, map and weather you chose, saved on this computer after every change.
 
 static var path := "user://career.cfg"
 
-var money := START_MONEY
 var car := "sedan"
 var map := "sakura"
-var garage := {"sedan": {}}      # Owned cars and their upgrade levels.
 var finished := {}               # Maps that were driven to the end, on any version of their road.
 var roads := {}                  # Which version of the road each best time belongs to.
 var old_times := {}              # Best times on roads that have changed since. Kept, but no longer the ones to beat.
@@ -27,10 +19,8 @@ func _init() -> void:
 	var file := ConfigFile.new()
 	if file.load(path) != OK:
 		return
-	money = int(file.get_value("career", "money", START_MONEY))
 	car = file.get_value("career", "car", "sedan")
 	map = file.get_value("career", "map", "sakura")
-	garage = file.get_value("career", "garage", {"sedan": {}})
 	times = file.get_value("career", "times", {})
 	finished = file.get_value("career", "finished", {})
 	roads = file.get_value("career", "roads", {})
@@ -42,7 +32,7 @@ func _init() -> void:
 			old_times[id] = times[id]
 			times.erase(id)
 	player_name = str(file.get_value("career", "player_name", ""))
-	if not garage.has(car) or not Cars.LIST.has(car):
+	if not Cars.LIST.has(car):
 		car = "sedan"
 	if not is_open(map):
 		map = Maps.all()[0].id
@@ -50,49 +40,16 @@ func _init() -> void:
 
 func save() -> void:
 	var file := ConfigFile.new()
-	for key: String in ["money", "car", "map", "garage", "times", "finished", "roads", "old_times", "sky", "player_name"]:
+	for key: String in ["car", "map", "times", "finished", "roads", "old_times", "sky", "player_name"]:
 		file.set_value("career", key, get(key))
 	var error := file.save(path)
 	if error != OK:
 		push_warning("Could not save the career: %s" % error_string(error))
 
 
-func owns(id: String) -> bool:
-	return garage.has(id)
-
-
-func level(id: String, part: String) -> int:
-	return garage.get(id, {}).get(part, 0)
-
-
-func stats(id: String = car) -> Dictionary:
-	return Cars.stats(id, garage.get(id, {}))
-
-
-func buy_car(id: String) -> bool:
-	if owns(id) or money < Cars.LIST[id].price:
-		return false
-	money -= Cars.LIST[id].price
-	garage[id] = {}
+func choose_car(id: String) -> void:
 	car = id
 	save()
-	return true
-
-
-func choose_car(id: String) -> void:
-	if owns(id):
-		car = id
-		save()
-
-
-func buy_upgrade(id: String, part: String) -> bool:
-	var now := level(id, part)
-	if not owns(id) or now >= Cars.MOST_LEVELS or money < Cars.upgrade_price(id, now):
-		return false
-	money -= Cars.upgrade_price(id, now)
-	garage[id][part] = now + 1
-	save()
-	return true
 
 
 ## All roads are open.
@@ -119,38 +76,12 @@ func medal(id: String) -> int:
 	return Maps.medal_for(id, times.get(id, 0.0))
 
 
-## Books a finished drive. `beaten`: faster than the ghost. Returns the lines for the result screen.
-func finish(id: String, time: float, crashes: int, near_misses: int, beaten := false) -> Dictionary:
-	var info := Maps.find(id)
-	var won := Maps.medal_for(id, time)
-	var pay := {
-		"reward": roundi(info.reward * Maps.MEDAL_PAY[won]),
-		"ghost": roundi(info.reward * Maps.GHOST_PAY) if beaten else 0,
-		"clean": roundi(info.reward * CLEAN_BONUS) if crashes == 0 else 0,
-		"near": near_misses * NEAR_MISS_PAY,
-		"medal": won,
-		"record": not times.has(id) or time < times[id],
-	}
-	pay.total = pay.reward + pay.clean + pay.near + pay.ghost
-	if pay.record:
+## Books a finished drive. Returns the medal and whether it is your best time.
+func finish(id: String, time: float) -> Dictionary:
+	var record: bool = not times.has(id) or time < times[id]
+	if record:
 		times[id] = time
 		roads[id] = Maps.road_of(id)
 	finished[id] = true
-	money += pay.total
 	save()
-	return pay
-
-
-## Pays for the part driven when a run is given up. `share` is 0 to 1.
-func give_up(id: String, share: float) -> int:
-	var pay := roundi(Maps.find(id).reward * TRY_SHARE * clampf(share, 0.0, 1.0) / 1000.0) * 1000
-	money += pay
-	save()
-	return pay
-
-
-func endless(metres: float, near_misses: int) -> int:
-	var pay := roundi(metres / 1000.0 * ENDLESS_PAY + near_misses * NEAR_MISS_PAY)
-	money += pay
-	save()
-	return pay
+	return {"medal": Maps.medal_for(id, time), "record": record}

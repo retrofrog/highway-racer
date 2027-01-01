@@ -20,7 +20,6 @@ func _run() -> void:
 	root.add_child(game)
 	game.manual = true
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	game.career.garage["hachi"] = {}
 	game.career.car = "hachi"
 	game.load_map(args[0])
 	game.use_car("hachi")

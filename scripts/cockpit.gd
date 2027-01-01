@@ -1,7 +1,8 @@
 class_name Cockpit
 extends Node3D
 ## The interior and the driver seen from the driver's seat (blender/cockpit.py). Right-hand drive.
-## The arms reach for the hands: the hands sit on the wheel, or the left one on the gear lever while changing gear.
+## The arms reach for the hands. The hands slide along the wheel, and the left one leaves it for the gear lever and the horn.
+## Shoulders and elbows give way to braking, bends and the shaking of the road.
 
 const EYE := Vector3(0.36, 1.14, 0.20)
 const LAYER := 2                 # Render layer, so the mirror does not show the interior.
@@ -19,6 +20,19 @@ const TRIMS := {
 	"hyper": [Color(0.75, 0.24, 0.01), Color(0.028, 0.028, 0.032)],
 }
 
+## Plastic below, plastic on top, roof, and the numbers on the dials.
+const ROOMS := {
+	"sedan": [Color(0.060, 0.058, 0.056), Color(0.095, 0.090, 0.084), Color(0.30, 0.285, 0.26), Color(0.95, 0.95, 0.90)],
+	"angkot": [Color(0.045, 0.070, 0.085), Color(0.070, 0.105, 0.125), Color(0.24, 0.27, 0.27), Color(1.0, 0.86, 0.45)],
+	"hachi": [Color(0.026, 0.026, 0.029), Color(0.042, 0.042, 0.046), Color(0.19, 0.185, 0.18), Color(1.0, 0.62, 0.22)],
+	"suv": [Color(0.050, 0.038, 0.029), Color(0.078, 0.059, 0.044), Color(0.26, 0.235, 0.20), Color(0.88, 1.0, 0.86)],
+	"sport": [Color(0.090, 0.092, 0.098), Color(0.030, 0.030, 0.033), Color(0.085, 0.085, 0.09), Color(1.0, 0.95, 0.85)],
+	"gt": [Color(0.026, 0.030, 0.042), Color(0.040, 0.046, 0.062), Color(0.13, 0.135, 0.15), Color(0.80, 0.90, 1.0)],
+	"hyper": [Color(0.018, 0.018, 0.021), Color(0.032, 0.032, 0.036), Color(0.05, 0.05, 0.055), Color(1.0, 0.72, 0.42)],
+}
+## Side mirrors: where they look from, and how far outwards.
+const SIDE_MIRRORS := {"MirrorR": [Vector3(0.97, 1.02, -0.50), 0.15], "MirrorL": [Vector3(-0.90, 1.02, -0.50), -0.15]}
+
 var _parts := {}                 # Moving parts by name.
 var _rest := {}                  # How they are when nothing moves.
 var _grip := {}                  # Hands on the wheel, seen from the wheel.
@@ -28,6 +42,11 @@ var _leather: Array[StandardMaterial3D] = []
 var _built := false
 var _mirror: SubViewport
 var _mirror_camera: Camera3D
+var _sides: Array[Dictionary] = []    # The side mirrors: glass, picture, camera, place and turn.
+var _side_turn := 0              # Which one is drawn next.
+var _own := {}                   # What only one car has: id -> meshes.
+var _looks := {}                 # Materials by name.
+var _numbers: Array[Label3D] = []
 var _screen: SubViewport
 var _map: RouteMap
 var _street: Label
@@ -35,6 +54,12 @@ var _left_km: Label
 var _gear_label: Label3D
 var _screen_timer := 0.0
 var _gear := 0
+var _horn := 0.0                 # 1 when the left hand starts for the horn, then down to 0.
+var _sway := Vector3.ZERO        # How far the shoulders are pushed away.
+var _sway_speed := Vector3.ZERO
+var _clock := 0.0
+var _shake := Vector3.ZERO
+var _jacket: StandardMaterial3D
 var _shifting := 0.0             # 1 at the moment of a gear change, then down to 0.
 var _charm := Vector2.ZERO       # Swing of the charm under the mirror.
 var _charm_speed := Vector2.ZERO
@@ -133,9 +158,15 @@ func _dress(root: Node) -> void:
 					look.uv1_scale = Vector3.ONE * float(fabrics[kind][1])
 				looks[kind] = look
 			mesh.set_surface_override_material(i, looks[kind])
+	_looks = looks
+	for id: String in TRIMS:
+		_own[id] = []
+		for sort: String in ["Kit", "Hub", "Knob", "Hang"]:
+			_own[id].append(root.find_child("%s_%s" % [sort, id], true, false))
 	_paint = looks["Paint"]
 	_accent.append(looks["Accent"])
 	_leather.append(looks["Leather"])
+	_jacket = looks["Jacket"]
 
 
 static func _bumps(frequency: float, strength: float) -> NoiseTexture2D:
@@ -189,6 +220,7 @@ func _number(content: String, at: Vector3, tilt: Basis, font_size: int) -> Label
 	label.modulate = Color(0.95, 0.95, 0.9)
 	label.transform = Transform3D(tilt, at)
 	add_child(label)
+	_numbers.append(label)
 	return label
 
 
@@ -203,6 +235,19 @@ func _make_mirror(root: Node) -> void:
 	_mirror_camera.cull_mask = 1
 	_mirror.add_child(_mirror_camera)
 	_show_picture(root.find_child("Mirror", true, false), _mirror)
+	for part: String in SIDE_MIRRORS:
+		var picture := SubViewport.new()
+		picture.size = Vector2i(288, 161)
+		picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(picture)
+		var eye := Camera3D.new()
+		eye.fov = 19.0
+		eye.far = 200.0
+		eye.cull_mask = 1
+		picture.add_child(eye)
+		var glass: MeshInstance3D = root.find_child(part, true, false)
+		_show_picture(glass, picture)
+		_sides.append({"glass": glass, "picture": picture, "eye": eye, "from": SIDE_MIRRORS[part][0], "turn": SIDE_MIRRORS[part][1]})
 
 
 ## The navigation screen: the real route, the street you are on and what is left.
@@ -249,6 +294,16 @@ func set_car(id: String, color: Color) -> void:
 	var trim: Array = TRIMS.get(id, TRIMS.gt)
 	_accent[0].albedo_color = trim[0]
 	_leather[0].albedo_color = trim[1].lightened(0.06)
+	_jacket.albedo_color = DriverFigure.SUITS.get(id, DriverFigure.SUITS.sedan)
+	var room: Array = ROOMS.get(id, ROOMS.gt)
+	_looks["Dash"].albedo_color = room[0]
+	_looks["DashSoft"].albedo_color = room[1]
+	_looks["Lining"].albedo_color = room[2]
+	for number in _numbers:
+		number.modulate = room[3] if number != _gear_label else UI.SIGN
+	for other: String in _own:
+		for mesh: MeshInstance3D in _own[other]:
+			mesh.visible = other == id
 	_light_trim()
 
 
@@ -266,6 +321,15 @@ func drive(delta: float, car: PlayerCar) -> void:
 		_shifting = 1.0
 		_gear_label.text = str(_gear + 1)
 	_shifting = maxf(0.0, _shifting - delta / SHIFT_TIME)
+	_horn = maxf(0.0, _horn - delta / 0.38)
+	_clock += delta
+	# The shoulders hang on springs: forward when braking, back under power, outwards in a bend.
+	var push_ := Vector3(clampf(car.side_acceleration * 0.0011, -0.034, 0.034), clampf(-absf(car.pull) * 0.0004, -0.012, 0.0), clampf(car.pull * 0.0022, -0.050, 0.022))
+	var step := minf(delta, 0.03)
+	_sway_speed += ((push_ - _sway) * 120.0 - _sway_speed * 14.0) * step
+	_sway += _sway_speed * step
+	var shaking := clampf(car.speed / 90.0, 0.0, 1.0) * 0.0011 * (1.0 + 2.0 * car.rough)
+	_shake = Vector3(sin(_clock * 31.0), sin(_clock * 43.0 + 1.0), sin(_clock * 27.0 + 2.0)) * shaking
 	_pose(clampf(car.steering * 0.75 + car.bend * 40.0, -1.3, 1.3) * 0.8)
 	_press_pedals(delta, car)
 	# The charm hangs from the mirror and swings against every push.
@@ -290,7 +354,14 @@ func _pose(turn: float) -> void:
 	_parts.GearLever.basis = _rest.GearLever.basis * Basis(Vector3.RIGHT, -0.16 * tug * pushing)
 	var lever: Transform3D = _parts.GearLever.transform * _rest.GearLever.affine_inverse() * _rest.ShiftGrip
 	for side: String in ["R", "L"]:
-		var hand: Transform3D = _parts.SteeringWheel.transform * _grip["Hand" + side]
+		# Past a quarter of a turn the rim runs through the hands instead of dragging them over the top.
+		var slide := turn * 0.52 * smoothstep(0.12, 0.75, absf(turn))
+		var hand: Transform3D = _parts.SteeringWheel.transform * Transform3D(Basis(Vector3.BACK, slide), Vector3.ZERO) * _grip["Hand" + side]
+		if side == "L" and _horn > 0.0:
+			# A tap with the palm on the middle of the wheel.
+			var tap := sin(PI * pow(1.0 - _horn, 0.7))
+			var hub: Transform3D = _parts.SteeringWheel.transform * Transform3D(Basis(Vector3.BACK, turn + 0.5) * Basis(Vector3.UP, -0.55), Vector3(-0.040, 0.008, 0.040))
+			hand = Transform3D(Basis(hand.basis.orthonormalized().get_rotation_quaternion().slerp(hub.basis.orthonormalized().get_rotation_quaternion(), tap)), hand.origin.lerp(hub.origin, tap) + Vector3(0, 0, 0.045) * sin(tap * PI))
 		if side == "L" and away > 0.0:
 			var turned := hand.basis.orthonormalized().get_rotation_quaternion().slerp(lever.basis.orthonormalized().get_rotation_quaternion(), away)
 			# In an arc, clear of the wheel.
@@ -303,7 +374,7 @@ func _pose(turn: float) -> void:
 func _reach(side: String, hand: Transform3D) -> void:
 	var way := 1.0 if side == "R" else -1.0
 	var wrist := hand * Vector3(WRIST.x * way, WRIST.y, WRIST.z)
-	var shoulder := Vector3(EYE.x + SHOULDER.x * way, SHOULDER.y, SHOULDER.z)
+	var shoulder := Vector3(EYE.x + SHOULDER.x * way, SHOULDER.y, SHOULDER.z) + _sway + _shake
 	var line := wrist - shoulder
 	var longest := UPPER_ARM + FOREARM - 0.004
 	if line.length() > longest:
@@ -313,11 +384,17 @@ func _reach(side: String, hand: Transform3D) -> void:
 	var along := (UPPER_ARM * UPPER_ARM - FOREARM * FOREARM + far * far) / (2.0 * far)
 	var out := sqrt(maxf(0.0, UPPER_ARM * UPPER_ARM - along * along))
 	var ahead := line / far
-	var down := Vector3(0.55 * way, -1.0, 0.15)
+	# A high hand lifts the elbow outwards, a low one lets it hang.
+	var lifted := clampf((hand.origin.y - 0.83) / 0.17, -1.0, 1.0)
+	var down := Vector3((0.62 + 0.55 * maxf(lifted, 0.0)) * way, -1.0, 0.15)
 	down = (down - ahead * down.dot(ahead)).normalized()
 	var elbow := shoulder + ahead * along + down * out
 	_parts["UpperArm" + side].transform = Transform3D(Basis.looking_at(elbow - shoulder, Vector3.UP), shoulder)
 	_parts["Forearm" + side].transform = Transform3D(Basis.looking_at(wrist - elbow, Vector3.UP), elbow)
+
+
+func honk() -> void:
+	_horn = 1.0
 
 
 func _press_pedals(delta: float, car: PlayerCar) -> void:
@@ -342,5 +419,14 @@ func update_screen(delta: float, route: Route, distance: float, street: String) 
 	_screen.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func aim_mirror(car: Transform3D) -> void:
+## `view`: the camera you look through. A side mirror that is out of sight costs nothing, and the two take turns.
+func aim_mirror(car: Transform3D, view: Camera3D) -> void:
 	_mirror_camera.global_transform = car * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.25, 1.2))
+	_side_turn = (_side_turn + 1) % _sides.size()
+	for i in _sides.size():
+		# The other one gets its turn if this one cannot be seen.
+		var side := _sides[(_side_turn + i) % _sides.size()]
+		if view.is_position_in_frustum(side.glass.global_transform * side.glass.get_aabb().get_center()):
+			side.eye.global_transform = car * Transform3D(Basis(Vector3.UP, PI + side.turn) * Basis(Vector3.RIGHT, -0.035), side.from)
+			side.picture.render_target_update_mode = SubViewport.UPDATE_ONCE
+			return

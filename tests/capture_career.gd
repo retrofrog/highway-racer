@@ -26,8 +26,6 @@ func _run() -> void:
 	await _save("sound")
 	game.sound_menu.close()
 	game.career.times = {"sakura": 400.0, "canyon": 330.0, "fjord": 372.0}
-	game.career.money = 61500000
-	game.career.garage = {"sedan": {"engine": 1}, "angkot": {}, "suv": {"tyres": 2}}
 	game.career.car = "suv"
 	game._open_career(true)
 	game.career_menu._looking = ""
@@ -39,7 +37,7 @@ func _run() -> void:
 	game.career_menu.close()
 	game._open_career(false)
 	game._cruise(0.016)
-	game.career_menu._draw_garage("engine")
+	game.career_menu._draw_garage()
 	await create_timer(0.4).timeout
 	await _save("garage")
 	game.career_menu._looking = "x"

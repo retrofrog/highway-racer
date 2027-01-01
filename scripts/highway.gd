@@ -84,6 +84,7 @@ func _ready() -> void:
 	_nodes.resize(CHUNK_COUNT + 1)
 	for i in CHUNK_COUNT:
 		_chunks.append(_build_chunk(i))
+	_set_biome()
 	_build_finish()
 	scroll_to(0.0)
 
@@ -310,8 +311,9 @@ func _set_biome() -> void:
 	var woods: Array = _biome.get("scatter", [])
 	for chunk in _chunks:
 		for i in chunk.woods.size():
-			chunk.woods[i].multimesh.mesh = _props[woods[i][0]] if i < woods.size() else null
-			chunk.woods[i].visible = i < woods.size()
+			chunk.woods[i].visible = i < woods.size()          # What this map has no use for keeps its old shape, unseen.
+			if i < woods.size():
+				chunk.woods[i].multimesh.mesh = _props[woods[i][0]]
 
 
 static func _vector(list: Array) -> Vector4:

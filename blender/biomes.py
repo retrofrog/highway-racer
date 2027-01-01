@@ -145,6 +145,46 @@ for side in (-1.6, 1.6):
     ring = [hub + V((math.cos(2*math.pi*i/36)*28, side, math.sin(2*math.pi*i/36)*28)) for i in range(36)]; parts += [stick(a, b, .32, .32, white, 5) for a, b in zip(ring, ring[1:] + ring[:1])] + [stick(hub + V((0, side, 0)), ring[i], .14, .14, rope, 4) for i in range(0, 36, 2)]
 parts += [box((2.6, 3.0, 2.8), hub + V((math.cos(2*math.pi*i/18)*28, 0, math.sin(2*math.pi*i/18)*28 - 1.6)), cabins[i % 4]) for i in range(18)] + [lathe([(-2.4, 0), (-2.4, 1.6), (2.4, 1.6), (2.4, 0)], verm, 'Y', 12, hub), box((20, 16, 14), (0, 0, -7), grey2)]
 join(parts, 'SkyWheel')
+# ---- Lavender, salt, jungle and fire
+purple, purple2 = mat('Lavender', (.34, .16, .56), .95), mat('Lavender light', (.48, .28, .70), .95); cyp = mat('Cypress', (.05, .12, .06), .95)
+def row_(x, m, s):
+    rnd = random.Random(s); bm = bmesh.new(); g = []
+    for i in range(7): y = -5 + i*10/6; h = rnd.uniform(.55, .85); g.append([bm.verts.new((x + dx, y, z)) for dx, z in ((-.55, -.1), (-.35, h*.8), (0, h), (.35, h*.8), (.55, -.1))])
+    for p, q in zip(g, g[1:]):
+        for k in range(4): bm.faces.new((p[k], p[k+1], q[k+1], q[k]))
+    return finish(bm, 'row', [m], 1)
+join([row_(x*1.7, purple if x % 2 else purple2, x + 9) for x in range(-2, 3)], 'LavenderRow'); join([stick((0, 0, -.5), (0, 0, 1), .2, .18, bark), blob((0, 0, 4.2), 1.05, cyp, 31, 3.3, 1, .12)], 'Cypress')
+salt, pool, black, black2 = mat('Salt', (.90, .88, .85), .7), mat('Pool', (.30, .62, .72), .06, .1), mat('Black rock', (.045, .040, .045), .9), mat('Black rock light', (.085, .07, .075), .9); lava, crust = mat('Lava', (1, .20, .02), .6, 0, 5), mat('Lava deep', (1, .42, .05), .6, 0, 7)
+join([cone(-.1, 1.3, 1.5, salt, 8, 3)], 'SaltMound'); join([slab(ragged(3.2, 10, 21, .25), -.1, .17, salt, .97), slab(ragged(2.8, 10, 22, .2), .1, .20, pool, .99)], 'Pool')
+big = [mat('Jungle leaf', (.05, .17, .05), .9), mat('Jungle leaf light', (.09, .24, .07), .9)]; join([stick((0, 0, -1), (.3, 0, 7.2), .55, .34, bark, 6), stick((.1, 0, .2), (1.3, .6, -.6), .3, .12, bark), stick((.1, 0, .2), (-1.1, .8, -.6), .3, .12, bark)] + [blob((x, y, z), r, big[i % 2], i + 70, .55, 1) for i, (x, y, z, r) in enumerate(((.3, 0, 8.6, 3.2), (2.6, .8, 7.4, 2.1), (-2.2, -.6, 7.6, 2.3), (.2, 2.2, 7.2, 1.9), (.5, -2.3, 7.0, 1.9)))] + [stick((x, y, 7), (x + .1, y, 3.0), .04, .03, big[1], 4) for x, y in ((1.9, .9), (-1.7, -.4), (.6, -2.0))], 'JungleTree')
+parts = []
+for i in range(7):
+    a = i*2*math.pi/7; d = V((math.cos(a), math.sin(a), 0)); s = V((-d.y, d.x, 0))*.16; bm = bmesh.new(); g = [[bm.verts.new(d*r + s*w*k + V((0, 0, z))) for w in (1, -1)] for r, z, k in ((.05, .0, .5), (.5, .75, 1.3), (1.0, .85, 1.1), (1.45, .5, .2))]
+    for p, q in zip(g, g[1:]): bm.faces.new((p[0], p[1], q[1], q[0]))
+    parts.append(finish(bm, 'leaf', [big[1]], 1, False))
+join(parts, 'Fern')
+parts = []
+for i, (x, y, h) in enumerate(((0, 0, 4.6), (1.0, .3, 3.5), (-.9, .5, 3.0), (.4, -1.0, 2.6), (-.5, -.8, 3.8), (.5, 1.1, 2.1))): o = slab([(math.cos(k*math.pi/3)*.56, math.sin(k*math.pi/3)*.56) for k in range(6)], -.8, h, black2 if i % 2 else black); o.data.transform(Matrix.Translation((x, y, 0))); parts.append(o)
+join(parts, 'Basalt'); join([slab(ragged(3.0, 9, 33, .28), -.2, .30, black, .92), slab(ragged(2.35, 9, 34, .25), .2, .34, lava, .98), slab(ragged(1.2, 7, 35, .3), .3, .36, crust, .98)], 'LavaPool'); join([blob((0, 0, .6), 1.7, black, 27, .85, 1, .3), blob((1.3, -.5, .3), 1.0, black2, 28, .8, 1, .3)], 'BlackRock')
+join([stick((0, 0, -.5), (.2, 0, 2.6), .22, .15, black2), stick((.2, 0, 2.5), (1.2, .3, 4.2), .12, .05, black2), stick((.2, 0, 2.4), (-.9, -.2, 4.0), .12, .05, black2), stick((.9, .2, 3.6), (1.7, -.2, 4.3), .06, .03, black2)], 'DeadTree')
+parts = [lathe([(-2, 0), (-2, 4.6), (13, 3.4), (13, 0)], white, 'Z', 10), lathe([(13, 3.9), (13.4, 3.9), (17.5, .1)], verm, 'Z', 10), box((1.6, .2, 2.6), (0, -4.25, 1.2), bark)] + [box((1.0, .2, 1.2), (0, -3.85 + .04*z, z), lit) for z in (6.0, 9.6)] + [stick((0, -3, 13), (0, -5, 13), .35, .35, bark)]
+for k in range(4): o = join([box((.25, .18, 11), (0, 0, 5.8), bark), box((1.9, .08, 8.6), (.75, 0, 6.6), hay)], 'sail'); o.data.transform(Matrix.Translation((0, -5, 13)) @ Matrix.Rotation(k*math.pi/2 + .3, 4, 'Y')); parts.append(o)
+join(parts, 'Windmill')
+parts = []; stripes = [mat('Balloon %d' % i, c, .7) for i, c in enumerate(((.86, .12, .10), (.95, .74, .12), (.10, .40, .72), (.94, .93, .88), (.16, .58, .44), (.90, .42, .10)))]
+for i, (x, y, z, r) in enumerate(((0, 0, 30, 9), (-26, 44, 58, 8), (30, 70, 44, 9.5), (-8, 110, 84, 8), (52, 20, 74, 7.5))):
+    prof = [(-r*1.35, r*.22), (-r*.95, r*.52), (-r*.45, r*.86), (0, r), (r*.5, r*.88), (r*.85, r*.52), (r, .05)]; o = lathe(prof, stripes[i], 'Z', 16, (x, y, z)); o.data.materials.append(stripes[(i + 3) % 6]); [setattr(p, 'material_index', int((math.atan2(p.center.y - y, p.center.x - x) + math.pi)/(2*math.pi)*16) % 2) for p in o.data.polygons]; parts += [o, box((r*.34, r*.34, r*.26), (x, y, z - r*1.85), hay)] + [stick((x + sx*r*.15, y + sy*r*.15, z - r*1.75), (x + sx*r*.2, y + sy*r*.2, z - r*1.33), .05, .05, bark, 4) for sx in (1, -1) for sy in (1, -1)]
+join(parts, 'Balloons')
+moss = mat('Moss stone', (.24, .30, .20), .95); T_ = []
+for s in (1, -1):
+    for k in range(6): T_.append(box((9.5 - k*1.1, 13 - k*1.6, 3.6), (s*(W + 4.4), 0, -2 + k*3.5), moss if k % 2 else old2))
+    T_ += [box((1.4, .5, 3.4), (s*(W + 4.4), -5.3, 6.5), mat('Hollow', (.02, .03, .02), .9)), blob((s*(W + 6), 1, 20), 3.0, big[0], 90 + s, .6, 1), blob((s*(W + 2), -2, 16.4), 1.8, big[1], 95 + s, .5, 1)]
+T_ += [box((W*2 + 3, 5.2, 2.6), (0, 0, 17.0), old2), box((W*2 - 4, 6.0, 1.2), (0, 0, 18.9), moss), box((9, 4.6, 5.6), (0, 0, 21.6), old2), box((6.4, 5.0, 1.2), (0, 0, 24.9), moss)] + [box((1.3, .3, 1.3), (x, -2.4, 22.2), mat('Eye', (1, .62, .15), .5, 0, 4)) for x in (-2, 2)] + [stick((x, -2.7, 15.8), (x + .3, -2.7, 15.8 - 2.2 - (i % 3)), .07, .04, big[1], 4) for i, x in enumerate(range(-17, 18, 5))]
+join(T_, 'TempleGate')
+T_ = []
+for s in (1, -1):
+    for i, (x, y, h, r) in enumerate(((0, 0, 24, 2.4), (3.6, .8, 17, 2.1), (1.2, -3.0, 14, 1.8), (5.5, -1.5, 10, 1.7), (-.2, 3, 12, 1.7))): o = slab([(math.cos(k*math.pi/3)*r, math.sin(k*math.pi/3)*r) for k in range(6)], -4, h, black if i % 2 else black2, .9); o.data.transform(Matrix.Translation((s*(W + 1.5 + x), y, 0))); T_.append(o)
+    T_ += [stick((s*(W + .6), -2.2, 21), (s*(W + .2), -2.3, -2), .55, .9, lava, 6), stick((s*(W - .6), 0, 20.5), (s*7, 0, 25.5), 2.2, 1.7, black2, 6)]
+T_ += [stick((-7.5, 0, 25.4), (7.5, 0, 25.4), 1.8, 1.8, black, 6), blob((0, 0, 27.4), 2.6, crust, 44, .8, 1, .2)]; join(T_, 'FireGate')
 bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, 'models', 'biomes.glb'), export_format='GLB', export_yup=True, export_apply=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'blender', 'files', 'biomes.blend'), check_existing=False)
 print('SAVED biomes', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects})

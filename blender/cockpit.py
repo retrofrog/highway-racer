@@ -16,8 +16,8 @@ leather, accent, lining = mat('Leather', (.034, .034, .038), .55), mat('Accent',
 carpet, carbon, alu = mat('Carpet', (.022, .022, .025), 1), mat('Carbon', (.020, .021, .024), .25, .3), mat('Alu', (.46, .47, .50), .35, .9)
 stitch, tick, needle = mat('Stitch', (.75, .12, .08), .8), mat('Tick', (.95, .95, .9), .5, 0, 1.2), mat('Needle', (1, .16, .05), .4, 0, 3)
 glow, button, belt = mat('Glow', (.10, .55, 1), .4, 0, 1.6), mat('Button', (.055, .057, .064), .45), mat('Belt', (.016, .016, .018), .85)
-jacket, jeans, skin = mat('Jacket', (.030, .036, .052), .85), mat('Jeans', (.045, .080, .160), .9), mat('Skin', (.40, .235, .145), .6)
-glove, pad, shoe, sole = mat('Glove', (.030, .030, .034), .7), mat('GlovePad', (.60, .05, .04), .6), mat('Shoe', (.62, .61, .58), .7), mat('Sole', (.80, .79, .74), .8)
+jacket, jeans, skin = mat('Jacket', (.52, .10, .05), .8), mat('Jeans', (.045, .080, .160), .9), mat('Skin', (.40, .235, .145), .6)
+cuffs, glove, pad, shoe, sole = mat('Cuff', (.82, .80, .74), .8), mat('Glove', (.40, .27, .15), .6), mat('GlovePad', (.10, .10, .115), .6), mat('Shoe', (.62, .61, .58), .7), mat('Sole', (.80, .79, .74), .8)
 T = []; P, X = T.append, T.extend
 
 
@@ -74,8 +74,10 @@ hood = loft(g, M['Paint'], 'hood')
 if sum(f.normal.z for f in hood.data.polygons) < 0: hood.data.flip_normals()
 P(hood); P(rbox((1.52, .16, .03), (0, .97, .865), M['Trim'], .01))
 for x in (-.38, .22): P(rbox((.62, .018, .014), (x, .90, .892), M['Trim'], .004, 1, R(.05, 'Y'))); P(tube([(x + .28, .97, .87), (x + .2, .91, .897)], .007, M['Trim'], 8))
-for s in (1, -1):
-    P(rbox((.20, .10, .13), (1.0*s, .60, .97), M['Paint'], .045, 4)); P(rbox((.155, .012, .088), (1.0*s, .549, .97), mat('SideMirror', (.16, .19, .23), .10, 1), .02, 2)); P(rbox((.12, .04, .03), (.87*s, .62, .92), M['Trim'], .01))
+SIDE = {1: (V((.985, .575, .985)), .40), -1: (V((-.90, 1.050, .995)), -.46)}         # Middle of the glass, turned towards the eye.
+for s, (c, a) in SIDE.items():
+    q = R(-a, 'Z'); P(rbox((.236, .085, .146), c + q @ V((0, .050, 0)), M['Paint'], .042, 5, q)); P(rbox((.222, .020, .132), c + q @ V((0, .008, 0)), M['Trim'], .010, 3, q))
+    P(tube([c + q @ V((-.05*s, .06, -.05)), c + V((-.085*s, .02, -.085)), c + V((-.13*s, -.02, -.105))], [.020, .017, .020], M['Trim'], 10)); P(rbox((.060, .006, .010), c + q @ V((.060*s, .094, .0)), M['Amber'], .002, 1, q))
 
 # ---------------------------------------------------------------- dashboard
 xs = [-.82 + 1.64*i/40 for i in range(41)]
@@ -108,10 +110,6 @@ for x, n, minor in ((.27, 11, 4), (.45, 9, 4)):
 P(rbox((.034, .004, .046), (DX, .575, .868), M['Trim'], .003, 1, tilt)); X([rbox((.006, .003, .004), (DX - .012 + .008*i, .573, .905), [M['Amber'], glow, needle, tick][i], .001) for i in range(4)])
 # Column, stalks and shroud.
 P(tube([(DX, .36, .815), (DX, .46, .775), (DX, .60, .72)], [.045, .055, .06], dash, 16)); X([tube([(DX + .04*s, .385, .812), (DX + .13*s, .355, .835), (DX + .165*s, .345, .842)], [.009, .008, .011], M['Trim'], 10) for s in (1, -1)])
-# Vents: a ring with slats, four across.
-for x, w in ((-.70, .11), (-.155, .10), (.045, .10), (.70, .11)):
-    y = .412 - bow(x)*.8; P(rbox((w + .014, .02, .064), (x, y + .004, .712), alu, .012, 3)); P(rbox((w, .024, .050), (x, y + .001, .712), M['Trim'], .010, 3))
-    X([rbox((w - .008, .010, .003), (x, y - .012, .695 + .0085*i), button, .001, 1, R(.35)) for i in range(5)]); P(rbox((.010, .012, .016), (x, y - .016, .712), alu, .003))
 # Floating screen; the picture is drawn by the game.
 P(rbox((.262, .018, .156), (-.055, .425, .935), M['Trim'], .010, 3, R(-.12))); P(rbox((.05, .05, .10), (-.055, .455, .87), dash, .01))
 # Climate knobs, buttons, start button, hazard switch.
@@ -178,7 +176,134 @@ P(rbox((.05, .05, .10), (.225, -.34, .47), M['Trim'], .01)); P(rbox((.03, .012, 
 for x, w, z in ((.475, .055, .33), (.375, .075, .36), (.275, .065, .36)):
     P(rbox((w, .014, .11), (x, .665, z), alu, .006, 2, R(-.55))); X([rbox((w*.8, .006, .006), (x, .652 + .011*i, z - .024 + .019*i), M['Trim'], .002, 1, R(-.55)) for i in range(4)]); P(tube([(x, .68, z + .03), (x, .76, z + .16)], .010, M['Trim'], 8))
 P(rbox((.09, .02, .22), (.175, .68, .32), M['Trim'], .008, 2, R(-.6)))
+# ---------------------------------------------------------------- what makes every car its own: Kit_<car>, one is shown at a time
+CARS_ = ('sedan', 'angkot', 'hachi', 'suv', 'sport', 'gt', 'hyper')
+wood, cloth, paper, red, white_, yellow, lit, green, steel, chrome = mat('Wood', (.16, .065, .022), .30), mat('Cloth', (.34, .025, .03), .95), mat('Paper', (.80, .77, .68), .9), mat('Red', (.62, .03, .02), .4), mat('White', (.82, .82, .80), .45), mat('Yellow', (.85, .52, .03), .5), mat('Lit', (.55, .80, 1), .4, 0, .9), mat('Green', (.05, .26, .08), .8), mat('Steel', (.30, .31, .33), .35, .8), mat('Chrome', (.72, .73, .76), .12, 1)
+front = lambda x: .4155 - bow(x)*.8                          # Face of the dashboard.
+deck = lambda x: .905 - .012*(abs(x)/.82)**3                 # Top of it.
+VENTS = (-.70, -.155, .045, .70)
+
+
+def vents_flat(w=.10, h=.050, rim=alu, slats=5):
+    for x in VENTS:
+        y = front(x) - .0035; P(rbox((w + .014, .02, h + .014), (x, y + .004, .712), rim, .010, 3)); P(rbox((w, .024, h), (x, y + .001, .712), M['Trim'], .008, 3))
+        X([rbox((w - .008, .010, .003), (x, y - .012, .712 - h*.34 + h*.68*i/(slats - 1)), button, .001, 1, R(.35)) for i in range(slats)]); P(rbox((.010, .012, .016), (x, y - .016, .712), rim, .003))
+
+
+def vents_round(rim=alu, r=.036, blades=9, core=None):
+    for x in VENTS:
+        c = (x, front(x) - .002, .712); P(lathe([(.012, 0), (.012, r)], M['Trim'], 'Y', 30, c)); P(lathe([(.010, r), (-.012, r + .001), (-.015, r + .005), (-.008, r + .009), (.010, r + .009)], rim, 'Y', 36, c))
+        X([rbox((r*.80, .010, .0026), (x + math.cos(a)*r*.56, c[1] - .004, .712 + math.sin(a)*r*.56), button, .0008, 1, R(-a, 'Y') @ R(.55)) for a in [2*math.pi*i/blades for i in range(blades)]])
+        P(lathe([(-.014, 0), (-.013, .007), (.006, .009)], core or rim, 'Y', 18, c))
+
+
+def gauge(c, r, m=alu, turn=.6, ang=0.0):                    # Small extra dial, looking at the driver.
+    c = V(c); q = R(ang, 'Z') @ R(-.20); O = []
+    for prof, mm in (([(.040, r*.7), (.010, r + .005), (-.008, r + .005), (-.010, r + .002), (-.004, r)], m), ([(0, 0), (0, r)], face), ([(-.001, r*.90), (-.001, r*.95)], glow)):
+        o = lathe(prof, mm, 'Y', 30); o.data.transform(Matrix.Translation(c) @ q.to_4x4()); O.append(o)
+    for i in range(11):
+        a = math.radians(120 - 24*i); d = V((math.sin(-a), 0, math.cos(a))); O.append(rbox((.0016, .0016, .006), c + q @ (d*r*.78 + V((0, -.002, 0))), needle if i > 8 else tick, 0, 1, q @ R(-a, 'Y')))
+    a = math.radians(120 - 240*turn); d = V((math.sin(-a), 0, math.cos(a))); O.append(rbox((.0022, .002, r*.72), c + q @ (d*r*.34 + V((0, -.004, 0))), needle, 0, 1, q @ R(-a, 'Y'))); return O
+
+
+def radio(x, z, cassette=True):
+    y = front(x) - .004; P(rbox((.185, .022, .052), (x, y, z), M['Trim'], .004, 2)); P(rbox((.090, .004, .016), (x, y - .011, z + .013), lit if not cassette else glow, .001)); X([lathe([(-.022, 0), (-.022, .009), (-.008, .011)], steel, 'Y', 20, (x + .079*s, y, z)) for s in (1, -1)])
+    if cassette: P(rbox((.096, .004, .014), (x, y - .011, z - .010), face, .001)); P(rbox((.080, .004, .002), (x, y - .013, z - .010), steel, 0))
+    X([rbox((.012, .006, .006), (x - .040 + .016*i, y - .012, z + .0005), button, .001) for i in range(6)])
+
+
+def panel(m, z0=.645, z1=.755, x0=-.60, x1=-.225, out=.006):
+    P(loft([[(x, front(x) - out - .004*math.sin(math.pi*q/6), z0 + (z1 - z0)*q/6) for q in range(7)] for x in [x0 + (x1 - x0)*i/16 for i in range(17)]], m))
+    X([tube([(x0 + (x1 - x0)*i/8, front(x0 + (x1 - x0)*i/8) - out - .001, z) for i in range(9)], .0022, chrome, 6) for z in (z0, z1)])
+
+
+def roll(points, r=.019, m=steel): P(tube(points, r, m, 12))
+
+
+def spoke(a, w=(.022, .016, .014), m=alu, flat=.30, y=.0):
+    return tube([ringpos(a, .040, y - .004), ringpos(a, .10, y + .002), ringpos(a, rim - .008, .002)], list(w), m, 14, flat, (0, 1, 0))
+
+
+ringpos = lambda a, r, y: V((math.cos(a)*r, y, math.sin(a)*r)); rim = .178
+paddles = lambda m: [rbox((.045, .005, .075), (s*.105, .032, .045), m, .003, 2, R(-.25*s, 'Y')) for s in (1, -1)]
+keys = lambda m, n=2: [rbox((.013, .006, .013), (s*(.072 + .018*i), -.012, .013 - .019*j), m, .003) for s in (1, -1) for i in range(n) for j in range(2)]
+knob = lambda prof, m: lathe(prof, m, 'Z', 24, (0, 0, .140))
+KITS, WHEELS, KNOBS, CHARMS = {}, {}, {}, {}
+for car_ in CARS_:
+    before = len(T)
+    if car_ == 'sedan':                                      # Somebody drives this to the office every day.
+        vents_flat(); panel(mat('Felt', (.17, .165, .155), .95)); radio(-.055, .795 - .005, False)
+        P(rbox((.058, .012, .016), (.045, .395, .742), M['Trim'], .003)); P(rbox((.076, .010, .150), (.150, .372, .770), M['Trim'], .008, 3, R(-.15))); P(rbox((.068, .003, .138), (.150, .3655, .769), lit, .004, 2, R(-.15))); X([rbox((.046, .003, .010), (.150, .3635 - .002*i, .735 + .020*i), [white_, green, white_, yellow][i], .002, 1, R(-.15)) for i in range(4)])
+        P(rbox((.215, .115, .060), (-.47, .62, deck(.47) + .028), mat('TissueBox', (.10, .30, .42), .8), .006, 2)); P(rbox((.10, .030, .002), (-.47, .62, deck(.47) + .059), face, 0)); P(loft([[(-.47 - .045 + .03*i, .62 + .016*math.sin(i*2.1 + j*1.3), deck(.47) + .050 + .011*j + .006*math.sin(i*1.7)*j) for i in range(4)] for j in range(4)], paper))
+        P(rbox((.060, .004, .090), (-.235, .60, .940), paper, .001, 1, R(-.9))); P(rbox((.085, .060, .012), (-.26, .47, .897), face, .004, 2, R(-.1)))
+        WHEELS[car_] = [rbox((.118, .030, .088), (0, -.012, .006), leather, .020, 4), rbox((.030, .003, .020), (0, -.0285, .008), chrome, .004, 2)] + [spoke(a, (.030, .024, .018), dash, .42) for a in (.06, math.pi - .06, -math.pi/2)] + keys(button, 3)
+        KNOBS[car_] = [knob([(0, .012), (.014, .020), (.050, .022), (.060, .014), (.061, 0)], leather), knob([(.052, .0222), (.055, .0215)], chrome)]
+        CHARMS[car_] = [loft([[(x*w, y, z) for x in (-1, 1)] for z, w in ((-.040, .002), (-.058, .019), (-.058, .010), (-.076, .025), (-.076, .013), (-.096, .031), (-.096, .005), (-.108, .005))], green) for y in (-.001, .001)]
+    if car_ == 'angkot':                                     # Twelve hours a day on the route, and it shows.
+        vents_flat(.094, .060, M['Trim'], 4); radio(-.055, .795 - .005); panel(yellow, .655, .745)
+        xs_ = [-.76 + .052*i for i in range(18)]; P(loft([[(x, y - bow(x)*(1.2 - y), deck(x) + dz + .0015*math.sin(x*60 + y*20)) for y, dz in ((.84, -.006), (.70, .006), (.56, .007), (.47, -.001), (.432, -.018))] for x in xs_], cloth))
+        for i in range(74): x = -.755 + .0115*i; yy = .424 - bow(x)*.77; P(tube([(x, yy, deck(x) - .020), (x + .001*math.sin(i*2.), yy - .006, deck(x) - .047)], [.0030, .0022], yellow, 5))
+        for i in range(9): x = -.71 + .095*i; P(rbox((.022, .010, .002), (x, .60, deck(x) + .0085), yellow, 0, 1, R(math.pi/4, 'Z')))
+        c = V((-.50, .60, .950)); P(tube([(-.50, .60, .915), (-.50, .62, .940)], [.030, .010], white_, 16)); X([lathe([(-.022 + .044*k, .060), (-.018 + .044*k, .063), (-.014 + .044*k, .060)], chrome, 'Y', 30, c) for k in (0, 1)]); X([tube([c + V((0, -.022, 0)), c + V((math.cos(a)*.060, -.014, math.sin(a)*.060))], .0011, chrome, 4) for a in [math.pi*i/8 for i in range(16)]])
+        X([rbox((.050, .004, .030), c + V((math.cos(a)*.028, 0, math.sin(a)*.028)), mat('Blade', (.10, .32, .55), .4), .006, 2, R(-a, 'Y') @ R(.5)) for a in (0, 2.094, 4.189)]); P(lathe([(-.020, 0), (-.016, .012), (.03, .018), (.04, 0)], white_, 'Y', 18, c))
+        P(rbox((.16, .060, .026), (-.215, .470, .910), M['Trim'], .006, 2)); X([lathe([(0, .0115), (.004 + .0024*n, .0115), (.004 + .0024*n, 0)], chrome if i % 2 else mat('Brass', (.62, .42, .12), .3, .9), 'Z', 18, (-.272 + .028*i, .470, .921)) for i, n in enumerate((6, 9, 4, 7, 2))])
+        X([tube([(-.64, .60, .90), (-.64 + .030*math.cos(a), .60 + .030*math.sin(a), .945 + .010*(i % 3))], .0018, green, 5) for i, a in enumerate([2*math.pi*i/7 for i in range(7)])]); X([ball((-.64 + .030*math.cos(a), .60 + .030*math.sin(a), .950 + .010*(i % 3)), .013, [red, white_, yellow][i % 3], 8) for i, a in enumerate([2*math.pi*i/7 for i in range(7)])]); P(lathe([(-.03, .018), (.025, .026), (.026, 0)], white_, 'Z', 16, (-.64, .60, .905)))
+        WHEELS[car_] = [lathe([(-.030, 0), (-.028, .030), (-.016, .044), (.012, .050)], dash, 'Y', 32), lathe([(-.0315, 0), (-.0305, .016)], yellow, 'Y', 24)] + [spoke(a, (.013, .010, .010), steel, .6) for a in (.02, math.pi - .02, -math.pi/2 - .28, -math.pi/2 + .28)] + [tube([ringpos(2*math.pi*i/60, rim + .003*(i % 2), 0) for i in range(k*15 + 9, k*15 + 15)], .0185, cloth, 12) for k in range(4)]
+        KNOBS[car_] = [knob([(0, .010), (.012, .024), (.030, .030), (.050, .024), (.060, 0)], mat('Amber2', (.75, .30, .04), .12)), knob([(-.004, .012), (.004, .013)], chrome)]
+        CHARMS[car_] = [rbox((.024, .024, .024), (-.013, 0, -.056), white_, .005, 3, R(.5, 'Z') @ R(.3)), rbox((.024, .024, .024), (.014, .004, -.078), red, .005, 3, R(-.4, 'Z') @ R(-.35))] + [ball((-.013 + dx, -.0135, -.056 + dz), .0022, face, 6) for dx, dz in ((-.006, .006), (0, 0), (.006, -.006))] + [ball((.014 + dx, -.010, -.078 + dz), .0022, white_, 6) for dx, dz in ((-.006, .006), (.006, -.006), (.006, .006), (-.006, -.006))]
+    if car_ == 'hachi':                                      # Tofu by night. The water in the cup may not spill.
+        vents_flat(.088, .044, M['Trim'], 4); radio(-.055, .795 - .005); panel(dash, .655, .745)
+        P(rbox((.300, .070, .030), (-.410, .500, .905), M['Trim'], .008, 2)); [X(gauge((-.505 + .095*i, .470, .945), .036, M['Trim'], (.35, .62, .48)[i], .30)) for i in range(3)]
+        P(tube([(.150, .410, .745), (.150, .355, .745)], .005, alu, 8)); P(lathe([(-.004, .034), (.004, .034)], alu, 'Z', 26, (.150, .330, .760))); P(lathe([(-.050, .024), (.045, .033), (.047, .0345), (.045, .031), (.030, .030)], white_, 'Z', 26, (.150, .330, .760))); P(lathe([(.030, .030), (.031, 0)], mat('Water', (.32, .52, .62), .04, .2), 'Z', 26, (.150, .330, .760))); P(lathe([(-.020, .0278), (.016, .0312)], mat('CupBlue', (.08, .20, .52), .6), 'Z', 26, (.150, .330, .760)))
+        P(rbox((.060, .005, .034), (-.66, front(.66) - .004, .790), paper, .001)); X([rbox((.10, .002, .010), (-.42, front(.42) - .012, .712 + .016*i), [white_, accent][i], 0) for i in range(2)])
+        WHEELS[car_] = [lathe([(.004, .050), (-.004, .050), (-.006, .030)], alu, 'Y', 32), lathe([(-.006, .030), (-.024, .026), (-.030, .018), (-.031, 0)], face, 'Y', 30), lathe([(-.032, 0), (-.0318, .010)], yellow, 'Y', 22)] + [spoke(a, (.020, .017, .017), alu, .16, .012) for a in (.0, math.pi, -math.pi/2)] + [lathe([(-.0035, .0055), (-.0035, 0)], face, 'Y', 12, ringpos(a, r, .006)) for a in (0, math.pi, -math.pi/2) for r in (.082, .104, .126)]
+        KNOBS[car_] = [knob([(.004, .008), (.012, .020), (.030, .026), (.048, .020), (.056, 0)], white_), knob([(.0555, .006), (.0572, 0)], accent)]
+        CHARMS[car_] = [ball((.010*math.cos(a), 0, -.047 + .012*math.sin(a)), .0044, mat('Bead', (.33, .15, .05), .4), 10) for a in [2*math.pi*i/9 for i in range(9)]] + [ball((0, 0, -.064), .006, accent, 10), tube([(0, 0, -.066), (0, 0, -.095)], [.0045, .0065], accent, 10)]
+    if car_ == 'suv':                                        # Ready for the forest.
+        vents_flat(.074, .078, chrome, 7); radio(-.055, .795 - .005, False); panel(wood, .640, .758); P(loft([[(x, front(x) - .006, z) for z in (.768, .790, .812)] for x in [-.82 + .03*i for i in range(21)]], wood))
+        roll([(-.575, .405 - .03, .700), (-.575, .345, .705), (-.55, .330, .706), (-.30, .345, .706), (-.265, .355, .705), (-.265, .41, .700)], .014, leather)
+        c = V((-.36, .56, .935)); P(tube([(-.36, .56, .90), (-.36, .56, .925)], [.040, .030], M['Trim'], 20)); P(ball(c + V((0, 0, .016)), .034, mat('Globe', (.05, .09, .12), .05, .3), 20)); P(lathe([(.014, .0345), (.018, .0345)], tick, 'Z', 28, c)); X([rbox((.0016, .0016, .007), c + V((.0345*math.cos(a), .0345*math.sin(a), .024)), needle if i == 9 else tick, 0) for i, a in enumerate([2*math.pi*i/12 for i in range(12)])])
+        P(rbox((.056, .030, .110), (.150, .385, .775), M['Trim'], .007, 3)); P(tube([(.168, .385, .825), (.168, .385, .900)], .005, M['Trim'], 8)); P(rbox((.036, .003, .020), (.150, .369, .800), yellow, .002)); X([rbox((.034, .003, .003), (.150, .369, .770 - .007*i), face, 0) for i in range(4)]); P(tube([(.140 + .010*math.cos(i*.9), .375 + .010*math.sin(i*.9), .72 - .0026*i) for i in range(50)], .0026, M['Trim'], 6))
+        P(rbox((.24, .15, .004), (-.60, .62, deck(.6) + .006), paper, .001, 1, R(.18, 'Z'))); X([rbox((.16, .0035, .0012), (-.60, .575 + .03*i, deck(.6) + .0088), [green, red, glow][i], 0, 1, R(.18 + .3*(i - 1), 'Z')) for i in range(3)])
+        WHEELS[car_] = [rbox((.125, .034, .098), (0, -.012, .004), leather, .026, 4), lathe([(-.031, 0), (-.0305, .015), (-.027, .017)], chrome, 'Y', 24)] + [spoke(a, (.030, .025, .020), wood if k < 2 else dash, .46) for k, a in enumerate((.10, math.pi - .10, -math.pi/2 - .42, -math.pi/2 + .42))] + keys(button)
+        KNOBS[car_] = [knob([(0, .013), (.010, .022), (.040, .030), (.058, .026), (.066, 0)], wood), knob([(-.005, .015), (.004, .016)], chrome)]
+        CHARMS[car_] = [tube([(0, 0, -.034), (0, 0, -.046)], .003, chrome, 8), lathe([(-.006, .020), (-.007, .022), (.007, .022), (.006, .020)], chrome, 'Y', 28, (0, 0, -.066)), lathe([(0, 0), (0, .020)], paper, 'Y', 28, (0, 0, -.066)), rbox((.004, .003, .030), (0, -.003, -.066), red, .001, 1, R(.6, 'Y'))]
+    if car_ == 'sport':                                      # Everything that weighs something has been thrown out.
+        vents_round(M['Trim'], .031, 7, red); panel(steel, .635, .760)
+        for i in range(6):
+            x = -.55 + .062*i; y = front(x) - .012; P(rbox((.040, .006, .060), (x, y, .700), M['Trim'], .004)); P(tube([(x, y - .004, .700), (x, y - .026, .708 if i % 2 else .690)], [.0035, .0050], chrome, 8)); P(lathe([(-.004, .0046), (-.004, 0)], [needle, glow][i % 2], 'Y', 10, (x, y, .745))); P(rbox((.026, .002, .008), (x, y - .0035, .675), paper, 0))
+            if i in (0, 5): X([rbox((.004, .030, .042), (x + .019*s, y - .016, .700), red, .001) for s in (1, -1)])
+        X([lathe([(-.005, .0052), (-.006, 0)], [green, green, green, yellow, yellow, needle, needle][i], 'Y', 12, (DX - .060 + .020*i, .414, 1.003 - .0009*(i - 3)**2)) for i in range(7)]); P(rbox((.158, .026, .020), (DX, .428, 1.001), M['Trim'], .005, 2))
+        for s in (1, -1):
+            roll([(.735*s, .80, .20), (.735*s, .84, .84), (.700*s, .72, .99), (.560*s, .06, 1.290), (.545*s, -.50, 1.335)]); roll([(.735*s, .80, .48), (.715*s, .10, .60), (.715*s, -.52, .80)]); roll([(.715*s, -.52, .25), (.715*s, -.52, .95), (.550*s, -.52, 1.335)], .021); X([rbox((.05, .05, .05), (x, y, z), red, .006) for x, y, z in ((.735*s, .815, .47),)])
+        roll([(-.545, .06, 1.292), (.545, .06, 1.292)], .016); roll([(-.545, -.52, 1.335), (.545, -.52, 1.335)], .021); roll([(-.60, -.54, 1.20), (.66, -.54, .46)], .018)
+        P(tube([(-.17, .30, .30), (-.17, .30, .50), (-.17, .30, .53)], [.052, .052, .030], red, 20)); P(tube([(-.17, .30, .53), (-.17, .30, .57)], .012, M['Trim'], 10)); P(rbox((.060, .004, .06), (-.17, .246, .42), white_, .002))
+        X(gauge((-.245, .470, .950), .042, alu, .7, .30))
+        WHEELS[car_] = [lathe([(.004, .046), (-.004, .046), (-.005, .030)], M['Trim'], 'Y', 32), lathe([(-.005, .030), (-.020, .028), (-.024, .022), (-.024, 0)], alu, 'Y', 30)] + [spoke(a, (.024, .020, .018), M['Trim'], .15, .010) for a in (.0, math.pi, -math.pi/2)] + [lathe([(-.012, 0), (-.012, .0085), (-.002, .010)], [red, yellow][k], 'Y', 18, (s*.088, .004, .0 + .026*(k*2 - 1)*.55)) for s in (1, -1) for k in (0, 1)] + paddles(alu)
+        KNOBS[car_] = [knob([(.0, .010), (.006, .0135), (.066, .0135), (.072, .009), (.072, 0)], alu), knob([(.040, .0142), (.046, .0142)], red)]
+        CHARMS[car_] = [ball((0, 0, -.060), (.020, .024, .022), white_, 18), rbox((.032, .010, .012), (0, -.019, -.060), face, .004, 3), rbox((.010, .050, .003), (0, 0, -.0375), red, .001), tube([(0, 0, -.030), (0, 0, -.042)], .002, chrome, 6)]
+    if car_ == 'gt':                                         # A living room that does three hundred.
+        vents_round(chrome, .038, 12); panel(carbon, .640, .758)
+        P(rbox((.100, .004, .016), (-.42, front(.42) - .012, .700), chrome, .002)); q = [-.80 + .04*i for i in range(25)]
+        P(loft([[(x, y - bow(x)*(1.2 - y), deck(x) + dz) for y, dz in ((.80, -.004), (.70, .0035), (.56, .0035), (.475, -.004))] for x in q], leather)); X([rbox((.0022, .006, .0015), (x + .012*i, yy - bow(x + .012*i)*(1.2 - yy), deck(x + .012*i) + .0045), stitch, 0) for x in (-.78,) for i in range(76) for yy in (.72, .56)])
+        P(tube([(-.285, .52, .90), (-.285, .50, .935)], [.050, .046], leather, 24)); X(gauge((-.285, .470, .955), .044, chrome, .15, .32)); X([rbox((.062, .010, .020), (-.285 + 0*i, .452 + .004*i, .905), chrome, .003) for i in (0,)])
+        X([tube([(x, front(x) - .002, .588), (x, .30, .565), (x, .20, .566)], [.010, .010, .007], chrome, 10) for x in (-.112, .112)]); X([rbox((.130, .012, .006), (-.055, .385, .598 - .010*i), chrome, .002) for i in range(2)])
+        WHEELS[car_] = [lathe([(-.030, 0), (-.029, .028), (-.020, .044), (.012, .050)], leather, 'Y', 36), lathe([(-.0315, .012), (-.033, .015), (-.0305, .018)], chrome, 'Y', 28), rbox((.014, .003, .014), (0, -.0315, 0), accent, .003, 2, R(math.pi/4, 'Y'))] + [spoke(a, (.026, .019, .016), carbon, .32) for a in (.10, math.pi - .10)] + [tube([(x*.8, -.002, -.045), (x*1.2, .002, -.11), (x*1.7, .002, -rim*.94)], [.010, .008, .009], alu, 12, .5, (0, 1, 0)) for x in (-.020, .020)] + keys(button) + paddles(M['Trim']) + [lathe([(-.016, .0), (-.016, .012), (0, .014)], chrome, 'Y', 20, (.062, .0, -.058)), lathe([(-.0165, 0), (-.0165, .008)], accent, 'Y', 16, (.062, .0, -.058))]
+        KNOBS[car_] = [knob([(0, .012), (.012, .017), (.030, .025), (.046, .025), (.058, .017), (.062, 0)], leather), lathe([(.001, .014), (.001, 0)], accent, 'Z', 20, (0, 0, .2025)), lathe([(-.004, .013), (0, .0165), (.004, .013)], chrome, 'Z', 20, (0, 0, .143))]
+        CHARMS[car_] = [lathe([(-.0015, .0), (-.002, .016), (.002, .016), (.0015, 0)], chrome, 'Y', 28, (0, 0, -.058)), rbox((.011, .005, .011), (0, 0, -.058), accent, .002, 2, R(math.pi/4, 'Y')), tube([(0, 0, -.030), (0, 0, -.042)], .002, chrome, 6)]
+    if car_ == 'hyper':                                      # Closer to a jet than to a car.
+        for x in VENTS:
+            y = front(x) - .004; w = .062; P(loft([[(x + sx*w, y - .006, .712 + z), (x + sx*w*.72, y - .006, .712 + z*2.6)] for sx, z in ((-1, 0), (-1, .010), (1, .010), (1, 0), (1, -.010), (-1, -.010), (-1, 0))], alu)); X([rbox((w*1.55, .008, .0030), (x, y - .008, .712 + .012*(i - 1)), button if i != 1 else accent, .001, 1, R(.3)) for i in range(3)])
+        panel(carbon, .640, .758); P(rbox((.300, .010, .052), (-.415, front(.42) - .014, .708), face, .006, 3)); X([rbox((.004, .003, .006 + .026*abs(math.sin(i*.55))), (-.545 + .0105*i, front(.42) - .021, .708), glow if i < 19 else needle, 0) for i in range(26)])
+        X([loft([[(x - .010, .78, deck(x) - .004), (x, .70, deck(x) + .020), (x, .52, deck(x) + .028), (x, .455, deck(x) + .002)], [(x + .010, .78, deck(x) - .004), (x + .004, .70, deck(x) + .020), (x + .004, .52, deck(x) + .028), (x + .010, .455, deck(x) + .002)]], carbon) for x in (-.72, -.60, -.48, -.36, -.24)])
+        for s in (1, -1): P(tube([(.118*s - .02*(s < 0), .405, .640), (.120*s, .300, .600), (.112*s, .12, .590), (.100*s, -.10, .575)], [.016, .018, .014, .010], carbon, 12)); P(tube([(.118*s - .02*(s < 0), .392, .652), (.120*s, .295, .617), (.112*s, .12, .604)], .0026, glow, 6))
+        X([rbox((.052, .030, .020), (-.10 + .0667*i, .060, 1.352), carbon, .004, 2) for i in range(4)]); X([tube([(-.10 + .0667*i, .058, 1.342), (-.10 + .0667*i, .040, 1.326)], [.0035, .005], chrome if i else red, 8) for i in range(4)])
+        WHEELS[car_] = [rbox((.150, .022, .076), (0, -.008, .004), carbon, .012, 3), rbox((.074, .003, .034), (0, -.0205, .016), face, .003, 2)] + [rbox((.0055, .003, .005), (-.030 + .010*i, -.0225, .025), [green, green, green, yellow, yellow, needle, needle][i], .001) for i in range(7)] + [rbox((.030, .003, .010), (0, -.0225, .010), lit, .001)] + [spoke(a, (.030, .024, .018), carbon, .34) for a in (.16, math.pi - .16, -.34, math.pi + .34)] + [lathe([(-.022, 0), (-.022, .0068), (-.010, .008)], m_, 'Y', 16, (x, -.004, z)) for x, z, m_ in ((-.060, .024, red), (.060, .024, green), (-.060, -.018, yellow), (.060, -.018, glow), (-.022, -.020, white_), (.022, -.020, accent))] + paddles(carbon)
+        KNOBS[car_] = [knob([(0, .012), (.008, .018), (.052, .014), (.064, .020), (.066, 0)], carbon), knob([(.0665, .010), (.0665, 0)], red), rbox((.005, .003, .040), (0, -.0175, .170), glow, .001)]
+        CHARMS[car_] = [rbox((.022, .003, .046), (0, 0, -.064), carbon, .004, 2), rbox((.014, .0036, .004), (0, -.0005, -.050), red, .001), rbox((.014, .0036, .002), (0, -.0005, -.074), white_, 0), tube([(0, 0, -.030), (0, 0, -.044)], .002, chrome, 6)]
+    KITS[car_] = T[before:]; del T[before:]
 join(T, 'Interior')
+for car_, obs in KITS.items(): join(obs, 'Kit_' + car_)
 
 
 def quad(name, corners, m):
@@ -190,11 +315,12 @@ def quad(name, corners, m):
 quad('Mirror', [((x, .2735, z), t) for (x, z), t in zip(((-.062, 1.189), (.202, 1.189), (.202, 1.261), (-.062, 1.261)), ((1, 0), (0, 0), (0, 1), (1, 1)))], mat('MirrorGlass', (.5, .5, .5)))
 t = R(-.12); quad('Screen', [(V((-.055, .425, .935)) + t @ V((x, -.0095, z)), uv) for x, z, uv in ((-.122, -.069, (0, 0)), (.122, -.069, (1, 0)), (.122, .069, (1, 1)), (-.122, .069, (0, 1)))], mat('ScreenGlass', (.02, .03, .04)))
 
-# A wooden bead string with a tassel under the mirror; it swings.
-C = [tube([(0, 0, 0), (0, 0, -.035)], .0012, belt, 6)] + [ball((.010*math.cos(a), 0, -.047 + .012*math.sin(a)), .0044, mat('Bead', (.33, .15, .05), .4), 10) for a in [2*math.pi*i/9 for i in range(9)]]
-C += [ball((0, 0, -.064), .006, accent, 10), tube([(0, 0, -.066), (0, 0, -.095)], [.0045, .0065], accent, 10)]
+for s, nm in ((1, 'MirrorR'), (-1, 'MirrorL')):
+    c, a = SIDE[s]; q = R(-a, 'Z'); quad(nm, [(c + q @ V((x, -.0035, z)), uv) for x, z, uv in ((-.102, -.057, (1, 0)), (.102, -.057, (0, 0)), (.102, .057, (0, 1)), (-.102, .057, (1, 1)))], MATS['MirrorGlass'])
+# Something hangs under the mirror, and swings.
+C = [tube([(0, 0, 0), (0, 0, -.035)], .0012, belt, 6)]
 join(C, 'Charm').location = (.07, .262, 1.183)
-L = [tube([(0, 0, 0), (0, 0, .15)], [.007, .006], alu, 12), lathe([(0, .012), (.012, .017), (.030, .025), (.046, .025), (.058, .017), (.062, 0)], leather, 'Z', 24, (0, 0, .140)), lathe([(.001, .014), (.001, 0)], accent, 'Z', 20, (0, 0, .2025)), lathe([(-.004, .013), (0, .0165), (.004, .013)], alu, 'Z', 20, (0, 0, .143))]
+L = [tube([(0, 0, 0), (0, 0, .15)], [.007, .006], alu, 12)]
 join(L, 'GearLever').location = (0, .15, .565)
 
 # ---------------------------------------------------------------- steering wheel
@@ -208,29 +334,29 @@ for i in range(n):
 W.append(finish(bm, 'rim', [leather], 60)); ringpos = lambda a, r, y: V((math.cos(a)*r, y, math.sin(a)*r))
 W += [rbox((.0022, .002, .006), ringpos(2*math.pi*i/90, rim - .0145, -.004), stitch, 0, 1, R(-2*math.pi*i/90, 'Y')) for i in range(90) if math.sin(2*math.pi*i/90) > -.72]
 W.append(tube([ringpos(math.pi/2 + d, rim, 0) for d in (-.07, 0, .07)], .0168, accent, 16))
-W.append(lathe([(-.026, 0), (-.026, .034), (-.020, .050), (.012, .056), (.03, .04)], leather, 'Y', 36)); W.append(lathe([(-.0275, .016), (-.029, .018), (-.0275, .020)], alu, 'Y', 28)); W.append(rbox((.016, .003, .016), (0, -.0275, 0), accent, .003, 2, R(math.pi/4, 'Y')))
-for a in (.10, math.pi - .10):
-    W.append(tube([ringpos(a, .045, -.004), ringpos(a, .10, .002), ringpos(a, rim - .008, .002)], [.024, .017, .015], carbon, 14, .32, (0, 1, 0)))
-    s = 1 if math.cos(a) > 0 else -1; W += [rbox((.013, .006, .013), (s*(.072 + .018*i), -.010, .013 - .019*j), button, .003) for i in range(2) for j in range(2)]
-    W.append(rbox((.045, .005, .075), (s*.105, .032, .045), M['Trim'], .003, 2, R(-.25*s, 'Y')))                       # Shift paddles.
-for x in (-.020, .020): W.append(tube([(x*.8, -.002, -.045), (x*1.2, .002, -.11), (x*1.7, .002, -rim*.94)], [.010, .008, .009], alu, 12, .5, (0, 1, 0)))
 wheel_ = join(W, 'SteeringWheel'); wheel_.location = (DX, .335, .83); wheel_.rotation_euler = (-.38, 0, 0)
+VARIANTS = []                                                # Hung on the part they move with.
+for sort, parent, lists in (('Hub', wheel_, WHEELS), ('Knob', bpy.data.objects['GearLever'], KNOBS), ('Hang', bpy.data.objects['Charm'], CHARMS)):
+    for car_, obs in lists.items(): o = join(obs, sort + '_' + car_); o.parent = parent; VARIANTS.append(o)
 
 # ---------------------------------------------------------------- driver
 def hand(s, name):
     """Racing glove closed round the rim. The rim runs through the origin along z; the palm is outside, the wrist behind."""
-    arcp = lambda r, a, z: (r*math.cos(a)*s, r*math.sin(a), z); H = []
-    for i, z in enumerate((-.034, -.0115, .0115, .034)):
-        reach = (3.75, 4.0, 3.95, 3.6)[3 - i]; r = (.0098, .0106, .0108, .0100)[i]
-        H.append(tube([(.040*s, -.022, z*.92), (.040*s, -.004, z*.98)] + [arcp(.0295 - .001*k*.3, .25 + (reach - .25)*k/8, z) for k in range(9)], [r*1.22, r*1.2] + [r*(1.12 - .024*k) for k in range(9)], glove, 10))
-        H.append(ball(arcp(.0325, .42, z), r*1.25, glove, 12))
-    H.append(rbox((.030, .064, .088), (.036*s, -.036, 0), glove, .014, 4)); H.append(ball((.034*s, -.040, .026), (.020, .026, .024), glove, 14))
-    H.append(tube([(.034*s, -.046, .022), (.020*s, -.042, .044), (.004*s, -.033, .056), (-.008*s, -.027, .064)], [.0165, .0140, .0120, .0095], glove, 12))
-    H.append(tube([(.037*s, -.060, 0), (.040*s, -.085, -.004), (.044*s, -.112, -.010)], [.030, .0265, .029], glove, 16, 1.18, (0, 0, 1)))
-    h = melt(H, glove, .0028, name, 5, 0, .45); D = [h]
-    D += [rbox((.007, .017, .015), (V(arcp(.0415, .30, z)) + V((.0005*s, 0, 0))), pad, .0033, 3, R(.30*s, 'Z')) for z in (-.034, -.0115, .0115, .034)]
-    D.append(rbox((.007, .030, .050), (.0525*s, -.040, 0), pad, .003, 3)); D.append(tube([(.0415*s, -.088, -.005), (.0425*s, -.102, -.008)], [.0325, .0335], M['Trim'], 18, 1.18)); D.append(rbox((.006, .016, .030), (.0745*s, -.095, -.006), pad, .002, 2))
-    h = join(D, name); a = .21; local = Matrix.Translation(ringpos(a if s > 0 else math.pi - a, rim, 0)) @ R(-a*s, 'Y').to_4x4()
+    arcp = lambda r, a, z: (r*math.cos(a)*s, r*math.sin(a), z); H = []; seams = []
+    for i, z in enumerate((-.0345, -.0118, .0112, .0335)):
+        reach = (4.45, 4.70, 4.72, 4.55)[i]; r = (.0084, .0094, .0098, .0092)[i]; fan = 1 + (z*.9)*.0
+        bones = [(.25 + (reach - .25)*k/9) for k in range(10)]; thick = [1.16, 1.14, 1.06, 1.10, 1.02, 1.0, 1.04, 1.0, .96, .84]          # Joints are a little wider than what lies between them.
+        H.append(tube([(.041*s, -.026, z*.86*fan), (.0395*s, -.008, z*.96)] + [arcp(.0285 - .0004*k, a, z) for k, a in enumerate(bones)], [r*1.10, r*1.18] + [r*q for q in thick], glove, 12))
+        H.append(ball(arcp(.0325, .30, z), (r*1.22, r*1.30, r*1.16), glove, 12)); seams.append(tube([arcp(.0285 + r*1.10, a, z) for a in (1.15, 1.45)], .0016, pad, 6))
+    H.append(rbox((.027, .060, .080), (.0375*s, -.040, 0), glove, .013, 4)); H.append(ball((.0395*s, -.036, 0), (.015, .034, .038), glove, 16)); H.append(ball((.030*s, -.046, .024), (.017, .026, .019), glove, 14))
+    H.append(tube([(.030*s, -.056, .018), (.021*s, -.049, .037), (.008*s, -.039, .050), (-.005*s, -.030, .059), (-.014*s, -.022, .066)], [.0150, .0136, .0118, .0112, .0078], glove, 14))
+    H.append(tube([(.0375*s, -.060, 0), (.0395*s, -.082, -.003), (.043*s, -.108, -.009)], [.0275, .0225, .0245], glove, 18, 1.16, (0, 0, 1)))
+    h = melt(H, glove, .0024, name, 4, 0, .45); D = [h] + seams
+    D += [rbox((.006, .014, .013), (V(arcp(.0418, .24, z)) + V((.0004*s, 0, 0))), pad, .0030, 3, R(.24*s, 'Z')) for z in (-.0345, -.0118, .0112, .0335)]
+    D.append(rbox((.005, .026, .044), (.0535*s, -.041, 0), pad, .0024, 3)); D.append(rbox((.0055, .010, .030), (.0545*s, -.041, 0), accent, .002, 2))
+    D.append(tube([(.0410*s, -.086, -.005), (.0430*s, -.104, -.008)], [.0282, .0300], pad, 20, 1.16)); D.append(rbox((.006, .013, .026), (.0705*s, -.096, -.006), accent, .002, 2))
+    h = join(D, name); a = .46;                       # Hands at ten and two.
+    local = Matrix.Translation(ringpos(a if s > 0 else math.pi - a, rim, 0)) @ R(-a*s, 'Y').to_4x4()
     h.matrix_world = wheel_.matrix_basis @ local; return h
 bpy.context.view_layer.update()
 HR, HL = hand(1, 'HandR'), hand(-1, 'HandL')
@@ -238,17 +364,19 @@ HR, HL = hand(1, 'HandR'), hand(-1, 'HandL')
 e = bpy.data.objects.new('ShiftGrip', None); bpy.context.scene.collection.objects.link(e); e.location = (-.002, .150, .742); e.rotation_euler = (R(-.12) @ R(math.pi/2 - .15, 'Y')).to_euler()
 
 
-def limb(name, length, r0, r1, m, cuff=False):
-    """Sleeve along +y, with folds that bunch up at the elbow."""
-    rows = []; n = 26
+def limb(name, length, shape, m, cuff=False):
+    """Sleeve along +y. `shape`: radius from the near end to the far one. Cloth bunches up at the elbow and hangs a little below."""
+    rows = []; n = 34
     for i in range(n + 1):
-        u = i/n; bunch = math.exp(-((u - (0 if cuff else 1))/.22)**2); r = r0 + (r1 - r0)*u + .006*math.sin(math.pi*u)
-        rows.append([(math.cos(a)*(r + f), length*u, math.sin(a)*(r*1.04 + f)) for a in [2*math.pi*k/22 for k in range(22)] for f in [(.0016 + .0040*bunch)*math.sin(u*46 + 1.6*math.sin(a*2 + 1) + a)]])
-    O = [loft(rows, m, name, True, 70), ball((0, 0, 0), (r0*1.02, r0*1.02, r0*1.04), m)]
-    if cuff: O += [tube([(0, length - .030, 0), (0, length + .012, 0)], [r1 + .004, r1 + .002], accent, 22), tube([(0, .05 + i*.012, r0*1.04 + .0045 - i*.0004) for i in range(12)], .0035, accent, 6)]
+        u = i/n; q = u*(len(shape) - 1); k = min(int(q), len(shape) - 2); v = q - k; v = v*v*(3 - 2*v); r = shape[k] + (shape[k+1] - shape[k])*v; bunch = math.exp(-((u - (.04 if cuff else .97))/.16)**2)
+        rows.append([(math.cos(a)*(r*.96 + f), length*u, math.sin(a)*(r*1.05 + f) - .003*math.sin(math.pi*u)) for a in [2*math.pi*w/26 for w in range(26)] for f in [(.0006 + .0046*bunch)*math.sin(u*62 + 1.3*math.sin(a + .8) + 2*math.sin(a*2)) + .0016*math.sin(a*3 + u*9)*math.sin(math.pi*u)]])
+    O = [loft(rows, m, name, True, 75), ball((0, 0, 0), (shape[0]*.99, shape[0]*.99, shape[0]*1.04), m)]
+    if cuff:
+        O += [tube([(0, length - .040 + .0065*i, 0), (0, length - .0355 + .0065*i, 0)], [shape[-1] + .0030 - .0003*i, shape[-1] + .0028 - .0003*i], cuffs, 26) for i in range(8)]
+        for w, m_ in ((.0085, cuffs), (.0030, pad)): O.append(loft([[(math.sin(d)*(rr + .0028 + (.0006 if m_ == pad else 0)), length*u, math.cos(d)*(rr*1.05 + .0034 + (.0006 if m_ == pad else 0))) for d in (-w/rr, 0, w/rr)] for u in [.10 + .70*q/16 for q in range(17)] for rr in [shape[0] + (shape[-1] - shape[0])*u + .006*math.sin(math.pi*u)]], m_, 'stripe'))
     return join(O, name)
 for s in 'RL':
-    limb('UpperArm' + s, .285, .064, .050, jacket); limb('Forearm' + s, .262, .049, .036, jacket, True)
+    limb('UpperArm' + s, .285, (.062, .057, .051, .049), jacket); limb('Forearm' + s, .262, (.0475, .0480, .0400, .0315, .0285), jacket, True)
 
 chest = [ball((DX, -.335, .74), (.175, .118, .20), jacket), ball((DX, -.315, .56), (.158, .125, .13), jacket), ball((DX, -.30, .455), (.170, .140, .085), jacket), ball((DX, -.325, .86), (.165, .098, .10), jacket)]
 chest += [ball((DX + .165*s, -.315, .895), (.078, .078, .072), jacket) for s in (1, -1)] + [ball((DX + .075*s, -.265, .80), (.082, .060, .070), jacket) for s in (1, -1)] + [tube([(DX, -.34, .93), (DX, -.33, 1.0)], [.085, .064], jacket)]
@@ -295,7 +423,7 @@ def shade(ob, tree, far=.22, least=.22):
     me.color_attributes.active_color = col
 for o in still: shade(o, tree)
 for o in bpy.data.objects:
-    if o.type == 'MESH' and o not in still and o.name not in ('Mirror', 'Screen'): shade(o, world_tree([o]), .06, .35)
+    if o.type == 'MESH' and o not in still and o.name not in ('Mirror', 'MirrorR', 'MirrorL', 'Screen'): shade(o, world_tree([o] + still) if o.name.startswith('Kit_') else world_tree([o]), .12 if o.name.startswith('Kit_') else .06, .35)
 os.makedirs(os.path.join(ROOT, 'blender', 'files'), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'blender', 'files', 'cockpit.blend'), check_existing=False)
 bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, 'models', 'cockpit.glb'), export_format='GLB', export_yup=True, export_apply=True, export_vertex_color='ACTIVE')

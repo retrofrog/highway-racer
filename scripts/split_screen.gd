@@ -6,7 +6,7 @@ extends Node
 ## The first one runs the traffic for both. The second one shows the same vehicles (Traffic._mirror) and gives
 ## back what its player did to them. Each player is a Racer in the view of the other; they drive through each other.
 ##
-## All cars and maps are free here, without upgrades, and nothing counts for the campaign.
+## Nothing counts for your own times here.
 
 enum Phase { PICK, RACE, PAUSED, RESULT }
 
@@ -276,8 +276,8 @@ func _draw_player(half: Control, i: int) -> void:
 		return
 	var spec: Dictionary = Cars.LIST[cars[i]]
 	column.add_child(UI.text(spec.name if ready_[i] else "<  %s  >" % spec.name, 50, UI.PAPER, true))
-	var bars := Cars.bars(Cars.stats(cars[i], {}))
-	for stat: String in ["Top speed", "Acceleration", "Grip", "Nitro"]:
+	var bars := Cars.bars(cars[i])
+	for stat: String in bars:
 		var row := HBoxContainer.new()
 		var label := UI.text(stat.to_upper(), 16, UI.DIM)
 		label.custom_minimum_size.x = 130

@@ -29,6 +29,7 @@ var was_ahead := true            # Of the player, one step ago.
 var swerve := 2.0                # How fast it changes lanes, m/s sideways.
 var pulse := 0.15                # How quickly its speed wanders up and down.
 var sway := 0.0                  # Everybody wanders a little in their own rhythm.
+var shy := 0.0                   # Metres it moved over inside its lane to let you past.
 var asked := 0.0                 # Seconds it still wants to make room for the player.
 var noticed := false             # Has already decided whether to move over for the player.
 var dawdle := 0.0                # Above 0: not paying attention, going slower.

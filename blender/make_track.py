@@ -7,7 +7,7 @@ Output: data/<map>/, read by scripts/route.gd, and models/city_<map>.glb with wh
 import bpy, json, math, os, sys
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); NODE, CHUNK = 10.0, 40.0
-LANE, OTHER, GAP, SIDE = 3.75, 3, 5.0, 2.6
+LANE, THEIRS, OTHER, GAP, SIDE = 4.15, 3.75, 3, 5.0, 2.6     # Our lanes are wide, so there is room between two cars.
 
 
 def bumps(rnd, n, step, low, high):
@@ -65,7 +65,7 @@ def write(info):
     k, grade, lift, tunnel = design(info); LANES = info["track"].get("lanes", 4); n, c = len(k), len(grade); k1 = np.roll(k, -1); way = np.r_[0, np.cumsum((k + k1)/2*NODE)]; pos = [np.zeros(2)]
     for i in range(n):
         u = np.arange(10) + .5; b = way[i] + k[i]*u + (k1[i] - k[i])*u*u/20; pos.append(pos[-1] + np.array([np.sin(b).sum(), np.cos(b).sum()]))
-    pos = np.array(pos); half = LANES*LANE/2; one = [-half - SIDE, -half, half, half + GAP, half + GAP + OTHER*LANE, half + GAP + OTHER*LANE + SIDE]; climb = np.clip(CHUNK*(grade + np.roll(grade, -1))/2, 0, None).sum()
+    pos = np.array(pos); half = LANES*LANE/2; one = [-half - SIDE, -half, half, half + GAP, half + GAP + OTHER*THEIRS, half + GAP + OTHER*THEIRS + SIDE]; climb = np.clip(CHUNK*(grade + np.roll(grade, -1))/2, 0, None).sum()
     end = (c - 1)*CHUNK; parts = max(3, round(end/3000)); marks = [{"at": 0.0, "name": "START"}] + [{"at": round(c*i/parts)*CHUNK, "name": "KM %d" % round(c*i/parts*CHUNK/1000)} for i in range(1, parts)] + [{"at": float(end), "name": info["to"]}]
     peaks = []                                   # Mountains all round: beside the road, and where it leads.
     for name, along, beside, ahead, tall, wide, kind in info.get("peaks", []):

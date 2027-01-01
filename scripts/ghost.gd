@@ -6,7 +6,7 @@ extends RefCounted
 
 const EVERY := 0.1               # Seconds between two samples.
 const PARTS := 5                 # Numbers per sample: distance, x, direction, speed, and 1 for nitro plus 2 for brakes.
-const VERSION := 2
+const VERSION := 3             # 3: the cars were balanced, so older drives are no measure any more.
 const MOST_BYTES := 3000000
 
 static var own_folder := ""      # Empty: "ghosts" next to the game. Tests use another one.
@@ -76,28 +76,6 @@ static func _curve(from: float, to: float, slope_from: float, slope_to: float, u
 	var u2 := u * u
 	var u3 := u2 * u
 	return (2.0 * u3 - 3.0 * u2 + 1.0) * from + (u3 - 2.0 * u2 + u) * slope_from + (3.0 * u2 - 2.0 * u3) * to + (u3 - u2) * slope_to
-
-
-## Recordings of version 1 took each sample up to one frame late, which looked like a shaking car. The speeds in them
-## are right, so the way is rebuilt from those and only slowly pulled towards the recorded places.
-func _steady() -> void:
-	var n := count()
-	var drift := PackedFloat32Array()
-	var way := 0.0
-	var gone := PackedFloat32Array([0.0])
-	drift.append(samples[0])
-	for i in range(1, n):
-		way += (samples[(i - 1) * PARTS + 3] + samples[i * PARTS + 3]) / 2.0 * EVERY
-		gone.append(way)
-		drift.append(samples[i * PARTS] - way)
-	for i in n:
-		var sum := 0.0
-		var weight := 0.0
-		for k in range(maxi(0, i - 8), mini(n, i + 9)):
-			var w := exp(-(k - i) * (k - i) / 18.0)
-			sum += drift[k] * w
-			weight += w
-		samples[i * PARTS] = gone[i] + sum / weight
 
 
 ## When it came past a spot on the road.
@@ -201,7 +179,7 @@ static func _read(path: String) -> Ghost:
 	if file == null or file.get_length() > MOST_BYTES * 4:
 		return null
 	var saved: Variant = file.get_var()
-	if not saved is Dictionary or not saved.get("version") in [1, VERSION]:
+	if not saved is Dictionary or saved.get("version") != VERSION:
 		return null
 	for field: Array in [["map", TYPE_STRING], ["car", TYPE_STRING], ["time", TYPE_FLOAT], ["length", TYPE_FLOAT], ["samples", TYPE_PACKED_FLOAT32_ARRAY]]:
 		if typeof(saved.get(field[0])) != field[1]:
@@ -217,8 +195,6 @@ static func _read(path: String) -> Ghost:
 	ghost.who = _clean(saved.who) if saved.get("who") is String else ""
 	if not ghost._makes_sense():
 		return null
-	if saved.version == 1:
-		ghost._steady()
 	return ghost
 
 

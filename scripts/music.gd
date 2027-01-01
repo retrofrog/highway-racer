@@ -4,7 +4,7 @@ extends Node
 ## always heard, the second (full drums and melody) grows with your speed.
 ## Music files that you put in the folder "my_music" next to the game are played instead while driving.
 
-const SONGS := ["menu", "sakura", "savanna", "canyon", "tropic", "pines", "snow", "autumn", "fjord", "night", "alpine"]
+const SONGS := ["menu", "sakura", "savanna", "lavender", "salt", "canyon", "tropic", "snow", "pines", "jungle", "autumn", "night", "fjord", "volcano", "alpine"]
 const SLOW := 22.0               # m/s where the second layer starts to come in...
 const FAST := 58.0               # ...and where it is all there.
 const CROSSFADE := 1.6           # Seconds between songs.

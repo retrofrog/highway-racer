@@ -25,6 +25,7 @@ const SHIFT_TIME := 0.12         # Pulling power is gone while changing gear.
 ## Steering. The car has its own direction: if you do not turn the wheel, it leaves the road in a bend.
 ## Steering turns the car itself, like a real one. Nothing follows the road for you: wheel straight means
 ## the car goes straight on, whatever the road does.
+const DIRT_GRIP := 0.5
 const DIRT_DRAG := 0.30          # Off-road slows you down, more the faster you go.
 const DIRT_SPEED := 26.0         # Below this (94 km/h) dirt does not slow you.
 const TURN_CIRCLE := 9.0         # Metres, at walking pace.
@@ -53,7 +54,7 @@ const NITRO_START := 0.25        # Tank at the start of a round.
 const NITRO_MINIMUM := 0.08      # Needed to fire it up.
 
 ## The chosen car: see Cars.stats().
-var car := Cars.stats("sedan", {})
+var car := Cars.stats("sedan")
 var _shown := -1                 # What show_from() did last.
 var top_speed := 60.0             # m/s
 var air_drag := 0.5               # Newtons per (m/s) squared, set so that drag equals power at top speed.
@@ -81,6 +82,7 @@ var paved_right := 5.0
 var wall_impact := 0.0           # Speed into the kerb this step, for the game to judge.
 var model: CarModel
 var cockpit: Cockpit
+var figure: DriverFigure         # You, as seen from outside.
 var nitro := NITRO_START          # Tank, 0 to 1.
 var nitro_on := false
 var boost := 0.0                 # Smoothed nitro strength for camera, flames and sound.
@@ -111,16 +113,16 @@ func _ready() -> void:
 	_dust = Dust.new()
 	add_child(_dust)
 	cockpit = Cockpit.new()
-	set_car("sedan", {})
+	set_car("sedan")
 
 
 ## Swaps the car: looks, engine, tyres and seat height.
-func set_car(id: String, levels: Dictionary, paint := Color.TRANSPARENT) -> void:
+func set_car(id: String, paint := Color.TRANSPARENT) -> void:
 	if model:
 		if cockpit.get_parent():
 			model.remove_child(cockpit)
 		model.free()
-	car = Cars.stats(id, levels)
+	car = Cars.stats(id)
 	if paint.a > 0.0:
 		car.color = paint
 	top_speed = car.top / 3.6
@@ -128,6 +130,7 @@ func set_car(id: String, levels: Dictionary, paint := Color.TRANSPARENT) -> void
 	model = CarModel.create(id, car.color)
 	add_child(model)
 	model.add_child(cockpit)
+	figure = model.seat_driver(id)
 	cockpit.position.y = car.seat
 	cockpit.set_car(id, car.color)
 	_flames.position = Vector3(0, 0.0 if car.seat == 0.0 else 0.1, model.size.z / 2.0 - 2.25)
@@ -216,6 +219,8 @@ func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := fa
 	_dust.show_dirt(rough, speed)
 	_move_body(delta)
 	cockpit.drive(delta, self)
+	if figure and figure.is_visible_in_tree():
+		figure.drive(delta, self)
 
 
 func _change_speed(delta: float, gas: float, brake: float) -> void:
@@ -239,7 +244,7 @@ func _change_speed(delta: float, gas: float, brake: float) -> void:
 	push -= (BRAKING + BRAKING_FAST * speed) * car.brakes * brake_force * clampf(load, LIGHTEST, 1.15) * lerpf(0.45, 1.0, clampf(speed / 5.0, 0.0, 1.0))
 	push -= GRAVITY * grade / sqrt(1.0 + grade * grade)          # Uphill costs speed, downhill gives it.
 	push -= air_drag * speed * speed / car.mass + ROLLING + maxf(0.0, absf(side_acceleration) - 8.0) * SCRUB
-	push -= rough * maxf(0.0, speed - DIRT_SPEED * (0.6 + 0.8 * car.dirt)) * DIRT_DRAG * (1.35 - car.dirt)
+	push -= rough * maxf(0.0, speed - DIRT_SPEED * (0.6 + 0.8 * DIRT_GRIP)) * DIRT_DRAG * (1.35 - DIRT_GRIP)
 	speed = clampf(speed + push * delta, 0.0, top_speed * NITRO_OVER)
 
 
@@ -265,7 +270,7 @@ func _steer(delta: float, steer: float) -> void:
 	_wheel_speed += ((steer - steering) * rate - 2.0 * _wheel_speed) * rate * delta
 	steering = clampf(steering + _wheel_speed * delta, -1.0, 1.0)
 	rough = move_toward(rough, clampf((maxf(paved_left - position.x, position.x - paved_right) + 0.5) / 0.9, 0.0, 1.0), delta * 8.0)
-	var grip := grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST) * lerpf(1.0, car.dirt, rough) * (1.0 - 0.07 * brake_force)
+	var grip := grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST) * lerpf(1.0, DIRT_GRIP, rough) * (1.0 - 0.07 * brake_force)
 	var turning := wheel_force(steering) * minf(grip, speed * speed / TURN_CIRCLE)
 	side_acceleration = lerpf(side_acceleration, turning, 1.0 - exp(-TYRE_LAG * delta))
 	sliding = move_toward(sliding, clampf((absf(side_acceleration) / grip - 0.6) / 0.4, 0.0, 1.0), delta * 6.0)
@@ -352,7 +357,7 @@ static func snaking(left: float) -> float:
 func smash(new_speed: float, push: float) -> void:
 	var lost := clampf((speed - new_speed) / 40.0, 0.2, 1.0)
 	bump(new_speed, push)
-	stun = STUN_TIME * lerpf(0.6, 1.0, lost)
+	stun = STUN_TIME * lerpf(0.6, 1.0, lost) / car.tough
 	ghost = GHOST_TIME
 	_snake = 0.42 * lost * (1.0 if push >= 0.0 else -1.0)
 	boost = 0.0

@@ -4,8 +4,6 @@ extends RefCounted
 
 const MEDALS := ["", "BRONZE", "SILVER", "GOLD"]
 const MEDAL_TIME := [0.0, 1.45, 1.18, 1.0]       # Bronze, silver and gold, as a share of "gold" in data/maps.json (seconds).
-const MEDAL_PAY := [0.65, 1.1, 1.4, 2.0]         # Share of the reward of a map for no medal, bronze, silver and gold.
-const GHOST_PAY := 0.5                           # Extra share for beating your ghost.
 
 static var _list: Array = []
 static var _lengths := {}

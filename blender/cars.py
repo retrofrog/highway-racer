@@ -260,7 +260,8 @@ def ball(at, r, m, squash=1.0, seg=14):
 
 
 def inside(sh, k, race=False, rows=1):
-    """What you see through the windows: seats, dashboard, wheel and a driver on the right."""
+    """What you see through the windows: seats, dashboard, wheel and a driver on the right. The driver and the wheel are
+    the object 'Driver': in the player's car a moving one takes this place (blender/driver.py), at the empties 'Seat' and 'Hub'."""
     H = k['z1'] - .035 - k['z0']; lerp = lambda a, b, v: a + (b - a)*v
     ys = [k['r0'] + (k['f0'] - k['r0'])*i/20 for i in range(21)]
     deck = max([sh.at(y, 7).z for y in ys if k['r1'] - .2 < y < k['f1'] + .35] + [k['z0'] + .01]) + .012; v = max(0, (deck - k['z0'])/H)
@@ -278,13 +279,15 @@ def inside(sh, k, race=False, rows=1):
             out.append(rbox((.46 if i == 0 else .40, .13, max(.06, top_ - deck + .02)), (px, back, (top_ + deck)/2 - .02), MATS['Suit'] if race and i == 0 else MATS['Seat'], .05, 2, lean)); (rest + .08 < under) and out.append(rbox((.25, .09, .15), (px, back - .02, rest), MATS['Seat'], .035, 2))
     out.append(rbox((2*w - .04, .34, .10), (0, yf - .20, deck + .035), MATS['Trim'], .04, 2))                          # Dashboard, hooded in front of the driver.
     out.append(rbox((.34, .16, .07), (x, yf - .34, deck + .095), MATS['Trim'], .03, 2)); wy, wz = min(y + .44, yf - .40), deck + .10
-    ring = lathe([(-.012, .165), (-.012, .185), (.012, .185), (.012, .165), (-.012, .165)], MATS['Trim'], 'Y', 20); ring.data.transform(Matrix.Translation((x, wy, wz)) @ Matrix.Rotation(-.35, 4, 'X')); out += [ring, rbox((.33, .02, .03), (x, wy, wz), MATS['Trim'], .006, 1)]
-    out.append(ball((x, y, z), .105, 'Helmet' if race else 'Skin', 1.18))
-    if race: out.append(rbox((.16, .05, .065), (x, y + .085, z + .015), MATS['Glass'], .02, 2))
-    else: out.append(ball((x, y - .016, z + .028), .108, 'Hair', 1.08))
+    ring = lathe([(-.012, .165), (-.012, .185), (.012, .185), (.012, .165), (-.012, .165)], MATS['Trim'], 'Y', 20); ring.data.transform(Matrix.Translation((x, wy, wz)) @ Matrix.Rotation(-.35, 4, 'X')); who = [ring, rbox((.33, .02, .03), (x, wy, wz), MATS['Trim'], .006, 1)]
+    who.append(ball((x, y, z), .105, 'Helmet' if race else 'Skin', 1.18))
+    if race: who.append(rbox((.16, .05, .065), (x, y + .085, z + .015), MATS['Glass'], .02, 2))
+    else: who.append(ball((x, y - .016, z + .028), .108, 'Hair', 1.08))
     cloth = MATS['Suit' if race else 'Shirt']
-    if z - .13 > deck: out.append(rbox((.42, .21, max(.08, z - .14 - deck)), (x, y - .03, (z - .14 + deck)/2), cloth, .07, 3))
-    for s in (1, -1): out.append(rbox((.085, max(.12, wy - y), .085), (x + .17*s, (wy + y)/2, wz + .02), cloth, .035, 2))
+    if z - .13 > deck: who.append(rbox((.42, .21, max(.08, z - .14 - deck)), (x, y - .03, (z - .14 + deck)/2), cloth, .07, 3))
+    for s in (1, -1): who.append(rbox((.085, max(.12, wy - y), .085), (x + .17*s, (wy + y)/2, wz + .02), cloth, .035, 2))
+    join(who, 'Driver')
+    for name_, at in (('Seat', (x, y, z)), ('Hub', (x, wy, wz))): e_ = bpy.data.objects.new(name_, None); bpy.context.scene.collection.objects.link(e_); e_.location = at
     out.append(rbox((.20, .03, .055), (0, lerp(k['f0'], k['f1'], .86) - .10, k['z1'] - .085), MATS['Trim'], .012, 2))          # Mirror.
     return out
 

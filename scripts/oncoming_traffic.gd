@@ -174,7 +174,7 @@ func find_hit(player: PlayerCar) -> TrafficVehicle:
 		if absf(car.position.z) > 14.0 or car.model._fade > 0.4:
 			continue
 		var reach := (car.model.size + player.model.size) / 2.0
-		if absf(car.position.x - player.position.x) < reach.x - 0.15 and absf(car.position.z) < reach.z - 0.15:
+		if absf(car.position.x - player.position.x) < reach.x - Traffic.FORGIVING and absf(car.position.z) < reach.z - 0.15:
 			return car
 	return null
 

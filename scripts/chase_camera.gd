@@ -121,11 +121,11 @@ func _from_car(delta: float, player: PlayerCar, bumper: bool, fast: float, weigh
 	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * rumble
 	var eye := Vector3(0, 0.62, -player.model.size.z / 2.0 - 0.08) if bumper else Cockpit.EYE + Vector3(0, player.car.seat, 0) + _head
 	transform = seat * Transform3D(Basis.from_euler(Vector3(-0.01 if bumper else -0.085, _turn, 0)), eye + jitter)
-	_wide = lerpf(_wide, lerpf(60.0, 88.0, pow(fast, 1.5)) + player.boost * 9.0 - player.brake_force * 5.0, soft)
+	_wide = lerpf(_wide, lerpf(60.0 if bumper else 65.0, 88.0, pow(fast, 1.5)) + player.boost * 9.0 - player.brake_force * 5.0, soft)
 	h_offset = 0.0
 	v_offset = 0.0
 	if not bumper:
-		player.cockpit.aim_mirror(player.global_transform)
+		player.cockpit.aim_mirror(player.global_transform, self)
 
 
 ## Stays behind the car, wherever it points. It swings round a moment later, so you see the car turn first.

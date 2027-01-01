@@ -30,7 +30,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	game.manual = true
-	game.career.garage["gt"] = {}
 	game.career.car = "gt"
 	game.use_car("gt")
 	var groups := OS.get_cmdline_user_args()
@@ -172,7 +171,7 @@ func _check_road() -> void:
 
 func _test_route() -> void:
 	var route := game.highway.route
-	_check("the route is as long as designed", absf(route.length - 12600.0) < 90.0, "%.2f km" % (route.length / 1000.0))
+	_check("the route is as long as designed", absf(route.length - Maps.find("sakura").track.km * 1000.0) < 90.0, "%.2f km" % (route.length / 1000.0))
 	_test_as_designed()
 	var steepest := 0.0
 	for metres in range(0, int(route.length), 5):
@@ -472,7 +471,7 @@ func _test_journey() -> void:
 	game.distance = route.finish() - 5.0
 	for i in 240:
 		game.simulate(STEP, 1, 0, 0)
-	_check("the end finishes the journey", game.state == Game.State.FINISHED and game.menu.visible and game.career.times.sakura == game.time and game._paid.total > 0)
+	_check("the end finishes the journey", game.state == Game.State.FINISHED and game.menu.visible and game.career.times.sakura == game.time)
 	game.scores.add_endless(1234.0, 5)
 	var loaded := Scores.new()
 	_check("scores are saved", loaded.endless_distance == 1234.0 and loaded.near_misses == 5)
@@ -722,7 +721,7 @@ func _test_standing_wreck() -> void:
 			other.road_position -= 5000.0
 	wreck.wrecked = true
 	wreck.speed = 0.0
-	var side := game.highway.route.lane_x(0, 700.0)
+	var side := game.highway.route.line_at(Route.Line.LEFT, 700.0) - 1.0       # On the emergency lane, where it stays.
 	wreck.position.x = side
 	wreck.road_position = 700.0 + (wreck.model.size.z + game.player.model.size.z) / 2.0 + 0.2
 	wreck.parked = true
@@ -903,7 +902,7 @@ func _test_ghost() -> void:
 	# A short drive: the middle of the road is skipped.
 	var seen: Array[Vector3] = []
 	_drive_short(finish, 50.0, seen)
-	_check("finishing keeps the drive", game.state == Game.State.FINISHED and Ghost.load_for("sakura", finish, game.career.car) != null and game._paid.ghost == 0)
+	_check("finishing keeps the drive", game.state == Game.State.FINISHED and Ghost.load_for("sakura", finish, game.career.car) != null and not game._result.beaten)
 	var first := Ghost.load_for("sakura", finish, game.career.car)
 	_check("the recording is whole", absf(first.time - game.time) < 0.01 and absf(first.at(first.time)[0] - finish) < 12.0 and first.car == game.career.car, "%.1f s, %d samples" % [first.time, first.count()])
 	# It drives exactly as I did.
@@ -917,14 +916,13 @@ func _test_ghost() -> void:
 	_check("the ghost is where I was", off < 1.2 and seen.size() > 100, "at most %.2f m off" % off)
 	# Slower: the ghost stays. Faster: it is replaced and pays extra.
 	_drive_short(finish, 40.0, [] as Array[Vector3])
-	_check("a slower drive keeps the old ghost", game._paid.ghost == 0 and game._paid.behind > 0.5 and is_equal_approx(Ghost.load_for("sakura", finish, game.career.car).time, first.time), "%.1f s behind" % game._paid.behind)
+	_check("a slower drive keeps the old ghost", not game._result.beaten and game._result.behind > 0.5 and is_equal_approx(Ghost.load_for("sakura", finish, game.career.car).time, first.time), "%.1f s behind" % game._result.behind)
 	game.new_round(Game.Mode.JOURNEY)
 	_drive_short(finish, 62.0, [] as Array[Vector3])
-	_check("a faster drive beats it and becomes the ghost", game._paid.ghost == roundi(game.highway.map.reward * Maps.GHOST_PAY) and game._paid.behind < 0.0 and Ghost.load_for("sakura", finish, game.career.car).time < first.time, "%.1f s" % game._paid.behind)
+	_check("a faster drive beats it and becomes the ghost", game._result.beaten and game._result.behind < 0.0 and Ghost.load_for("sakura", finish, game.career.car).time < first.time, "%.1f s" % game._result.behind)
 	# Every car has its own ghost: another car starts without one and leaves this one alone.
 	var mine: String = game.career.car
 	var fastest := Ghost.load_for("sakura", finish, mine).time
-	game.career.garage["sedan"] = {}
 	game.career.car = "sedan"
 	game.use_car("sedan")
 	game.new_round(Game.Mode.JOURNEY)
@@ -990,7 +988,7 @@ func _test_friends() -> void:
 	game.new_round(Game.Mode.JOURNEY)
 	_check("the friend and your own ghost drive along", game.race.racers.size() == 2 and game.race.ghost == friends[0] and game.race.racers[0].who == "BUDI X" and game.race.racers[1].who == "GHOST")
 	_drive_short(finish, 60.0, [] as Array[Vector3])
-	_check("beating a friend shows in the result", game._paid.behind < 0.0 and game.state == Game.State.FINISHED)
+	_check("beating a friend shows in the result", game._result.behind < 0.0 and game.state == Game.State.FINISHED)
 	game.rival = null
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
@@ -1011,7 +1009,7 @@ func _test_combo() -> void:
 	for i in 15:
 		game._overtook({"vehicle": car, "gap": 0.2, "closing": 30.0})
 		levels.append(game.multiplier())
-	_check("near misses in a row multiply", levels == ([1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5] as Array[int]) and game.near_points == levels.reduce(func(a: int, b: int) -> int: return a + b) and game.near_misses == 15, str(levels))
+	_check("near misses in a row multiply", levels == ([1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5] as Array[int]) and game.near_misses == 15, str(levels))
 	for i in 240:
 		game.simulate(STEP, 0.2, 0, 0)
 	_check("a combo lasts a few seconds", game.combo == 15)
@@ -1060,7 +1058,7 @@ func _test_replay() -> void:
 	var end := game.highway.route.finish()
 	game._final_distance = end
 	game.state = Game.State.FINISHED
-	game._paid = {"medal": 0, "reward": 0, "behind": 0.0, "ghost": 0, "clean": 0, "near": 0, "opened": ""}
+	game._result = {"medal": 0, "behind": 0.0, "beaten": false}
 	game.career.times["sakura"] = 300.0
 	game._start_replay()
 	_check("the replay starts", game.state == Game.State.REPLAY and game.menu.visible)
@@ -1377,7 +1375,7 @@ func _finger_steer(x: float) -> float:
 
 
 ## A whole map: twice by a quick, attentive driver, three times by an ordinary one who sees everything 0.35 s late.
-## Run as "drive-<map>-<car>", e.g. drive-fjord-suv, or with "-attentive" or "-ordinary" behind it. Cars are tested without upgrades.
+## Run as "drive-<map>-<car>", e.g. drive-fjord-suv, or with "-attentive" or "-ordinary" behind it.
 func _test_map(map: String, car: String, who := "") -> void:
 	game.load_map(map)
 	game.use_car(car)
@@ -1422,26 +1420,25 @@ func _test_map(map: String, car: String, who := "") -> void:
 func _test_career() -> void:
 	DirAccess.remove_absolute(Career.path)
 	var c := Career.new()
-	_check("a new career has one car, and every road is open", c.garage.size() == 1 and Maps.all().all(func(info: Dictionary) -> bool: return c.is_open(info.id)) and not c.is_open("nowhere"))
-	_check("you cannot buy what you cannot pay", not c.buy_car("hyper") and c.money == Career.START_MONEY)
+	_check("every car and every road is free from the start", Maps.all().all(func(info: Dictionary) -> bool: return c.is_open(info.id)) and not c.is_open("nowhere"))
 	var silver := Maps.medal_time("sakura", 2) - 1.0
-	var slow := Maps.medal_time("sakura", 1) + 60.0
-	var pay := c.finish("sakura", silver, 0, 10)
-	_check("finishing pays", pay.medal == 2
-		and c.money == Career.START_MONEY + pay.total and pay.near == 600000 and pay.clean > 0, "%s for silver" % Cars.money(pay.total))
-	var slower := c.finish("sakura", slow, 3, 0)
-	_check("a worse run pays less and keeps the record", slower.total < pay.total and not slower.record and is_equal_approx(c.times.sakura, silver))
-	_check("a better medal pays more, and so does beating the ghost", Maps.MEDAL_PAY[3] > Maps.MEDAL_PAY[2] and Maps.MEDAL_PAY[2] > Maps.MEDAL_PAY[1] and Maps.MEDAL_PAY[1] > Maps.MEDAL_PAY[0]
-		and c.finish("sakura", slow, 3, 0, true).total == slower.total + roundi(Maps.find("sakura").reward * Maps.GHOST_PAY))
-	c.money = 60000000
-	_check("cars can be bought", c.buy_car("angkot") and c.car == "angkot" and c.money == 51000000)
-	var before: Dictionary = c.stats("angkot")
-	var bought := 0
-	while c.buy_upgrade("angkot", "engine"):
-		bought += 1
-	_check("upgrades work and have a limit", bought == Cars.MOST_LEVELS and c.stats("angkot").power > before.power * 1.2 and c.stats("angkot").top > before.top)
+	var result := c.finish("sakura", silver)
+	_check("a good drive earns its medal and is the record", result.medal == 2 and result.record and is_equal_approx(c.times.sakura, silver))
+	_check("a worse one keeps the record", not c.finish("sakura", silver + 90.0).record and is_equal_approx(c.times.sakura, silver))
+	c.choose_car("angkot")
 	var loaded := Career.new()
-	_check("the career is saved", loaded.money == c.money and loaded.car == "angkot" and loaded.level("angkot", "engine") == 3 and loaded.is_open("canyon"))
+	_check("the career is saved", loaded.car == "angkot" and is_equal_approx(loaded.times.sakura, silver))
+	# Nobody can have the better car: what is best at something must be weak at something else.
+	var tops := {}
+	for id: String in Cars.ORDER:
+		var bars := Cars.bars(id)
+		for stat: String in bars:
+			if bars[stat] > tops.get(stat, [-1.0, ""])[0]:
+				tops[stat] = [bars[stat], id]
+	var winners := {}
+	for stat: String in tops:
+		winners[tops[stat][1]] = winners.get(tops[stat][1], 0) + 1
+	_check("no car is the best at more than two things", winners.values().max() <= 2 and winners.size() >= 5, str(winners))
 	# Records on roads that are gone are kept apart, and do not get in the way.
 	c.times = {"sakura": 300.0, "surabaya": 200.0}
 	c.roads = {"sakura": Maps.road_of("sakura"), "surabaya": 1}
@@ -1449,7 +1446,6 @@ func _test_career() -> void:
 	c.save()
 	var moved := Career.new()
 	_check("records of old roads are put away", moved.times.keys() == ["sakura"] and moved.old_times.get("surabaya") == 200.0 and moved.map == "sakura")
-	_check("giving up pays a little", loaded.give_up("sakura", 0.5) == 1400000 and loaded.give_up("sakura", 0.0) == 0)
 	for id: String in Cars.ORDER:
 		game.use_car(id)
 		var steepest := INF
@@ -1506,7 +1502,6 @@ func _test_menus() -> void:
 	game.show_main_menu()
 	var menu := game.career_menu
 	game.career.times = {"sakura": 400.0}
-	game.career.money = 100000000
 	game._open_career(true)
 	_check("campaign opens", menu.is_open and not game.menu.visible)
 	menu._look_at_map("canyon")
@@ -1515,11 +1510,9 @@ func _test_menus() -> void:
 	_check("back returns to the main menu", game.menu.visible and not menu.is_open and game.highway.map.id == "sakura")
 	game._open_career(false)
 	menu._look_at_car("suv")
-	_check("looking at a car shows it", is_equal_approx(game.player.model.size.y, 1.7) and not game.career.owns("suv"))
+	_check("looking at a car shows it", is_equal_approx(game.player.model.size.y, 1.7))
 	menu._pick_car("suv")
-	_check("pressing it buys it", game.career.owns("suv") and game.career.car == "suv" and game.career.money == 76000000)
-	menu._upgrade("tyres")
-	_check("an upgrade changes the car", game.career.level("suv", "tyres") == 1 and game.player.car.grip > Cars.LIST.suv.grip)
+	_check("pressing it takes it", game.career.car == "suv")
 	menu.close()
 	game._start_map("canyon")
 	_check("a map starts with your car", game.state == Game.State.DRIVING and game.highway.map.id == "canyon" and is_equal_approx(game.player.model.size.y, 1.7))

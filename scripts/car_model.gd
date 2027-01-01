@@ -83,6 +83,17 @@ func set_fade(amount: float) -> void:
 	_simple.transparency = amount if _is_far else 0.0
 
 
+## Puts a driver who moves in the place of the one that is part of the model.
+func seat_driver(kind: String) -> DriverFigure:
+	var still: Node3D = _detail.find_child("Driver", true, false)
+	if still == null:
+		return null
+	still.visible = false
+	var figure := DriverFigure.create(kind, _detail.find_child("Seat", true, false).position, _detail.find_child("Hub", true, false).position)
+	_detail.add_child(figure)
+	return figure
+
+
 ## side: -1 left, 1 right, 0 both off.
 func set_blinker(side: int, lit: bool) -> void:
 	for key: int in _blinkers:

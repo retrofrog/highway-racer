@@ -16,7 +16,6 @@ func _run() -> void:
 	var game: Game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.manual = true
-	game.career.garage["gt"] = {}
 	game.career.car = "gt"
 	game.use_car("gt")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

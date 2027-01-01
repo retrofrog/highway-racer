@@ -1,20 +1,22 @@
 # Highway Racer (working title)
 
-Race through traffic at up to 480 km/h, from the driver's seat, on ten highways made to race on.
+Race through traffic at up to 480 km/h, from the driver's seat, on fourteen highways made to race on.
 Made with Godot 4.8 and Blender 5.3.
 
 - **Time attack:** drive every map against the ghost of your own fastest run with the same car. Every car has its own ghost, so it is always a fair race. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are times that suit each road.
-- **Combos:** near misses within five seconds of each other multiply, up to x5: more nitro and more money. A hard crash ends the combo.
+- **Combos:** near misses within five seconds of each other multiply, up to x5: more nitro. A hard crash ends the combo.
 - **Ghosts of friends:** K on the map screen writes your ghost to a small file with your name. Send it to a friend, who puts it in the folder `ghosts` next to the game and chooses it with G.
 - **Time and weather:** T on the map screen changes any map to morning, sunrise, midday, late afternoon, sunset, night, rain or a stormy night.
 - **Replay:** after a finish, watch the drive again from beside the road, with the traffic that was there. C changes the camera.
-- **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. All cars and maps are free there, without upgrades, and nothing counts for your own progress. One race, best of 3 or best of 5, and optional extra nitro for whoever is far behind.
-- **Ten highways,** from easy to hard: Sakura Valley, Golden Plains, Red Canyon, Tropic Bay, Pine Forest, Frozen Pass, Autumn Hills, Fjord Coast, Midnight Run and Alpine Run. 12 to 15 km each, about three and a half to five minutes, and all open from the start.
+- **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. Nothing counts for your own progress. One race, best of 3 or best of 5, and optional extra nitro for whoever is far behind.
+- **Fourteen highways,** from easy to hard: Sakura Valley, Golden Plains, Lavender Fields, Salt Flats, Red Canyon, Tropic Bay, Frozen Pass, Pine Forest, Jungle Ruins, Autumn Hills, Midnight Run, Fjord Coast, Volcano Isle and Alpine Run. About 10 to 12 km each, around three minutes, and all open from the start.
 - **Roads with character:** sweeping bends, S-curves, hard corners you have to brake for, hills of up to 9%, viaducts and tunnels. Three to five wide lanes, and an emergency lane you can use.
 - **Hard but fair:** the lanes are never all blocked, you always see at least 180 m ahead over a crest, tunnels are straight enough to look through, and a sign warns three seconds before a bend; red means brake.
-- **Landmarks:** a giant torii, a stone arch, a castle, a lighthouse, a wind farm, an aqueduct, a moonlit cable bridge and more.
-- **Garage:** seven cars that drive differently, and upgrades for engine, tyres, nitro and brakes.
-- **Endless:** three lives on any open map; pays per kilometre.
+- **Landmarks:** a giant torii, a stone arch, a castle, an old windmill, hot-air balloons, a lost temple, a gate of lava and more.
+- **Seven interiors:** every car has its own dashboard, steering wheel, gear knob and bits and pieces, from a fringed angkot dash to a roll cage, and three mirrors that really show the traffic behind you.
+- **Seven equal cars:** all free from the start, with no money and no upgrades. Each is good at something and pays for it elsewhere: top speed, acceleration, corners, brakes, nitro or strength. The same test driver gets almost the same time out of every one of them, so the driver decides.
+- **Threading the gap:** our lanes are wide, a light touch of the mirrors does not count, drivers signal early, never cut in right in front of you, and move aside a little when you squeeze past.
+- **Endless:** three lives on any map.
 
 You steer the car itself: with the wheel straight it goes straight on, whatever the road does. The emergency lane is free to use, but lorries break down there.
 **Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. The lanes are never all blocked: there is always a way through somewhere, but you have to find it, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Busy stretches take turns with quiet ones. Lorries drive in convoys, and now and then somebody comes racing past at 200. There are sixteen kinds of vehicles, from hatchbacks and taxis to dump trucks and tankers. Most bends can be held flat out with the right line; hard corners need real braking.
@@ -55,11 +57,11 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 ## Changing the game
 - `scripts/ui.gd`: colours, typeface and shapes shared by every screen
 - `scripts/hud.gd`, `game_menu.gd`, `career_menu.gd`, `sound_menu.gd`: the screens. Map pictures come from `tests/make_map_pictures.gd`
-- `scripts/cars.gd`: cars, their numbers, prices and upgrades
-- `data/maps.json`: everything about a map: its track, colours, woods, traffic, lorries, gold time and reward; `scripts/maps.gd`: what medals pay
-- `scripts/career.gd`: starting money and what everything pays
+- `scripts/cars.gd`: cars and their numbers. Run `tests/balance.gd` after changing one
+- `data/maps.json`: everything about a map: its track, colours, woods, traffic, lorries, and gold time
+- `scripts/career.gd`: your times, medals and choices
 - `scripts/scenery.gd`: time of day and weather per map
-- `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, the driver and everything that moves in there
+- `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, your hands and arms and everything that moves in there; `blender/driver.py` and `scripts/driver_figure.gd`: the driver seen from outside
 - `scripts/replay.gd`: the replay and its cameras; `scripts/ghost.gd`: recording, sharing and playing back your fastest drive; `scripts/race.gd` and `racer.gd`: the ghost or the other player on the road
 - `scripts/split_screen.gd`: two players; `scripts/seat.gd`: the controls of one of them
 - `scripts/player_car.gd`: engine, brakes, tyre and steering model
@@ -83,16 +85,19 @@ It tells how far you can see over every crest. Times of day and skies are `THEME
     blender -b --factory-startup -P blender/far_cars.py          (after cars.py: the light versions for far away)
     blender -b --factory-startup -P blender/cars.py -- gt hyper hachi sedan suv sport van truck bus pickup angkot motorbike hatch mpv dcab taxi boxvan dumptruck tanker
     blender -b --factory-startup -P blender/cockpit.py
+    blender -b --factory-startup -P blender/driver.py
     blender -b --factory-startup -P blender/props.py
     blender -b --factory-startup -P blender/textures.py
     blender -b --factory-startup -P blender/sounds.py
-    blender -b --factory-startup -P blender/music.py -- menu sakura savanna canyon tropic pines snow autumn fjord night alpine
+    blender -b --factory-startup -P blender/music.py -- menu sakura savanna lavender salt canyon tropic snow pines jungle autumn night fjord volcano alpine
 
 Each run also saves editable copies in `blender/files/`, and overwrites them, so save hand edits under another name.
 
 ## Tests
     godot_console --headless --path . --script res://tests/run_tests.gd -- basics career traffic
     ... -- drive-fjord-suv     (any map and car, whole route)
+
+    godot_console --headless --path . --script res://tests/balance.gd -- sakura,alpine 1,2     (are all cars equally quick?)
 
     godot_console --headless --path . --script res://tests/run_split_tests.gd -- rules race-snow race-fjord-apart
 

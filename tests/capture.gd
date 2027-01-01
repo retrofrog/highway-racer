@@ -21,7 +21,6 @@ func _run() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.manual = true
-	game.career.garage["gt"] = {}
 	game.career.car = "gt"
 	game.use_car("gt")
 	for i in 60:
@@ -62,7 +61,7 @@ func _drive(label: String, at: float, speed: float, steer: float, nitro := false
 		car.lane = [2, 0, 1][i]
 		car.from_lane = car.lane
 		car.offset = 0.0
-		car.position.x = Highway.lane_x(car.lane)
+		car.position.x = game.highway.route.lane_x(car.lane, at)
 		car.road_position = at + [48.0, 62.0, 85.0][i]
 	game.player.speed = speed
 	game.player.position.x = across
