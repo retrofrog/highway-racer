@@ -52,7 +52,7 @@ func _run() -> void:
 		await _drive(10)
 	await create_timer(0.9).timeout
 	await _save("result")
-	for map: String in ["semarang", "yogyakarta", "surabaya", "puncak"]:
+	for map: String in ["semarang", "yogyakarta", "surabaya", "bandung"]:
 		split.open_pick()
 		split.map_id = map
 		split.start()

@@ -30,6 +30,8 @@ var lines: Array[PackedFloat32Array] = []    # The six lines across the road (se
 var lanes: Array[PackedInt32Array] = []      # Kind, our lanes, oncoming lanes and flags of each chunk.
 var openings: Array[PackedFloat32Array] = [] # Side streets: metres into the chunk and half width, left and right.
 var room := PackedVector2Array()      # How far the land reaches on the left and right of every node, before it meets the road again.
+var lift := PackedFloat32Array()     # How high the road is above the land beside it, at the start of each chunk.
+var peaks: Array = []                # Mountains: name, metres east, south and up from the start, and radius.
 var _poses: Array[Transform3D] = []   # Every node, seen from the start. Forward is -Z.
 var _bearings: Array[float] = []      # Compass bearing at every node.
 var _full_turn := 0.0
@@ -64,6 +66,8 @@ func _init(map := "surabaya") -> void:
 		lines.append(PackedFloat32Array(data.lines[i]))
 		lanes.append(PackedInt32Array(data.lanes[i]))
 		openings.append(PackedFloat32Array(data.openings[i]))
+	lift = PackedFloat32Array(data.lift)
+	peaks = data.peaks
 	for pair: Array in data.room:
 		room.append(Vector2(pair[0], pair[1]))
 	climb = data.get("climb", 0.0)
@@ -135,6 +139,11 @@ func drivable_right(distance: float) -> float:
 	return line_at(Line.EDGE_RIGHT, distance) if kind_at(distance) != Kind.DIVIDED else line_at(Line.RIGHT, distance) + 0.25
 
 
+func lift_at(distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return lerpf(lift[posmod(chunk, chunks)], lift[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+
+
 ## Is there land of this stretch of road at `x`, or does another stretch begin before that?
 func has_land(x: float, distance: float) -> bool:
 	var spot := room[posmod(roundi(distance / NODE), room.size())]
@@ -142,7 +151,7 @@ func has_land(x: float, distance: float) -> bool:
 
 
 func paved_right(distance: float) -> float:
-	return line_at(Line.OTHER_RIGHT, distance) if kind_at(distance) != Kind.DIVIDED else line_at(Line.RIGHT, distance)
+	return line_at(Line.EDGE_RIGHT, distance) if kind_at(distance) != Kind.DIVIDED else line_at(Line.RIGHT, distance)
 
 
 # ---------------------------------------------------------------- bends

@@ -1,0 +1,80 @@
+[
+{
+"at": 1015.0,
+"side": -1,
+"text": "KM 1",
+"street": true
+},
+{
+"at": 2015.0,
+"side": -1,
+"text": "KM 2",
+"street": true
+},
+{
+"at": 3015.0,
+"side": -1,
+"text": "KM 3",
+"street": true
+},
+{
+"at": 4015.0,
+"side": -1,
+"text": "KM 4",
+"street": true
+},
+{
+"at": 5015.0,
+"side": -1,
+"text": "KM 5",
+"street": true
+},
+{
+"at": 6015.0,
+"side": -1,
+"text": "KM 6",
+"street": true
+},
+{
+"at": 7015.0,
+"side": -1,
+"text": "KM 7",
+"street": true
+},
+{
+"at": 8015.0,
+"side": -1,
+"text": "KM 8",
+"street": true
+},
+{
+"at": 9015.0,
+"side": -1,
+"text": "KM 9",
+"street": true
+},
+{
+"at": 10015.0,
+"side": -1,
+"text": "KM 10",
+"street": true
+},
+{
+"at": 11015.0,
+"side": -1,
+"text": "KM 11",
+"street": true
+},
+{
+"at": 12015.0,
+"side": -1,
+"text": "KM 12",
+"street": true
+},
+{
+"at": 13015.0,
+"side": -1,
+"text": "KM 13",
+"street": true
+}
+]

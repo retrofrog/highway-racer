@@ -33,13 +33,21 @@ func _init() -> void:
 	times = file.get_value("career", "times", {})
 	finished = file.get_value("career", "finished", {})
 	roads = file.get_value("career", "roads", {})
+	sky = file.get_value("career", "sky", {})
 	old_times = file.get_value("career", "old_times", {})
+	# Two maps made way for toll roads in other cities.
+	for pair: Array in [["suramadu", "makassar"], ["puncak", "bandung"]]:
+		for list: Dictionary in [times, finished, sky]:
+			if list.has(pair[0]):
+				list[pair[1]] = list[pair[0]]
+				list.erase(pair[0])
+		if map == pair[0]:
+			map = pair[1]
 	for id: String in times.keys():
 		finished[id] = true
 		if roads.get(id) != Maps.road_of(id):
 			old_times[id] = times[id]
 			times.erase(id)
-	sky = file.get_value("career", "sky", {})
 	player_name = str(file.get_value("career", "player_name", ""))
 	if not garage.has(car) or not Cars.LIST.has(car):
 		car = "sedan"

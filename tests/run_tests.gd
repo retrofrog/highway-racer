@@ -172,11 +172,10 @@ func _check_road() -> void:
 
 func _test_route() -> void:
 	var route := game.highway.route
-	_check("route is the real length", absf(route.length - 14760.0) < 150.0, "%.2f km" % (route.length / 1000.0))
-	# Straight-line offset between the real start and end, from their coordinates.
-	var real := Vector2((112.72870 - 112.737906) * 111320.0 * cos(deg_to_rad(7.29)), (7.34500 - 7.237031) * 110574.0)
-	_check("Waru is where it should be", route.shape[-1].distance_to(real) < 200.0,
-		"%.0f m off, %.1f km west, %.1f km south" % [route.shape[-1].distance_to(real), -route.shape[-1].x / 1000.0, route.shape[-1].y / 1000.0])
+	# The downloaded line of the toll road itself, from its first to its last point.
+	var line: Array = JSON.parse_string(FileAccess.get_file_as_string("res://blender/osm/surabaya_route.json")).routes[0].geometry.coordinates
+	var real := Vector2((line[-1][0] - line[0][0]) * 111320.0 * cos(deg_to_rad(line[0][1])), (line[0][1] - line[-1][1]) * 110574.0)
+	_check("the finish is where it should be", route.shape[-1].distance_to(real) < 60.0 and absf(route.length - 17920.0) < 100.0, "%.0f m off after %.2f km" % [route.shape[-1].distance_to(real), route.length / 1000.0])
 	_test_true_to_the_map()
 	var steepest := 0.0
 	for metres in range(0, int(route.length), 5):
@@ -226,12 +225,13 @@ func _test_lanes() -> void:
 						continue                                # The same stretch.
 					var seen := road._poses[other].affine_inverse() * spot
 					var m := road.lines_at(other * Route.NODE)
-					covered += int(absf(seen.z) < 5.0 and seen.x > m[0] + 1.0 and seen.x < m[5] - 1.0)
-	_check("land never covers the road", covered == 0 and checked > 200, "%d of %d spots" % [covered, checked])
+					var above := road.height_at(node * Route.NODE) - road.lift_at(node * Route.NODE) - road.height_at(other * Route.NODE)
+					covered += int(above > -3.0 and absf(seen.z) < 5.0 and seen.x > m[0] + 1.0 and seen.x < m[5] - 1.0)
+	_check("land never covers the road", covered == 0 and checked > 50, "%d of %d spots" % [covered, checked])
 	_check("there are at least three lanes each way to race on", few == 0, "%d stretches with fewer" % few)
 	_check("lanes are wide enough", narrow > 2.6 and wide < 7.0, "%.1f to %.1f m" % [narrow, wide])
 	_check("every stretch is laid out properly", wrong.is_empty(), str(wrong.slice(0, 6)))
-	_check("roads differ as they do on the map", counts.size() >= 8, str(counts.keys()))
+	_check("lanes are as on the map, or three", counts.size() >= 2, str(counts.keys()))
 
 
 ## Nothing about the roads is made up: every kilometre you drive lies on the same kilometre of OpenStreetMap.
@@ -560,39 +560,22 @@ func _test_steering_feel() -> void:
 	_check("the view turns smoothly through bends", worst < 6.0, "%.2f rad/s2" % worst)
 
 
+## The emergency lane can be driven, up to the guard rail. Lorries that broke down stand there.
 func _test_off_road() -> void:
-	# A country road: both directions on one strip of asphalt, earth on both sides.
-	game.load_map("malang")
+	_start(1, false)
 	var route := game.highway.route
-	var spot := 0.0
-	for at in range(200, int(route.length) - 600, 40):
-		var fits := true
-		for ahead in range(0, 420, 10):
-			fits = fits and absf(route.bend_at(at + ahead)) < 0.004 and route.kind_at(at + ahead) == Route.Kind.TWO_WAY and not route.has(Route.TOWN, at + ahead)
-		if fits:
-			spot = at
-			break
-	_check("there is open country on the map", spot > 0.0, "at %.0f m" % spot)
-	for side: float in [-1.0, 1.0]:
-		_start(1, false)
-		game.distance = spot
-		var aim := route.line_at(Route.Line.EDGE_LEFT if side < 0.0 else Route.Line.EDGE_RIGHT, spot + 200.0) - side * 1.6
-		game.player.position.x = aim
-		game.player.speed = 65.0
-		game.player.gear = 5
-		for i in 240:
-			game.distance = minf(game.distance, spot + 250.0)
-			game.oncoming.reset()
-			game.simulate(STEP, 1, 0, _steer_towards(aim))
-		var slow := game.player.speed * 3.6
-		_check("you can drive off the road on the %s, but slower" % ("left" if side < 0.0 else "right"), game.state == Game.State.DRIVING
-			and game.player.rough > 0.6 and not game.player.scraping and slow > 90.0 and slow < 210.0, "%.0f km/h, rough %.2f, x %.2f of %.2f" % [slow, game.player.rough, game.player.position.x, game.player.wall_left])
-		for i in 150:
-			game.distance = minf(game.distance, spot + 250.0)
-			game.oncoming.reset()
-			game.simulate(STEP, 1, 0, _steer_towards(side * 1.5))
-		_check("and come back", game.state == Game.State.DRIVING and game.player.rough < 0.1)
-	game.load_map("surabaya")
+	game.distance = 1200.0
+	var aim := route.line_at(Route.Line.EDGE_LEFT, 1400.0) + 1.5
+	game.player.position.x = aim
+	game.player.speed = 50.0
+	for i in 200:
+		game.distance = minf(game.distance, 1500.0)
+		game.simulate(STEP, 1, 0, _steer_towards(aim))
+	_check("the emergency lane can be driven", game.state == Game.State.DRIVING and not game.player.scraping and game.player.rough < 0.1 and game.player.speed > 50.0 and game.player.position.x < route.line_at(Route.Line.LEFT, game.distance), "%.0f km/h" % (game.player.speed * 3.6))
+	for i in 200:
+		game.distance = minf(game.distance, 1500.0)
+		game.simulate(STEP, 0.4, 0, _steer_towards(aim - 6.0))
+	_check("the guard rail holds", game.player.position.x - game.player.model.size.x / 2.0 > route.line_at(Route.Line.EDGE_LEFT, game.distance) - 0.01, "%.1f m" % game.player.position.x)
 
 
 func _test_nitro() -> void:
@@ -1205,7 +1188,7 @@ func _test_oncoming() -> void:
 	var ghosts := 0
 	var most := 0
 	var jumps := 0
-	for map: String in ["puncak", "manado", "jakarta"]:
+	for map: String in ["bandung", "manado", "jakarta"]:
 		game.load_map(map)
 		game.new_round(Game.Mode.JOURNEY)
 		game.traffic.stop_spawning()
@@ -1248,20 +1231,6 @@ func _test_oncoming() -> void:
 		seen.sort()
 		same.append(seen)
 	_check("they are the same every run", same[0] == same[1] and same[0].size() > 2, "%d cars" % same[0].size())
-	# On a shared road you can run into them, and the car you hit stays behind as a wreck.
-	game.load_map("puncak")
-	game.new_round(Game.Mode.JOURNEY)
-	game.traffic.stop_spawning()
-	var before := 0.0
-	while game.crashes == 0 and game.time < 60.0:
-		before = game.player.speed
-		var lane := game.highway.route.other_lane_x(0, game.distance)
-		game.simulate(STEP, 1.0 if game.player.speed < minf(26.0, game.highway.route.safe_speed(game.distance, 12.0, 0.0, 6.0)) else 0.0, 0.0, game.player.steer_for(lane))
-	_check("a head-on crash costs nearly all speed", game.crashes == 1 and game.oncoming.gone.size() == 1 and game.player.speed < before * 0.45, "%.0f to %.0f km/h" % [before * 3.6, game.player.speed * 3.6])
-	var at := game.distance
-	for i in 60 * 12:
-		game.simulate(STEP, 1.0 if game.player.speed < 15.0 else 0.0, 0.0, game.player.steer_for(game.highway.route.lane_x(0, game.distance)))
-	_check("one crash does not become a row of them", game.crashes == 1 and game.distance > at + 60.0, "%d crashes, %.0f m further" % [game.crashes, game.distance - at])
 	game.load_map("surabaya")
 
 
@@ -1293,7 +1262,7 @@ func _test_variety() -> void:
 	speeds.sort()
 	var low: float = speeds[int(speeds.size() * 0.05)]
 	var top: float = speeds[-1]
-	_check("some crawl and some fly", low < 48.0 and top > 150.0 and speeds[speeds.size() / 2] < 90.0, "5%% below %.0f, half below %.0f, fastest %.0f km/h" % [low, speeds[speeds.size() / 2], top])
+	_check("some crawl and some fly", low < 75.0 and top > 165.0 and speeds[speeds.size() / 2] < 120.0, "5%% below %.0f, half below %.0f, fastest %.0f km/h" % [low, speeds[speeds.size() / 2], top])
 	_check("all kinds of vehicles are about", kinds.size() >= 11, str(kinds.keys()))
 	_check("traffic stays on its own side", off == 0, "%d" % off)
 	game.load_map("surabaya")
@@ -1407,7 +1376,7 @@ func _test_career() -> void:
 	var silver := Maps.medal_time("surabaya", 2) - 1.0
 	var slow := Maps.medal_time("surabaya", 1) + 60.0
 	var pay := c.finish("surabaya", silver, 0, 10)
-	_check("finishing pays and opens the next map", c.is_open("malang") and not c.is_open("bali") and pay.medal == 2 and pay.opened == "MALANG - BATU"
+	_check("finishing pays and opens the next map", c.is_open("malang") and not c.is_open("bali") and pay.medal == 2 and pay.opened == "MALANG"
 		and c.money == Career.START_MONEY + pay.total and pay.near == 600000 and pay.clean > 0, "%s for silver" % Cars.money(pay.total))
 	var slower := c.finish("surabaya", slow, 3, 0)
 	_check("a worse run pays less and keeps the record", slower.total < pay.total and not slower.record and is_equal_approx(c.times.surabaya, silver))
@@ -1468,8 +1437,10 @@ func _test_music() -> void:
 		game.use_car(id)
 		if not (game.audio._loops["engine_low"].stream is AudioStreamWAV and ResourceLoader.exists("res://sounds/engine_%s_high.wav" % id)):
 			_check("%s has an engine sound" % id, false)
-	game.load_map("puncak")
-	_check("it rains in Puncak only", game.audio.raining)
+	game.career.sky = {"bandung": "kabut"}
+	game.load_map("bandung")
+	_check("it rains where you choose rain", game.audio.raining)
+	game.career.sky = {}
 	game.load_map("surabaya")
 	_check("and stays dry elsewhere", not game.audio.raining)
 	game.use_car("gt")

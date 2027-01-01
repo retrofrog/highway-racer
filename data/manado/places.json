@@ -1,478 +1,110 @@
 [
 {
-"at": 3018.4,
-"side": 1,
-"text": "SPN KAROMBASAN"
-},
-{
-"at": 3159.1,
+"at": 1015.0,
 "side": -1,
-"text": "BALAI KERAJAAN"
-},
-{
-"at": 584.8,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 5827.0,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 9474.0,
-"side": 1,
-"text": "SPBU"
-},
-{
-"at": 2152.5,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 174.7,
-"side": 1,
-"text": "KLINIK"
-},
-{
-"at": 5781.7,
-"side": -1,
-"text": "SWALAYAN"
-},
-{
-"at": 2341.6,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 5281.7,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 6185.6,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 6379.5,
-"side": 1,
-"text": "TOKO BANGUNAN"
-},
-{
-"at": 4644.8,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 2343.7,
-"side": 1,
-"text": "SWALAYAN"
-},
-{
-"at": 6251.0,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 2572.1,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 6053.9,
-"side": -1,
-"text": "TOKO BANGUNAN"
-},
-{
-"at": 4532.3,
-"side": -1,
-"text": "SEKOLAH TINGGI AGAMA"
-},
-{
-"at": 67.4,
-"side": 1,
-"text": "SEKOLAH TINGGI AGAMA"
-},
-{
-"at": 2424.5,
-"side": -1,
-"text": "RESTO"
-},
-{
-"at": 2492.0,
-"side": 1,
-"text": "KOPI"
-},
-{
-"at": 2520.9,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 2382.9,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 4591.6,
-"side": -1,
-"text": "DEALER MOBIL"
-},
-{
-"at": 270.9,
-"side": 1,
-"text": "ATM"
-},
-{
-"at": 5425.0,
-"side": -1,
-"text": "TK CITRA KASIH"
-},
-{
-"at": 5063.0,
-"side": -1,
-"text": "SEKOLAH CITRA KASIH"
-},
-{
-"at": 5030.6,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 5497.1,
-"side": 1,
-"text": "GEREJA GMIM YESUS"
-},
-{
-"at": 5001.1,
-"side": 1,
-"text": "DEALER MOBIL"
-},
-{
-"at": 4247.5,
-"side": 1,
-"text": "GPDI WINANGUN"
-},
-{
-"at": 4123.2,
-"side": 1,
-"text": "SPBU"
-},
-{
-"at": 1785.6,
-"side": -1,
-"text": "GEREJA"
-},
-{
-"at": 2047.1,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2076.5,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 5611.8,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 1997.3,
-"side": 1,
-"text": "POS POLISI PATUNG DR. SAM"
-},
-{
-"at": 1844.1,
-"side": 1,
-"text": "SWALAYAN"
-},
-{
-"at": 2065.4,
-"side": -1,
-"text": "MASJID AL IKHLAS ASGAB"
-},
-{
-"at": 2849.1,
-"side": 1,
-"text": "INSTALASI HYPERBARIC"
-},
-{
-"at": 2808.3,
-"side": 1,
-"text": "RUMAH SAKIT BHAYANGKARA"
-},
-{
-"at": 4503.1,
-"side": 1,
-"text": "GMAHK WINANGUN"
-},
-{
-"at": 1516.0,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 1971.1,
-"side": 1,
-"text": "TOKO BANGUNAN"
-},
-{
-"at": 1488.4,
-"side": 1,
-"text": "SMP"
-},
-{
-"at": 1450.0,
-"side": 1,
-"text": "GEREJA"
-},
-{
-"at": 2219.5,
-"side": 1,
-"text": "SEKOLAH DIAN HARAPAN"
-},
-{
-"at": 1361.7,
-"side": -1,
-"text": "SD"
-},
-{
-"at": 889.5,
-"side": -1,
-"text": "BANK"
-},
-{
-"at": 1269.3,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 1082.8,
-"side": 1,
-"text": "GRAHA FILADELFIA"
-},
-{
-"at": 1133.7,
-"side": 1,
-"text": "GEREJA BAPTIS IMAN"
-},
-{
-"at": 1240.0,
-"side": 1,
-"text": "GSJA ANUGRAH"
-},
-{
-"at": 909.3,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 1133.2,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 1609.3,
-"side": -1,
-"text": "SWALAYAN"
-},
-{
-"at": 1665.2,
-"side": -1,
-"text": "SMA"
-},
-{
-"at": 1462.5,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 1567.9,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 6256.4,
-"side": -1,
-"text": "DEALER MOBIL"
-},
-{
-"at": 10452.4,
-"side": -1,
-"text": "SDN 115 MANADO"
-},
-{
-"at": 10248.9,
-"side": -1,
-"text": "GPDI BETHANI"
-},
-{
-"at": 2624.0,
-"side": 1,
-"text": "SMP/ SMA SYALOOM"
-},
-{
-"at": 3192.2,
-"side": -1,
-"text": "GEREJA PANTEKOSTA"
-},
-{
-"at": 2658.5,
-"side": -1,
-"text": "TOKO BANGUNAN"
-},
-{
-"at": 2460.8,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 2703.1,
-"side": -1,
-"text": "GEREJA ADVENT KAROMBASA"
-},
-{
-"at": 782.6,
-"side": 1,
-"text": "GEREJA"
-},
-{
-"at": 1341.6,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 548.8,
-"side": 1,
-"text": "GEREJA GMIM ABRAHAM SARIO"
-},
-{
-"at": 140.0,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 283.6,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 586.1,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 386.5,
-"side": 1,
-"text": "GEREJA GMIM EKKLESIA"
-},
-{
-"at": 443.7,
-"side": 1,
-"text": "GEREJA GGP GLORIA PATRI"
-},
-{
-"at": 2765.3,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 3167.6,
-"side": 1,
-"text": "POLSEK URBAN WANEA"
-},
-{
-"at": 3894.9,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 3462.6,
-"side": 1,
-"text": "GEREJA HATI KUDUS YESUS,"
-},
-{
-"at": 754.5,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 4132.8,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 10391.0,
-"side": -1,
-"text": "SDN 115 MANADO"
-},
-{
-"at": 1197.7,
-"side": 1,
-"text": "KGPM TESALOMIKA"
-},
-{
-"at": 725.9,
-"side": 1,
-"text": "SMK PELAYARAN TPURNA BAKTI"
-},
-{
-"at": 4937.4,
-"side": 1,
-"text": "DEALER MOBIL"
-},
-{
-"at": 4809.9,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 984.5,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2949.8,
-"side": -1,
-"text": "KOPI"
-},
-{
-"at": 470.9,
-"side": -1,
-"text": "Jl. Katamso",
+"text": "KM 1",
 "street": true
 },
 {
-"at": 10098.8,
+"at": 2015.0,
 "side": -1,
-"text": "Jl. Daan Mogot",
+"text": "KM 2",
 "street": true
 },
 {
-"at": 3349.6,
+"at": 3015.0,
 "side": -1,
-"text": "Jl. Baru",
+"text": "KM 3",
 "street": true
 },
 {
-"at": 7333.0,
+"at": 4015.0,
 "side": -1,
-"text": "Jl. 14 Pebruari",
+"text": "KM 4",
 "street": true
 },
 {
-"at": 1890.6,
+"at": 5015.0,
 "side": -1,
-"text": "Arnold Mononutu",
+"text": "KM 5",
 "street": true
 },
 {
-"at": 7119.3,
+"at": 6015.0,
 "side": -1,
-"text": "Jl. Mangga 3",
+"text": "KM 6",
+"street": true
+},
+{
+"at": 7015.0,
+"side": -1,
+"text": "KM 7",
+"street": true
+},
+{
+"at": 8015.0,
+"side": -1,
+"text": "KM 8",
+"street": true
+},
+{
+"at": 9015.0,
+"side": -1,
+"text": "KM 9",
+"street": true
+},
+{
+"at": 10015.0,
+"side": -1,
+"text": "KM 10",
+"street": true
+},
+{
+"at": 11015.0,
+"side": -1,
+"text": "KM 11",
+"street": true
+},
+{
+"at": 12015.0,
+"side": -1,
+"text": "KM 12",
+"street": true
+},
+{
+"at": 13015.0,
+"side": -1,
+"text": "KM 13",
+"street": true
+},
+{
+"at": 14015.0,
+"side": -1,
+"text": "KM 14",
+"street": true
+},
+{
+"at": 15015.0,
+"side": -1,
+"text": "KM 15",
+"street": true
+},
+{
+"at": 16015.0,
+"side": -1,
+"text": "KM 16",
+"street": true
+},
+{
+"at": 17015.0,
+"side": -1,
+"text": "KM 17",
+"street": true
+},
+{
+"at": 18015.0,
+"side": -1,
+"text": "KM 18",
 "street": true
 }
 ]

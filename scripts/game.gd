@@ -686,7 +686,7 @@ func _wall_side() -> float:
 func _measure_road() -> void:
 	var lines := highway.route.lines_at(distance)
 	player.wall_left = lines[Route.Line.EDGE_LEFT]
-	player.paved_left = lines[Route.Line.LEFT]
+	player.paved_left = lines[Route.Line.EDGE_LEFT] - 1.0        # The emergency lane is asphalt, too.
 	player.paved_right = highway.route.paved_right(distance)
 	player.wall_right = highway.route.drivable_right(distance)
 

@@ -1,294 +1,110 @@
 [
 {
-"at": 9326.5,
+"at": 1015.0,
 "side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 6796.4,
-"side": -1,
-"text": "MAN 1 BATU"
-},
-{
-"at": 6561.6,
-"side": -1,
-"text": "MASJID PUTIH"
-},
-{
-"at": 9540.3,
-"side": 1,
-"text": "AT-TAQWA"
-},
-{
-"at": 9212.8,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 9022.2,
-"side": 1,
-"text": "RESTO"
-},
-{
-"at": 9369.9,
-"side": 1,
-"text": "KOPI"
-},
-{
-"at": 8740.5,
-"side": 1,
-"text": "SWALAYAN"
-},
-{
-"at": 3271.8,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 2147.2,
-"side": 1,
-"text": "BANK"
-},
-{
-"at": 4790.3,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 9384.3,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 4912.9,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 9067.3,
-"side": 1,
-"text": "RESTO"
-},
-{
-"at": 9746.7,
-"side": 1,
-"text": "KLINIK"
-},
-{
-"at": 8551.7,
-"side": 1,
-"text": "RESTO"
-},
-{
-"at": 8629.4,
-"side": -1,
-"text": "RESTO"
-},
-{
-"at": 8610.8,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 8659.3,
-"side": -1,
-"text": "RESTO"
-},
-{
-"at": 9115.3,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 8508.1,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 9300.6,
-"side": 1,
-"text": "PETIK APEL \"MAKMUR ABADI\""
-},
-{
-"at": 9129.3,
-"side": 1,
-"text": "SWALAYAN"
-},
-{
-"at": 7165.4,
-"side": 1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 10073.3,
-"side": -1,
-"text": "RESTO"
-},
-{
-"at": 935.3,
-"side": -1,
-"text": "MINIMARKET"
-},
-{
-"at": 1954.3,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 1012.1,
-"side": 1,
-"text": "MINIMARKET"
-},
-{
-"at": 4748.0,
-"side": 1,
-"text": "SPBU"
-},
-{
-"at": 6035.5,
-"side": -1,
-"text": "WARUNG MAKAN"
-},
-{
-"at": 8504.5,
-"side": 1,
-"text": "HOTEL"
-},
-{
-"at": 9697.2,
-"side": 1,
-"text": "SMP ISLAM 1 BATU"
-},
-{
-"at": 3134.5,
-"side": -1,
-"text": "HOTEL"
-},
-{
-"at": 2303.6,
-"side": -1,
-"text": "MASJID AL FATTAH"
-},
-{
-"at": 2196.8,
-"side": 1,
-"text": "MASJID AL HUDA"
-},
-{
-"at": 5968.3,
-"side": -1,
-"text": "KLINIK"
-},
-{
-"at": 5864.7,
-"side": -1,
-"text": "SMP NEGERI 3 BATU"
-},
-{
-"at": 2144.0,
-"side": -1,
-"text": "SPBU"
-},
-{
-"at": 1006.2,
-"side": -1,
-"text": "Jl. Wijaya Kusuma",
+"text": "KM 1",
 "street": true
 },
 {
-"at": 9482.4,
+"at": 2015.0,
 "side": -1,
-"text": "Jl. Dipoenegoro III",
+"text": "KM 2",
 "street": true
 },
 {
-"at": 8076.4,
+"at": 3015.0,
 "side": -1,
-"text": "Jl. Imam Bonjol Atas",
+"text": "KM 3",
 "street": true
 },
 {
-"at": 9569.9,
+"at": 4015.0,
 "side": -1,
-"text": "Jl. Arjuno",
+"text": "KM 4",
 "street": true
 },
 {
-"at": 9163.7,
+"at": 5015.0,
 "side": -1,
-"text": "Jl. Diran",
+"text": "KM 5",
 "street": true
 },
 {
-"at": 7177.9,
+"at": 6015.0,
 "side": -1,
-"text": "Jl. Dewi Sartika II",
+"text": "KM 6",
 "street": true
 },
 {
-"at": 9733.2,
+"at": 7015.0,
 "side": -1,
-"text": "Jl. KH. Agus Salim",
+"text": "KM 7",
 "street": true
 },
 {
-"at": 9997.9,
+"at": 8015.0,
 "side": -1,
-"text": "Jl. Sudiro",
+"text": "KM 8",
 "street": true
 },
 {
-"at": 8134.1,
+"at": 9015.0,
 "side": -1,
-"text": "Jl. Sultan Agung",
+"text": "KM 9",
 "street": true
 },
 {
-"at": 1100.9,
+"at": 10015.0,
 "side": -1,
-"text": "Jl. Yudhistira",
+"text": "KM 10",
 "street": true
 },
 {
-"at": 1361.9,
+"at": 11015.0,
 "side": -1,
-"text": "Gg. Artero",
+"text": "KM 11",
 "street": true
 },
 {
-"at": 3713.4,
+"at": 12015.0,
 "side": -1,
-"text": "Jl. Mojowangi",
+"text": "KM 12",
 "street": true
 },
 {
-"at": 7249.7,
+"at": 13015.0,
 "side": -1,
-"text": "Jl. Dewi Sartika IV",
+"text": "KM 13",
 "street": true
 },
 {
-"at": 94.0,
+"at": 14015.0,
 "side": -1,
-"text": "Jl. Langsep",
+"text": "KM 14",
 "street": true
 },
 {
-"at": 7666.2,
+"at": 15015.0,
 "side": -1,
-"text": "Jl. Dewi Sartika Gg. V",
+"text": "KM 15",
 "street": true
 },
 {
-"at": 2457.6,
+"at": 16015.0,
 "side": -1,
-"text": "Jl. Diponegoro",
+"text": "KM 16",
 "street": true
 },
 {
-"at": 7824.5,
+"at": 17015.0,
 "side": -1,
-"text": "Jl. Raya Oro-Oro Ombo",
+"text": "KM 17",
+"street": true
+},
+{
+"at": 18015.0,
+"side": -1,
+"text": "KM 18",
 "street": true
 }
 ]

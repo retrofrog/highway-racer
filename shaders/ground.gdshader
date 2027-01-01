@@ -7,6 +7,9 @@ uniform sampler2D grass_tex : source_color, repeat_enable, filter_linear_mipmap_
 uniform vec2 origin;
 uniform float heading;
 
+uniform float water = 0.0;          // 1: the sea, seen from a long bridge.
+uniform sampler2D waves : repeat_enable, filter_linear_mipmap_anisotropic;
+
 varying vec2 place;
 
 void vertex() {
@@ -21,7 +24,7 @@ void vertex() {
 		weight += w;
 		nearest = min(nearest, d);
 	}
-	VERTEX.y = sum / weight - 1.2 - 5.0 * smoothstep(140.0, 0.0, sqrt(nearest));
+	VERTEX.y = sum / weight - 1.2 - 5.0 * max(water, smoothstep(140.0, 0.0, sqrt(nearest)));
 	float c = cos(heading);
 	float s = sin(heading);
 	place = vec2(c * VERTEX.x + s * VERTEX.z, -s * VERTEX.x + c * VERTEX.z) + origin;
@@ -31,4 +34,11 @@ void fragment() {
 	ALBEDO = texture(grass_tex, place / 8.0).rgb;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
+	if (water > 0.5) {
+		float a = texture(waves, place / 31.0 + TIME * vec2(0.010, 0.006)).r;
+		float b = texture(waves, place / 13.0 - TIME * vec2(0.008, 0.013)).r;
+		ALBEDO = mix(vec3(0.010, 0.085, 0.13), vec3(0.03, 0.20, 0.24), a * b * 1.6);
+		ROUGHNESS = 0.16 + 0.25 * b;
+		SPECULAR = 0.55;
+	}
 }

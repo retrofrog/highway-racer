@@ -12,7 +12,7 @@ const AHEAD := 520.0
 const BEHIND := 130.0
 const MOST := 80                 # Vehicles at once.
 const WALL := 17.0               # Metres before and behind a vehicle that count as beside it.
-const FLOW := 20.0               # m/s, 72 km/h. New traffic comes in at about this speed.
+const FLOW := 24.0               # m/s, 86 km/h. New traffic comes in at about this speed.
 const SIGNAL_TIME := 1.0
 const MIRRORED := [&"road_position", &"speed", &"lane", &"from_lane", &"next_lane", &"offset", &"sideways", &"wrecked", &"shove", &"limp", &"parked", &"knocked", &"fall", &"slide"]
 const TOUCHED := [&"speed", &"wrecked", &"shove", &"limp", &"next_lane", &"knocked", &"slide"]
@@ -29,7 +29,7 @@ var _racer_timer := 12.0          # Until somebody comes racing up from behind.
 var route: Route                 # The road, because hills slow heavy vehicles down.
 var level := 1.0                  # Set per map (data/maps.json, "traffic"). Higher is busier.
 ## Who is on the road, in parts of a thousand.
-const KINDS := {"mpv": 190, "sedan": 110, "hatch": 130, "suv": 150, "angkot": 70, "van": 60, "boxvan": 50, "pickup": 60, "dcab": 60, "truck": 50, "dumptruck": 25, "tanker": 20, "taxi": 25}
+const KINDS := {"mpv": 200, "sedan": 130, "hatch": 120, "suv": 170, "van": 70, "boxvan": 50, "pickup": 40, "dcab": 60, "truck": 75, "dumptruck": 35, "tanker": 30, "taxi": 20}
 const FAST_KINDS := ["sport", "gt", "hachi", "hyper", "sedan", "hatch"]      # Those in a great hurry drive these.
 const HEAVY := ["truck", "dumptruck", "tanker", "boxvan", "angkot", "pickup"]
 ## Pulling away and comfortable braking in m/s2, distance kept in seconds.
@@ -344,11 +344,11 @@ func _likes(lane: int, at: float) -> Vector2:
 	var count := route.lanes_at(at)
 	if count == 1:
 		return Vector2(10.0, 18.0) if route.kind_at(at) == Route.Kind.TWO_WAY else Vector2(12.0, 20.0)
-	return Vector2(14.0, 22.0).lerp(Vector2(29.0, 43.0), float(lane) / (count - 1))
+	return Vector2(17.0, 24.0).lerp(Vector2(30.0, 44.0), float(lane) / (count - 1))
 
 
 func _park_x(vehicle: TrafficVehicle) -> float:
-	return route.line_at(Route.Line.LEFT, vehicle.road_position) + 0.30 - vehicle.half_width()
+	return route.line_at(Route.Line.LEFT, vehicle.road_position) - 0.35 - vehicle.half_width()
 
 
 func _try_spawn(at: float, distance: float, kind := "", lane := -1) -> void:
@@ -365,7 +365,7 @@ func _try_spawn(at: float, distance: float, kind := "", lane := -1) -> void:
 	var vehicle := TrafficVehicle.new()
 	vehicle.rng.seed = own_seed
 	var count := route.lanes_at(at)
-	var standing := not asked and mood < 0.13 and not route.has(Route.BRIDGE, at)
+	var standing := not asked and mood < 0.03 and route.lift_at(at) < 1.0 and not route.has(Route.BRIDGE, at)          # Broken down on the emergency lane.
 	if standing:
 		lane = 0
 	elif lane < 0:
@@ -392,7 +392,7 @@ func _try_spawn(at: float, distance: float, kind := "", lane := -1) -> void:
 	vehicle.from_lane = lane
 	vehicle.road_position = at
 	var likes := _likes(lane, at)
-	vehicle.cruise_speed = lerpf(likes.x, likes.y, clampf((mood - 0.13) / 0.82, 0.0, 1.0))
+	vehicle.cruise_speed = lerpf(likes.x, likes.y, clampf((mood - 0.03) / 0.92, 0.0, 1.0))
 	vehicle.speed = 0.0 if standing else minf(vehicle.cruise_speed * 0.92, route.corner_speed(at))
 	var x := vehicle.target_x()
 	if standing:

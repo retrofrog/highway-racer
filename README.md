@@ -1,6 +1,6 @@
 # Highway Racer (working title)
 
-Race real Indonesian routes, widened for racing, at up to 480 km/h, from the driver's seat, past the real buildings along them.
+Race the real toll roads of Indonesia at up to 480 km/h, from the driver's seat.
 Made with Godot 4.8 and Blender 5.3.
 
 - **Time attack:** drive every map against the ghost of your own fastest run with the same car. Every car has its own ghost, so it is always a fair race. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are times that suit each road.
@@ -9,18 +9,16 @@ Made with Godot 4.8 and Blender 5.3.
 - **Time and weather:** T on the map screen changes any map to morning, sunrise, midday, late afternoon, sunset, night, rain or a stormy night.
 - **Replay:** after a finish, watch the drive again from beside the road, with the traffic that was there. C changes the camera.
 - **Two players:** split screen, left and right, for two gamepads or keyboard and one gamepad. Both drive in the same traffic. All cars and maps are free there, without upgrades, and nothing counts for your own progress. One race, best of 3 or best of 5, and optional extra nitro for whoever is far behind.
-- **Real roads:** every route follows OpenStreetMap, within about 2 m on average: every bend, one-way streets, shared roads, medians, bridges and side streets, on the real height of the land. Only the width is made for racing: at least three wide lanes each way, and up to five where the real road has them. Buildings stand on their real footprints and landmarks at their real places.
-- **Oncoming traffic:** where the map has no median there is none here either. Overtaking on a shared road means using the other side, so look far ahead.
-- **Hills:** only those that are there, including flyovers. Climbing costs speed, a crest makes the car light and a dip presses it down.
-- **Streets with character:** penjor and shrines in Bali, Malioboro lamps and becak in Yogyakarta, lanterns in Semarang, ondel-ondel in Jakarta, tea and fruit stalls in Puncak, and more.
-- **Landmarks:** one on every map, at its real size and place: Tugu Pahlawan, the ferris wheel of Batu, Lawang Sewu, Garuda Wisnu Kencana, the Prambanan temples, the Suramadu bridge, the Christ Blessing statue of Manado, Monas and the Atta'awun mosque.
-- **Maps:** nine (Surabaya, Malang, Semarang, Bali, Yogyakarta, Suramadu, Manado, Jakarta and Puncak) of 10 to 15 km, about four to six minutes each. Finish one to open the next.
+- **Real toll roads:** every route follows OpenStreetMap, within about half a metre on average: every bend, interchange, viaduct, overpass and toll gate, on the real height of the land. There are at least three wide lanes each way and an emergency lane you can drive on. Mountains stand on the horizon in their real direction and at their real size.
+- **Hills:** only those that are there. Climbing costs speed, a crest makes the car light and a dip presses it down.
+- **Landmarks:** one on every map, at its real place: the Al-Akbar mosque beside the toll road of Surabaya, the Dirgantara statue at Pancoran, the Phinisi tower of Makassar, the Al-Jabbar mosque of Bandung, the Bali Mandara sea bridge, and the mountains Arjuno, Ungaran, Merapi and Klabat.
+- **Maps:** nine toll roads: Surabaya (Sidoarjo to Perak), Malang, Semarang, Bali (Bali Mandara), Yogyakarta (from Klaten), Makassar (with the elevated A. P. Pettarani), Manado, Jakarta (the inner ring from Cawang to Pluit) and Bandung (Padaleunyi). Most are 13 to 19 km, about five to seven minutes; the bridge of Bali is a sprint of 7 km. Finish one to open the next.
 - **Garage:** seven cars that drive differently, and upgrades for engine, tyres, nitro and brakes.
 - **Endless:** three lives on any open map; pays per kilometre.
 
-You steer the car itself: with the wheel straight it goes straight on, whatever the road does. The strip of earth beside country roads can be driven, but it is slippery and slower.
-**Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. Minibuses pull over, vehicles stand at the roadside. There is nearly always a way through somewhere, but nobody holds it open for you, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Some crawl along at 30 km/h, and now and then somebody comes racing past at 200. There are seventeen kinds of vehicles, from hatchbacks and taxis to dump trucks and tankers. Long bends can be held at high speed, but street corners and hairpins need real braking.
-A hard crash does not end a drive: the two cars share their momentum, so a truck stops you more than a car and a head-on crash stops you most. You lose speed and engine power for a moment, snake a little, and drive on. In endless mode you have three lives.
+You steer the car itself: with the wheel straight it goes straight on, whatever the road does. The emergency lane is free to use, but lorries break down there.
+**Traffic behaves like traffic.** Every driver has an own speed and temper: they follow, brake, signal, overtake and move over. There is nearly always a way through somewhere, but nobody holds it open for you, so look ahead, brake, wait for a gap, or use the horn: most drivers then make room. Lorries grind uphill at 60 km/h, and now and then somebody comes racing past at 200. There are sixteen kinds of vehicles, from hatchbacks and taxis to dump trucks and tankers. Long bends can be held at high speed, but the ramps of an interchange need real braking.
+A hard crash does not end a drive: the two cars share their momentum, so a truck stops you more than a car. You lose speed and engine power for a moment, snake a little, and drive on. In endless mode you have three lives.
 
 - **Play:** double-click `Play.cmd`
 - **Edit:** run `Play.cmd -e`, or import this folder in Godot
@@ -74,17 +72,16 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `scripts/game.gd`: flow of a run, crashes, checkpoints, results
 
 ## Adding a map
-Add an entry to `data/maps.json` with a start and end coordinate and a theme, then:
+Add an entry to `data/maps.json` with two points on a toll road, where to begin and how long, and a theme, then:
 
-    blender -b --factory-startup -P blender/fetch_map.py -- <id>     (needs internet, a few minutes)
-    blender -b --factory-startup -P blender/fetch_lanes.py -- <id>   (needs internet)
+    blender -b --factory-startup -P blender/fetch_toll.py -- <id>    (needs internet, a few minutes)
     blender -b --factory-startup -P blender/fetch_height.py -- <id>  (needs internet)
     blender -b --factory-startup -P blender/city.py -- <id>
 
-It also needs a gold time in seconds (`gold`), a song (a function in `blender/music.py` and its name in `SONGS` in `scripts/music.gd`), things along the street and trees (`street` and `trees` in `data/maps.json`, models in `blender/local.py`), a landmark in `blender/landmarks.py` and a picture (`tests/make_map_pictures.gd`).
+It also needs a gold time in seconds (`gold`), a song (a function in `blender/music.py` and its name in `SONGS` in `scripts/music.gd`), mountains (`peaks`: name, place, height, radius) or a landmark in `blender/landmarks.py`, and a picture (`tests/make_map_pictures.gd`). `blender/check_city.py` tells whether a building stands on the road.
 
-Real: the shape and length of the route, one-way streets and medians, heights, flyovers, building footprints, number of floors where the map knows it, streets, rivers, place names and where landmarks stand.
-Not real: every road has at least three lanes of 3.6 m each way (`LANES` and `LANE` in `blender/route.py`), so buildings closer than that are moved back; a street corner has a radius of at least 13 m to the left and 21 m to the right; there are no traffic lights and no crossing traffic; the landmarks of Puncak, Malang and Manado stand a little further from the road, because their models are wider than the space there; most building heights, all colours and roofs are guessed; what stands along the pavement is typical for the city, not surveyed.
+Real: the shape and length of the route, interchanges, medians, viaducts, overpasses, toll gates, heights, building footprints, number of floors where the map knows it, rivers, names of exits, landmarks and mountains.
+Not real: every road has at least three lanes of 3.6 m each way (`LANES` and `LANE` in `blender/route.py`); nobody stops at the toll gates; most building heights, all colours and roofs and the walls against noise are guessed; kilometre signs count from the start of the map.
 
 ## Rebuilding the art
     blender -b --factory-startup -P blender/far_cars.py          (after cars.py: the light versions for far away)
@@ -96,7 +93,7 @@ Not real: every road has at least three lanes of 3.6 m each way (`LANES` and `LA
     blender -b --factory-startup -P blender/textures.py
     blender -b --factory-startup -P blender/town_textures.py
     blender -b --factory-startup -P blender/sounds.py
-    blender -b --factory-startup -P blender/music.py -- menu surabaya malang semarang bali yogyakarta suramadu manado jakarta puncak
+    blender -b --factory-startup -P blender/music.py -- menu surabaya malang semarang bali yogyakarta makassar manado jakarta bandung
 
 Each run also saves editable copies in `blender/files/`, and overwrites them, so save hand edits under another name.
 

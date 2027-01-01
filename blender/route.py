@@ -1,6 +1,5 @@
 """Turns a real driving route into game road: its exact line, its lanes, its width and its heights. Used by city.py; settings per map are in data/maps.json.
-Source: blender/osm/<map>_route.json, an OSRM route over OpenStreetMap data (ODbL, (c) OpenStreetMap contributors).
-What the road is like comes from blender/osm/<map>_lanes.json (fetch_lanes.py).
+Source: blender/osm/<map>_route.json, _lanes.json and _city.json from fetch_toll.py (OpenStreetMap data, ODbL).
 Output: data/<map>/route.json. Bends: sharpness every 10 m in degrees per 10 m, positive = right. Lines: see below."""
 import collections, json, math, os, sys
 import numpy as np
@@ -14,12 +13,6 @@ TIGHTEST_RIGHT = 21.0                     # To the right the oncoming lanes lie 
 
 route = json.load(open(os.path.join(ROOT, 'blender', 'osm', MAP + '_route.json'), encoding='utf8'))['routes'][0]
 lonlat = np.array(route['geometry']['coordinates'])
-if INFO.get("cut"):                             # Start this many metres further along, so a run takes five to six minutes.
-    gone = np.r_[0, np.cumsum(np.hypot(np.diff(lonlat[:, 0])*111320*math.cos(math.radians(lonlat[0, 1])), np.diff(lonlat[:, 1])*110574))]
-    lonlat = lonlat[int(np.searchsorted(gone, INFO["cut"])):]
-if INFO.get("take"):                            # And stop after this many.
-    gone = np.r_[0, np.cumsum(np.hypot(np.diff(lonlat[:, 0])*111320*math.cos(math.radians(lonlat[0, 1])), np.diff(lonlat[:, 1])*110574))]
-    lonlat = lonlat[:int(np.searchsorted(gone, INFO["take"])) + 1]
 lat0, lon0 = lonlat[0, 1], lonlat[0, 0]
 to_m = lambda lat, lon: np.array([(lon - lon0)*111320*math.cos(math.radians(lat0)), (lat - lat0)*110574])
 xy = np.array([to_m(b, a) for a, b in lonlat])
@@ -43,9 +36,19 @@ g = np.arange(n + 1)*CHUNK; q = np.c_[np.interp(g, sd, p[:, 0]), np.interp(g, sd
 gone = np.arange(0, n*CHUNK + 1, 1.0); line = np.c_[np.interp(gone, sd, p[:, 0]), np.interp(gone, sd, p[:, 1])]
 way = np.degrees(np.unwrap(np.arctan2(*np.gradient(line, axis=0).T))); way = smooth(way, 2.5); start = float(way[0])      # Compass bearing at every metre.
 # Sharpness at every 10 m, changing evenly in between, so that the road turns in each piece just as far as the real one.
-m = n*4; T10 = np.diff(way[::10]); A = np.zeros((m, m + 1)); A[np.arange(m), np.arange(m)] = .5; A[np.arange(m), np.arange(m) + 1] = .5
-soft = np.zeros((m - 1, m + 1)); i_ = np.arange(m - 1); soft[i_, i_], soft[i_, i_ + 1], soft[i_, i_ + 2] = .05, -.10, .05
-bend_at = np.linalg.solve(A.T@A + soft.T@soft + 1e-6*np.eye(m + 1), A.T@T10); most = math.degrees(NODE/TIGHTEST); most_r = math.degrees(NODE/TIGHTEST_RIGHT); 
+m = n*4; T10 = np.diff(way[::10]); D0, D1, D2, want = np.full(m + 1, 1e-6), np.zeros(m + 1), np.zeros(m + 1), np.zeros(m + 1)
+for row, size in (((.5, .5), m), ((.05, -.10, .05), m - 1)):        # Least squares; only neighbours matter, so three diagonals hold it all.
+    for a_, x_ in enumerate(row):
+        D0[a_:a_ + size] += x_*x_
+        for b_ in range(a_ + 1, len(row)): (D1 if b_ - a_ == 1 else D2)[a_:a_ + size] += x_*row[b_]
+want[:m] += .5*T10; want[1:] += .5*T10; L1, L2, bend_at = np.zeros(m + 1), np.zeros(m + 1), np.zeros(m + 1)
+for i in range(m + 1):
+    if i > 1: L2[i] = D2[i-2]/D0[i-2]
+    if i > 0: L1[i] = (D1[i-1] - (L2[i]*L1[i-1]*D0[i-2] if i > 1 else 0))/D0[i-1]; D0[i] -= L1[i]**2*D0[i-1] + (L2[i]**2*D0[i-2] if i > 1 else 0)
+    bend_at[i] = want[i] - (L1[i]*bend_at[i-1] if i > 0 else 0) - (L2[i]*bend_at[i-2] if i > 1 else 0)
+bend_at /= D0
+for i in range(m - 1, -1, -1): bend_at[i] -= L1[i+1]*bend_at[i+1] + (L2[i+2]*bend_at[i+2] if i < m - 1 else 0)
+most = math.degrees(NODE/TIGHTEST); most_r = math.degrees(NODE/TIGHTEST_RIGHT); 
 # A street corner is sharper than any car can turn: it takes a few metres more, but turns just as far in the end.
 for _ in range(600):
     over = bend_at - np.clip(bend_at, -most, most_r)
@@ -68,13 +71,13 @@ ways = json.load(open(os.path.join(ROOT, "blender", "osm", MAP + "_lanes.json"),
 seg = np.array([(*a, *b, i) for i, w in enumerate(ways) for pts in [[to_m(*v) for v in w["p"]]] for a, b in zip(pts, pts[1:]) if np.hypot(*(b - a)) > .2])
 A_, D_, W_ = seg[:, :2], seg[:, 2:4] - seg[:, :2], seg[:, 4].astype(int); L_ = np.hypot(*D_.T); U_ = D_/L_[:, None]; tag = [w["t"] for w in ways]
 one = np.array([t.get("oneway") in ("yes", "1", "true") or t.get("junction") == "roundabout" for t in tag]); back_ = np.array([t.get("oneway") == "-1" for t in tag])
-minor = np.array([t["highway"] in ("service", "residential", "living_street", "unclassified") for t in tag])
+motor = np.array([t["highway"] == "motorway" for t in tag])
 found = []; LANES, LANE = 3, 3.6
 for v in np.arange(5, n*CHUNK, 10.0):
     i = min(int(v), len(line) - 3); raw = np.array([np.interp(v, sd, np.interp(d, s, xy[:, 0])), np.interp(v, sd, np.interp(d, s, xy[:, 1]))]); t_ = line[i + 2] - line[i]; t_ /= np.hypot(*t_)
     e = raw - A_; along = np.clip((e*U_).sum(1), 0, L_); near = A_ + U_*along[:, None] - raw; dist = np.hypot(*near.T); same = U_@t_
     ok = (np.abs(same) > .75) & ~(one[W_] & (same < 0)); c = np.where(ok, dist, 1e9); i = int(c.argmin()); w = W_[i] if c[i] < 7 else -1
-    right = near[:, 0]*t_[1] - near[:, 1]*t_[0]; other = one[W_] & (same < -.85) & (right > 3.5) & (right < 42) & ~minor[W_]; o = np.where(other, right, 1e9); oi = int(o.argmin())
+    right = near[:, 0]*t_[1] - near[:, 1]*t_[0]; other = one[W_] & (same < -.85) & (right > 3.5) & (right < 42) & motor[W_]; o = np.where(other, right, 1e9); oi = int(o.argmin())
     found.append((w, same[i] > 0, (right[oi], W_[oi]) if other.any() else None))
 
 
@@ -126,45 +129,25 @@ town = np.array([town[max(0, c - 1):c + 2].sum() >= 4 for c in range(n)])
 # oncoming lanes from and to, outer edge on the right. Outside the outer edges stand kerbs, rails or walls.
 across = []
 for c, (kind, nf, nb, wide, gap, bridge, tunnel) in enumerate(rows):
-    side = .8 if bridge or tunnel else 1.4 if town[c] else 2.4
+    side = 1.8 if bridge or tunnel else 3.0           # The emergency lane.
     # Our side always lies on the line of the map, so it never jumps sideways where a median begins or ends.
     if kind == 1: L, R_ = -nf*wide/2, nf*wide/2; Lo, Ro = R_, R_ + nb*wide
     else:
         L, R_ = -nf*wide/2, nf*wide/2; Lo = Ro = R_
-        if kind == 2: Lo = R_ + max(.6, min(30, gap - nf*wide/2 - nb*wide/2)); Ro = Lo + nb*wide
+        if kind == 2: Lo = R_ + max(1.8, min(24, gap - nf*wide/2 - nb*wide/2)); Ro = Lo + nb*wide
     across.append([L - side, L, R_, Lo, Ro, Ro + side])
 across = np.array(across); at_line = np.r_[across[:1], (across[:-1] + across[1:])/2]           # At the start of each piece; they change evenly.
 c_ = collections.Counter((["one way", "two-way", "divided"][r[0]], r[1], r[2]) for r in rows); print("ROUTE lanes (ours, oncoming):", ", ".join("%s %d+%d: %.1f km" % (*k_, v*.04) for k_, v in c_.most_common(8)), "| lanes guessed for %d%%" % (100*guess/len(found)))
 print("ROUTE width %.1f to %.1f m, bridges %.1f km, town %d%%" % ((across[:, 4] - across[:, 1]).min(), (across[:, 2] - across[:, 1] + across[:, 4] - across[:, 3]).max(), sum(r[5] for r in rows)*.04, 100*town.mean()))
-# Where side streets come in: no kerb and no fence there. One opening on each side per 40 m, as [metres into it, half width].
-openings = [[0, 0, 0, 0] for _ in range(n)]
-SIDE = {"service": 4, "living_street": 4, "residential": 5.5, "unclassified": 6, "tertiary": 7, "secondary": 9, "primary": 11, "trunk": 12}
-for r in osm["roads"]:
-    if r["k"] not in SIDE or r["b"]: continue
-    v = np.array([to_m(*a) for a in r["p"]])
-    for end_, inner in ((v[0], v[1]), (v[-1], v[-2])):
-        e = np.hypot(*(line - end_).T); i = int(e.argmin()); c = min(i//40, n - 1)
-        if e[i] > max(-across[c][0], across[c][5]) + 4 or not 3 < i < len(line) - 3: continue
-        t_ = line[i + 2] - line[i - 2]; t_ /= np.hypot(*t_); far = inner - line[i]; x_ = far[0]*t_[1] - far[1]*t_[0]; straight = abs(far@t_)/max(.1, np.hypot(*far))
-        if abs(x_) < 3 or straight > .93: continue
-        k_ = 0 if x_ < 0 else 2
-        if SIDE[r["k"]]/2 + 1.2 > openings[c][k_ + 1]: openings[c][k_:k_ + 2] = [round(i - c*40.0, 1), SIDE[r["k"]]/2 + 1.2]
-print("ROUTE openings for side streets:", sum(o[1] > 0 for o in openings), "left,", sum(o[3] > 0 for o in openings), "right")
+openings = [[0, 0, 0, 0] for _ in range(n)]                    # Nothing joins a toll road at a right angle.
 # Checkpoints: real places, put where the route passes them.
-CHOSEN = {"surabaya": [("TUNJUNGAN", (-7.2585, 112.7385)), ("KEDUNGDORO", (-7.2655, 112.7320)), ("DIPONEGORO", (-7.2850, 112.7315)), ("WONOKROMO", (-7.3010, 112.7385)), ("ROYAL PLAZA", (-7.3093, 112.7348)), ("JEMURSARI", (-7.3302, 112.7325))]}
-CHECKPOINTS = [(0, INFO["from"])]
-if MAP in CHOSEN:
-    for name, ll in CHOSEN[MAP]:
-        CHECKPOINTS.append((int(np.hypot(*(q - to_m(*ll)).T).argmin())*CHUNK, name))
-else:
-    # Every 2.3 km or so, named after the nearest village, or else the nearest street.
-    marks = [(name, to_m(la, lo), 0) for name, la, lo in osm.get("villages", [])]
-    marks += [(r["n"].replace("Jalan ", ""), to_m(*r["p"][len(r["p"])//2]), 500) for r in osm["roads"] if r["n"] and not r["n"].startswith("Gang") and r["k"] in ("primary", "secondary", "tertiary", "trunk")]
-    parts = max(3, round(n*CHUNK/2300)); taken = {INFO["from"], INFO["to"]}
-    for i in range(1, parts):
-        at = round(n*i/parts); fits = sorted((np.hypot(*(xy_ - q[at])) + extra, name) for name, xy_, extra in marks if name.upper() not in taken and len(name) < 17)
-        name = fits[0][1].upper() if fits and fits[0][0] < 1900 else "KM %d" % round(at*CHUNK/1000)
-        taken.add(name); CHECKPOINTS.append((at*CHUNK, name))
+CHECKPOINTS = [(0, INFO["from"])]; taken = {INFO["from"], INFO["to"]}; parts = max(3, round(n*CHUNK/3000))
+plain = lambda text: text.replace("Simpang Susun ", "").replace("Gerbang Tol ", "").replace("Exit ", "").replace("KM", "").strip()
+marks = [(plain(name), to_m(la, lo), 0) for name, la, lo in osm["exits"] if "Istirahat" not in name] + [(name, to_m(la, lo), 500) for name, la, lo in osm["villages"]]
+for i in range(1, parts):                      # Every 3 km or so, named after the nearest exit, or else the nearest village.
+    at = round(n*i/parts); fits = sorted((np.hypot(*(xy_ - q[at])) + extra, name) for name, xy_, extra in marks if name.upper() not in taken and 2 < len(name) < 17)
+    name = fits[0][1].upper() if fits and fits[0][0] < 2400 else "KM %d" % round(at*CHUNK/1000)
+    taken.add(name); CHECKPOINTS.append((at*CHUNK, name))
 CHECKPOINTS.append((n*CHUNK - 40, INFO["to"]))
 print("ROUTE checkpoints", CHECKPOINTS)
 # A long bridge over the sea, if this route has one.
@@ -174,7 +157,7 @@ if INFO.get("bridge"):
     near = [int(np.hypot(*(q - a).T).argmin()) for a in pts if np.hypot(*(q - a).T).min() < 60]
     sea = [min(near)*CHUNK, max(near)*CHUNK]; print("ROUTE bridge", sea)
 # ---- Up and down: the real height of the ground, and the flyovers and bridges that are really there.
-STEEPEST, CREST = .12, .042                   # Slope, and how much it may change in 40 m (a radius of 950 m).
+STEEPEST, CREST = .07, .024                   # Slope, and how much it may change in 40 m (a radius of 950 m).
 along = np.arange(n*8 + 1)*5.0
 high = np.zeros(len(along)); path = os.path.join(ROOT, "blender", "osm", MAP + "_height.json")
 if os.path.exists(path):
@@ -184,14 +167,29 @@ if os.path.exists(path):
 if sea[1] > sea[0]:                          # Over water the grid holds nonsense; the bridge gets its own shape below.
     out_ = (along < sea[0]) | (along > sea[1] + 200); high = np.interp(along, along[out_], high[out_]) if sea[0] > 0 else np.where(out_, high, np.interp(along, [0, sea[1] + 200], [6, high[out_][0]]))
 ground = high.copy(); level = float(high[0]); high = high - high[0]
-def hump(middle, long, tall):
-    u = np.clip(np.abs(along - middle)/(long/2), 0, 1); return tall*(.5 + .5*np.cos(np.pi*u))
-flyovers = []
-for r in osm["roads"]:                         # Where the real road is on a bridge, ours climbs too.
-    if r["b"]:
-        d = np.array([np.hypot(*(q - to_m(*a)).T).min() for a in r["p"]]); near = [int(np.hypot(*(q - to_m(*a)).T).argmin())*CHUNK for a, v in zip(r["p"], d) if v < 14]
-        if len(near) > 1 and max(near) - min(near) >= 80 and not any(abs(np.mean(near) - f) < 450 for f in flyovers) and not sea[0] <= np.mean(near) <= sea[1]: flyovers.append(float(np.mean(near))); high += hump(np.mean(near), 560, 12)
-if sea[1] > sea[0]: high += 30*np.clip(np.sin(np.pi*np.clip((along - sea[0])/(sea[1] - sea[0]), 0, 1)), 0, 1)**1.3
+# Where the real road is on a bridge, ours is too: level across a valley, and high above the streets of a town.
+lift = np.zeros(len(along)); mask = np.array([rows[min(int(a//CHUNK), n - 1)][5] and not sea[0] - 40 <= a <= sea[1] + 40 for a in along]); runs = []
+for i in np.flatnonzero(mask):
+    if runs and along[i] - along[runs[-1][1]] < 140: runs[-1][1] = i
+    else: runs.append([i, i])
+for a, b in runs:
+    if along[b] - along[a] < 100: continue
+    a_, b_ = max(a - 16, 0), min(b + 16, len(along) - 1); deck = np.maximum(high[a:b + 1], np.interp(np.arange(a, b + 1), [a_, b_], [high[a_], high[b_]])); up_ = deck - high[a:b + 1]
+    if along[b] - along[a] > 260 and up_.max() < 7: up_ = np.maximum(up_, 8.5)
+    lift[a:b + 1] = up_
+# An interchange where the road passes over itself: whichever part is a bridge on the map goes on top.
+spots_ = line[::10]; CROSS = []
+for i in range(0, len(spots_) - 30):
+    d_ = np.hypot(*(spots_[i + 25:] - spots_[i]).T); j = int(d_.argmin()) + i + 25
+    if d_.min() < 7 and not any(abs(i - a) < 12 for a, _ in CROSS): CROSS.append((i, j))
+for i, j in CROSS:
+    on_bridge = [any(rows[min(max(k_//4 + e_, 0), n - 1)][5] for e_ in (-1, 0, 1)) for k_ in (i, j)]; top, low = (i, j) if on_bridge[0] and not on_bridge[1] else (j, i)
+    near_ = np.abs(along - top*10) < 95; lift[near_] = np.maximum(lift[near_], 8.6 + max(0, high[low*2] - high[top*2])); lift[np.abs(along - low*10) < 190] = 0
+    print("ROUTE passes over itself at %d m, under at %d m" % (top*10, low*10))
+w = np.exp(-.5*(np.arange(-40, 41)*5/62.0)**2); w /= w.sum(); lift = np.convolve(np.r_[np.full(40, lift[0]), lift, np.full(40, lift[-1])], w, "valid"); lift[lift < .05] = 0
+lift *= np.clip((along - 200)/300, 0, 1)*np.clip((n*CHUNK - 200 - along)/300, 0, 1)            # The start and the finish are on the ground.
+high = high + lift; lifts = np.round(np.r_[lift[::8][:n]], 2)
+if sea[1] > sea[0]: high += INFO.get("arch", 30)*np.clip(np.sin(np.pi*np.clip((along - sea[0])/(sea[1] - sea[0]), 0, 1)), 0, 1)**1.3
 grade = np.gradient(high, 5.0)[::8]; grade = grade[:n]
 for _ in range(3): grade = np.convolve(np.r_[grade[0], grade, grade[-1]], [.25, .5, .25], "valid")
 grade *= np.clip((np.arange(n)*CHUNK - 160)/240, 0, 1)*np.clip((n*CHUNK - 160 - np.arange(n)*CHUNK)/240, 0, 1)     # Level at the start and the finish.
@@ -211,7 +209,7 @@ def height(s):
 
 
 climb = float(np.clip(np.diff(heights), 0, None).sum())
-print("ROUTE hills: climbs %.0f m in all, from %.0f to %.0f m, steepest %.1f%%, flyovers at %s" % (climb, heights.min(), heights.max(), 100*np.abs(grade).max(), [round(f) for f in flyovers]))
+print("ROUTE hills: climbs %.0f m in all, from %.0f to %.0f m, steepest %.1f%%, on bridges: %.1f km, highest %.0f m" % (climb, heights.min(), heights.max(), 100*np.abs(grade).max(), (lifts > 2).sum()*.04, lifts.max()))
 # ---- The landmark, where it really stands: how far along, how far to the right, how far past that point, how much higher.
 MARK = INFO["landmark"]; LAND = None
 if MARK.get("place"):
@@ -221,6 +219,16 @@ if MARK.get("place"):
     up = json.load(open(path)).get("landmark", float(np.interp(s_, along, ground))) - float(np.interp(s_, along, ground)) if os.path.exists(path) else 0
     LAND = {"at": round(s_, 1), "x": round(beside, 1), "ahead": round(max(0, ahead), 1), "up": round(up, 1)}
     print("ROUTE landmark %s: %.0f m along, really %.0f m to the right, %.0f m further on, %.0f m higher; in the game %.0f m to the right" % (MARK["name"], s_, right, ahead, up, beside))
+GATES = []                                     # Toll gates across our side, where they really are.
+for la, lo in osm.get("gates", []):
+    e = np.hypot(*(line - to_m(la, lo)).T); i = int(e.argmin())
+    if e[i] < 8 and 300 < i < n*CHUNK - 200: GATES.append(i)
+PEAKS = []                                     # Mountains, as seen from the start: metres to the east, to the south and up.
+for name, la, lo, tall, wide_ in INFO.get("peaks", []): e_ = to_m(la, lo) - q[0]; PEAKS.append([name, round(float(e_[0])), round(float(-e_[1])), round(tall - level), round(float(min(wide_, .8*np.hypot(*(line - q[0] - e_).T).min())))])      # Its foot ends before the road.
+print("ROUTE gates", GATES, "peaks", [(p_[0], "%.0f km" % (math.hypot(p_[1], p_[2])/1000)) for p_ in PEAKS])
+if LAND is None:                               # A mountain or the bridge itself: named where you are nearest to it.
+    e = np.hypot(*(line - [PEAKS[0][1] + q[0][0], -PEAKS[0][2] + q[0][1]]).T) if PEAKS and sea[1] == 0 else np.abs(np.arange(len(line)) - len(line)/2)
+    LAND = {"at": float(np.clip(e.argmin(), 1500, n*CHUNK - 1500)), "x": 0, "ahead": 0, "up": 0}
 # How far the land beside each node may reach before it comes to another stretch of the same road (behind a street
 # corner, between hairpins): halfway, so that no hillside covers the road below it.
 Q_, h_ = line[::10][:m + 1], np.radians(way[::10][:m + 1]); F_ = np.c_[np.sin(h_), np.cos(h_)]; S_ = np.c_[np.cos(h_), -np.sin(h_)]
@@ -235,5 +243,5 @@ for i in range(m + 1):
     room.append(pair)
 print("ROUTE room beside the road: under 20 m for %d%% of it" % (100*np.mean(np.min(room, 1) < 20)))
 os.makedirs(os.path.join(ROOT, "data", MAP), exist_ok=True)
-json.dump({'start_bearing': float(start), 'chunk': CHUNK, 'node': NODE, 'bends': [round(float(b), 3) for b in bend_at], 'lines': [[round(float(v), 2) for v in l] for l in at_line], 'lanes': [[r[0], r[1], r[2], int(town[c]) + 2*int(r[5]) + 4*int(r[6])] for c, r in enumerate(rows)], 'openings': openings, 'room': room, 'map': [[round(float(a), 1), round(float(-b), 1)] for a, b in q - q[0]],
+json.dump({'start_bearing': float(start), 'chunk': CHUNK, 'node': NODE, 'bends': [round(float(b), 3) for b in bend_at], 'lines': [[round(float(v), 2) for v in l] for l in at_line], 'lanes': [[r[0], r[1], r[2], int(town[c]) + 2*int(r[5]) + 4*int(r[6])] for c, r in enumerate(rows)], 'openings': openings, 'lift': [float(v) for v in lifts], 'gates': GATES, 'peaks': PEAKS, 'room': room, 'map': [[round(float(a), 1), round(float(-b), 1)] for a, b in q - q[0]],
            'checkpoints': [{'at': float(a), 'name': b} for a, b in CHECKPOINTS], 'sea': sea, 'grades': [float(g) for g in grade], 'climb': round(climb), 'level': round(level), 'landmark': LAND or {}}, open(os.path.join(ROOT, 'data', MAP, 'route.json'), 'w'))

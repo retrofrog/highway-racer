@@ -59,6 +59,11 @@ func apply(theme: String, highway: Highway, environment: Environment, sun: Direc
 	environment.ambient_light_color = look.get("ambient", Color.WHITE)
 	highway.road_look.set_shader_parameter("wetness", look.wet)
 	highway.road_look.set_shader_parameter("lamp_light", look.get("lamps", 0.0))
+	var dark: bool = look.energy < 0.5
+	highway.peak_look.set_shader_parameter("air", (look.horizon as Color).lerp(look.middle, 0.45))
+	highway.peak_look.set_shader_parameter("light", (look.light as Color) * (look.energy * 0.75))
+	highway.peak_look.set_shader_parameter("sun", sun.basis.z)
+	highway.peak_look.set_shader_parameter("clearness", 0.0 if look.haze > 0.0035 else 0.75 if dark else 0.62)
 	var windows: float = look.get("windows", 0.0)
 	for kind: String in ["Upper", "House", "GlassWall"]:
 		highway._city_look[kind].emission_energy_multiplier = windows

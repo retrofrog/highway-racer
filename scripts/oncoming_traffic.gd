@@ -8,7 +8,7 @@ extends Node3D
 
 const AHEAD := 640.0
 const BEHIND := 110.0
-const SPEEDS := [12.5, 17.0, 21.5, 26.0, 30.0, 33.0]      # m/s in each lane, from the slow one at the far side.
+const SPEEDS := [20.0, 25.0, 31.0, 35.0, 37.0, 39.0]      # m/s in each lane, from the slow one at the far side.
 const SPEED_SHARED := 14.0       # Where both directions share one lane each.
 const EVERY := 5.0               # Seconds between two places in a lane. Many of them stay empty.
 

@@ -1,5 +1,5 @@
 """Composes and plays every song:  blender -b --factory-startup -P blender/music.py -- <song> [<song> ...]
-Songs: menu surabaya malang semarang bali yogyakarta suramadu manado jakarta puncak. All notes are written here; nothing is sampled.
+Songs: menu surabaya malang semarang bali yogyakarta makassar manado jakarta bandung. All notes are written here; nothing is sampled.
 Each song becomes two files of equal length that the game plays together:
   music/<song>_base.ogg   chords, bass, light beat: always heard
   music/<song>_drive.ogg  full drums, runs and melody: fades in with speed
@@ -317,8 +317,8 @@ def bali():       # The old scale of the island over a heavy beat.
           [(0, 4, 0), (4, 2, 0), (7, 4, 1), (12, 4, 0)], (0, 4, 7, 12), chords=(0, 0, 1, 0), seed=13)
 
 
-def suramadu():   # Open water at sunset: long notes, wide voices.
-    phonk('suramadu', 138, 44, ['0:12 4:10 6:7 10:8 14:7', '0:5 4:7 6:3 10:2 14:3', '0:12 4:10 6:7 10:8 14:12', '0:15 4:14 6:10 10:7 14:5'],
+def makassar():   # Open water at sunset: long notes, wide voices.
+    phonk('makassar', 138, 44, ['0:12 4:10 6:7 10:8 14:7', '0:5 4:7 6:3 10:2 14:3', '0:12 4:10 6:7 10:8 14:12', '0:15 4:14 6:10 10:7 14:5'],
           [(0, 8, 0), (8, 3, 0), (11, 5, 0)], (0, 8, 11), chords=(0, -4, 3, -2), seed=14, drive=1.7)
 
 
@@ -327,8 +327,8 @@ def jakarta():    # One in the morning, empty flyovers, full throttle.
           [(0, 2.8, 0), (3, 2.8, 0), (6, 2, 0), (8, 2.8, 0), (11, 2.8, 3), (14, 2, 1)], (0, 3, 6, 8, 11), bars=48, chords=(0, 0, 1, -2), seed=15, drive=1.8)
 
 
-def puncak():     # Mountain pass in the rain: the touge one.
-    phonk('puncak', 150, 38, ['0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:0 2:7 3:0 5:8 6:0 8:10 10:8 11:7 13:3 14:2', '0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:12 2:11 3:8 5:7 6:5 8:3 10:2 11:3 13:-1 14:0'],
+def bandung():     # Mountain pass in the rain: the touge one.
+    phonk('bandung', 150, 38, ['0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:0 2:7 3:0 5:8 6:0 8:10 10:8 11:7 13:3 14:2', '0:0 2:7 3:0 5:8 6:0 8:7 10:3 11:0 13:5 14:3', '0:12 2:11 3:8 5:7 6:5 8:3 10:2 11:3 13:-1 14:0'],
           [(0, 3, 0), (3, 3, 0), (6, 5, 0), (11, 2, -1), (13, 3, 0)], (0, 3, 6, 11, 13), chords=(0, 0, -4, -5), seed=16, drive=1.7)
 
 
