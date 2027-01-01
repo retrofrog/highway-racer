@@ -209,7 +209,7 @@ func _makes_sense() -> bool:
 			if not is_finite(samples[i * PARTS + part]):
 				return false
 		var spot := samples[i * PARTS]
-		if spot < before - 15.0 or spot < -100.0 or spot > length + 100.0 or absf(samples[i * PARTS + 1]) > 70.0:
+		if spot < before - 15.0 or spot < -100.0 or spot > length + 100.0 or absf(samples[i * PARTS + 1]) > 130.0:
 			return false
 		before = spot
 	return true

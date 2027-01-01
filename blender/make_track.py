@@ -67,6 +67,24 @@ def attempt(T, seed, bridge):
     return k, grade, lift, tunnel
 
 
+def middle(info, k, lift, tunnel, one, at, c):
+    """Metres between both directions at the start of every chunk: now close together, now far apart with open land in between."""
+    rnd = np.random.default_rng(info["track"]["seed"] + 4242); far = info["track"].get("apart", 46); wish = np.zeros(c); q = 0; wide = rnd.random() < .5
+    while q < c:
+        w = int(rnd.integers(9, 20)); wish[q:q + w] = rnd.uniform(.55, 1)*far if wide else rnd.uniform(3.6, 9); q += w; wide = not wide if rnd.random() < .8 else wide
+    fixed = np.array([lift[max(0, i - 4):i + 5].max() > 0 or tunnel[max(0, i - 4):i + 5].any() or abs(i*CHUNK - at) < 360 or i > c - 9 for i in range(c)])      # Bridges, tunnels, gates and the finish are built for one width.
+    rest = one[5] - one[3]; most = np.full(c, 1e3)
+    for i in range(c):                           # On the inside of a bend there is less land the further out you go.
+        right = np.clip(k[max(0, i*4 - 14):i*4 + 18], 0, None).max(); most[i] = max(GAP, .46/right - one[2] - rest) if right > 1e-5 else 1e3
+    gap = np.where(fixed, GAP, np.minimum(wish, most))
+    for _ in range(3):
+        soft = np.convolve(np.r_[[gap[0]]*3, gap, [gap[-1]]*3], np.array([1, 3, 6, 8, 6, 3, 1])/28, "valid"); gap = np.where(fixed, GAP, np.minimum(soft, most))
+    for _ in range(4):                           # They drift apart and come together gently.
+        for i in range(1, c): gap[i] = min(gap[i], gap[i-1] + 4.6)
+        for i in range(c - 2, -1, -1): gap[i] = min(gap[i], gap[i+1] + 4.6)
+    return np.maximum(gap, 3.6)
+
+
 def write(info):
     k, grade, lift, tunnel = design(info); LANES = info["track"].get("lanes", 4); n, c = len(k), len(grade); k1 = np.roll(k, -1); way = np.r_[0, np.cumsum((k + k1)/2*NODE)]; pos = [np.zeros(2)]
     for i in range(n):
@@ -80,9 +98,10 @@ def write(info):
     mark = info["landmark"]; want = mark.get("part", .5); fits = [q for q in range(20, c - 20) if not tunnel[max(0, q - 6):q + 7].any() and (lift[q - 3:q + 4].max() == 0)]
     at = int(lift.argmax() if "on_viaduct" in mark else min(fits, key=lambda q: abs(q - want*c)))*CHUNK + (20 if "on_viaduct" in mark else 0)
     land = {"at": at, "x": mark["beside"] if "beside" in mark else round((one[0] + one[5])/2, 2), "ahead": 0, "up": 0}
+    gap = middle(info, k, lift, tunnel, one, at, c); across = [one[:3] + [v + g - GAP for v in one[3:]] for g in gap]; edges = np.array(across)
     d = os.path.join(ROOT, "data", info["id"]); os.makedirs(d, exist_ok=True)
-    json.dump({"start_bearing": 0.0, "chunk": CHUNK, "node": NODE, "bends": [round(math.degrees(v)*NODE, 4) for v in k], "lines": [[round(v, 3) for v in one]]*c, "lanes": [[2, LANES, OTHER, (2 if lift[i] > 4 else 0) + (4 if tunnel[i] else 0)] for i in range(c)], 
-               "lift": [round(float(v), 2) for v in lift], "peaks": peaks, "room": room_beside(pos, way, one), "map": [[round(float(a), 1), round(float(-b), 1)] for a, b in pos[::4]], "checkpoints": marks, "grades": [round(float(v), 5) for v in grade],
+    json.dump({"start_bearing": 0.0, "chunk": CHUNK, "node": NODE, "bends": [round(math.degrees(v)*NODE, 4) for v in k], "lines": [[round(float(v), 3) for v in row] for row in across], "lanes": [[2, LANES, OTHER, (2 if lift[i] > 4 else 0) + (4 if tunnel[i] else 0)] for i in range(c)], 
+               "lift": [round(float(v), 2) for v in lift], "peaks": peaks, "room": room_beside(pos, way, edges), "map": [[round(float(a), 1), round(float(-b), 1)] for a, b in pos[::4]], "checkpoints": marks, "grades": [round(float(v), 5) for v in grade],
                "climb": round(float(climb)), "level": 0, "landmark": land}, open(os.path.join(d, "route.json"), "w"))
     json.dump(([at - 140, at - 70, at] if "beside" not in mark else []) + [int(i*CHUNK + 20) for i in np.flatnonzero(tunnel | np.roll(tunnel, 1) | np.roll(tunnel, -1))], open(os.path.join(d, "overhead.json"), "w"))
     # How far you see a car (1.3 m) from the driver's seat (1.15 m) over the crests, and along the walls of a tunnel.
@@ -90,18 +109,19 @@ def write(info):
     for i in range(0, n - 60, 2):
         u = np.arange(1, 50); rise_ = (zz[i + u] - zz[i] - 1.15)/u; hidden = (zz[i + u] + 1.3 - zz[i] - 1.15)/u < np.maximum.accumulate(rise_) - 1e-9; see.append(u[hidden.argmax()]*NODE if hidden.any() else 490)
     if min(see) < 145: print("TRACK %s: only %d m in sight at %d m" % (info["id"], min(see), int(np.argmin(see))*20))
-    tight = 1/np.abs(k).max(); print("TRACK %-9s %.1f km, sharpest bend %.0f m, bending %d%%, steepest %.1f%%, climbs %.0f m, viaducts %.1f km, tunnels %.1f km, under 300 m: %d%%, least sight %d m" % (info["id"], end/1000, tight, 100*(np.abs(k) > 1/4000).mean(), 100*np.abs(grade).max(), climb, (lift > 4).sum()*.04, tunnel.sum()*.04, 100*(np.abs(k) > 1/300).mean(), min(see)))
+    tight = 1/np.abs(k).max(); print("TRACK %-9s %.1f km, sharpest bend %.0f m, bending %d%%, steepest %.1f%%, climbs %.0f m, viaducts %.1f km, tunnels %.1f km, under 300 m: %d%%, least sight %d m, middle %.0f to %.0f m, over 20 m: %d%%" % (info["id"], end/1000, tight, 100*(np.abs(k) > 1/4000).mean(), 100*np.abs(grade).max(), climb, (lift > 4).sum()*.04, tunnel.sum()*.04, 100*(np.abs(k) > 1/300).mean(), min(see), gap.min(), gap.max(), 100*(gap > 20).mean()))
     build(info, k, k1, way, pos, grade, lift, tunnel, one)
 
 
 def room_beside(pos, way, one):
     """How far the land beside each node may reach before it comes to another stretch of road, or to the centre of a bend."""
     F, S, out, ts = np.c_[np.sin(way), np.cos(way)], np.c_[np.cos(way), -np.sin(way)], [], np.arange(0, 113, 1.0)
+    wide = np.array([[np.interp(i/4, np.arange(len(one)), one[:, j]) for j in (0, 5)] for i in range(len(pos))])
     for i in range(len(pos)):
         lo, hi = max(0, i - 70), min(len(pos), i + 71); pair = []
-        for sgn, own in ((-1, -one[0]), (1, one[5])):
+        for sgn, own in ((-1, -wide[i, 0]), (1, wide[i, 1])):
             e = (pos[i] + sgn*ts[:, None]*S[i])[:, None] - pos[lo:hi][None]; lat, lon = (e*S[lo:hi]).sum(2), (e*F[lo:hi]).sum(2)
-            hit = ts[((np.abs(lon) <= 7) & (lat > one[0] - .5) & (lat < one[5] + .5)).any(1) & (ts > own + 1.5)]; E = pos[lo:hi] - pos[i]; c = sgn*(E@S[i]); ok = c > .02
+            hit = ts[((np.abs(lon) <= 7) & (lat > wide[lo:hi, 0] - .5) & (lat < wide[lo:hi, 1] + .5)).any(1) & (ts > own + 1.5)]; E = pos[lo:hi] - pos[i]; c = sgn*(E@S[i]); ok = c > .02
             pair.append(round(float(np.clip(min(((E[ok]**2).sum(1)/(2*c[ok])).min() if ok.any() else 112, (own + hit[0])/2 if len(hit) else 112), own + .3, 112)), 1))
         out.append(pair)
     return out

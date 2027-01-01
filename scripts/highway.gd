@@ -443,7 +443,7 @@ func _make_strips() -> void:
 	for band: Array in [[0.0, 13.0, 4], [13.0, 19.0, 6], [19.0, 38.0, 5], [38.0, FIELD, 5]]:
 		wide.append([L.EDGE_LEFT, -band[1], L.EDGE_LEFT, -band[0], band[2], -0.11])
 		wide.append([L.EDGE_RIGHT, band[0], L.EDGE_RIGHT, band[1], band[2], -0.11])
-	wide.append([L.RIGHT, -0.1, L.OTHER_LEFT, 0.1, 2, -0.05])
+	wide.append([L.RIGHT, -0.1, L.OTHER_LEFT, 0.1, 12, -0.05])
 	_strips.append(_bands(wide, land))
 	_strips.append(_beside_mesh(beside))
 	_strips.append(_grass_mesh([[L.EDGE_LEFT, -1.9, -0.05, Part.POSTS_LEFT], [L.EDGE_RIGHT, 0.05, 1.9, Part.POSTS_RIGHT]], 420, 0.24))
@@ -624,7 +624,7 @@ func _build_chunk(slot: int) -> Chunk:
 	for i in _strips.size():
 		var strip := _add_mesh(chunk.root, _strips[i])
 		# The bent shape reaches outside the straight one, so tell the renderer how far.
-		strip.custom_aabb = AABB(Vector3(-160, -8, -160), Vector3(320, 24, 320)) if i == Strip.FIELD else AABB(Vector3(-80, -6, -75), Vector3(160, 22, 150))
+		strip.custom_aabb = AABB(Vector3(-220, -8, -220), Vector3(440, 24, 440)) if i == Strip.FIELD else AABB(Vector3(-130, -6, -125), Vector3(260, 22, 250))
 		strip.set_instance_shader_parameter("road_offset", slot * CHUNK_LENGTH)
 		if i >= Strip.GRASS:
 			strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -711,7 +711,8 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 			_put(prop.node, index, Vector3(x, at.y, at.z), turn_it)
 	if chunk.gantry:
 		# It spans everything you can drive on, so its legs are never in the way.
-		chunk.gantry.visible = not bridge and not tunnel and high < 0.05 and not _overhead.any(func(at: float) -> bool: return absf(at - number * CHUNK_LENGTH - 20.0) < 45.0)
+		var across := route.line_at(Route.Line.EDGE_RIGHT, index * CHUNK_LENGTH + 20.0) - route.line_at(Route.Line.EDGE_LEFT, index * CHUNK_LENGTH + 20.0) + 2.0 * route.dirt_at(index * CHUNK_LENGTH + 20.0)
+		chunk.gantry.visible = across < 74.0 and not bridge and not tunnel and high < 0.05 and not _overhead.any(func(at: float) -> bool: return absf(at - number * CHUNK_LENGTH - 20.0) < 45.0)
 		var centre := _centre(index * CHUNK_LENGTH + 20.0)
 		_put(chunk.gantry, index, Vector3(centre, 0, 0), Basis.IDENTITY)
 		chunk.boards.position.x = -centre

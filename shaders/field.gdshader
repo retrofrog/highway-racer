@@ -21,7 +21,13 @@ void vertex() {
 	float out_by = abs(VERTEX.x);
 	float s = along_from + 20.0 - VERTEX.z;
 	high = 0.0;
-	beside = middle ? -4.0 : out_by - dirt_at(s);
+	if (middle) {
+		// Dirt along both roads, and open land where they are far apart.
+		float f = (20.0 - VERTEX.z) / 40.0;
+		beside = min(CUSTOM0.z, 1.0 - CUSTOM0.z) * (road_line(3.0, f) - road_line(2.0, f)) - 6.0;
+	} else {
+		beside = out_by - dirt_at(s);
+	}
 	if (!middle) {
 		bool left = CUSTOM0.x < 0.5;
 		high = bank_at(out_by, s, left);

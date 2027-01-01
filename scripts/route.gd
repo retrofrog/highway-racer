@@ -125,6 +125,12 @@ func lane_x(lane: float, distance: float) -> float:
 	return left + (lane + 0.5) * (line_at(Line.RIGHT, distance) - left) / lanes_at(distance)
 
 
+## How fast the other direction moves away from ours here, metres sideways per metre.
+func other_drift(distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return (lines[posmod(chunk + 1, chunks)][Line.OTHER_LEFT] - lines[posmod(chunk, chunks)][Line.OTHER_LEFT]) / CHUNK
+
+
 func lane_width(distance: float) -> float:
 	return (line_at(Line.RIGHT, distance) - line_at(Line.LEFT, distance)) / lanes_at(distance)
 

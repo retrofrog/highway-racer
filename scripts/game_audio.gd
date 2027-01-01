@@ -129,17 +129,16 @@ func update(delta: float, car: PlayerCar, state: Game.State) -> void:
 
 	# Blend a low and a high engine recording, each pitched to the current rpm.
 	var high := smoothstep(2600.0, 5200.0, rpm)
-	var engine := (0.25 + 0.17 * load_) * (1.0 - 0.55 * _shift_dip) if running else 0.0
+	var engine := (0.14 + 0.09 * load_) * (1.0 - 0.55 * _shift_dip) if running else 0.0
 	if not moving:
 		engine *= 0.35      # A quiet idle behind the menu music.
 	_mix(delta, "engine_low", engine * sqrt(1.0 - high), maxf(rpm / 2400.0, 0.55))
 	_mix(delta, "engine_high", engine * sqrt(high) * 0.85, rpm / 5400.0)
 	_filter.cutoff_hz = lerpf(_filter.cutoff_hz, lerpf(1300.0, 7500.0, load_), minf(1.0, delta * 9.0))
 
-	# From the seat you hear the air tear at the windows.
-	var seat := 1.0 + (0.55 * fast if car.cockpit.visible else 0.0)
-	_mix(delta, "wind", (0.80 * fast * fast) * seat, 0.7 + 0.75 * fast)
-	_mix(delta, "road", 0.28 * minf(fast * 1.6, 1.0), 0.7 + 0.45 * fast)
+	# Always below the music, however fast you go. All sound shares one limiter, so loud wind would push the song away.
+	_mix(delta, "wind", 0.15 * minf(fast * fast, 1.0), 0.7 + 0.5 * fast)
+	_mix(delta, "road", 0.12 * minf(fast * 1.6, 1.0), 0.7 + 0.45 * fast)
 	_mix(delta, "nitro_loop", 0.20 * car.boost if running else 0.0, 0.9 + 0.2 * car.boost)
 	_mix(delta, "scrape", 0.8 * minf(1.0, speed / 30.0) if car.scraping and moving else 0.0, 0.85 + 0.3 * fast)
 	var tyres := 0.0
@@ -166,10 +165,10 @@ func _play_preview(delta: float) -> void:
 	_filter.cutoff_hz = 4500.0
 	for sound: String in LOOPS:
 		match sound:
-			"engine_low": _mix(delta, sound, 0.36 * sqrt(1.0 - high), rpm / 2400.0)
-			"engine_high": _mix(delta, sound, 0.31 * sqrt(high), rpm / 5400.0)
-			"wind": _mix(delta, sound, 0.18, 1.0)
-			"road": _mix(delta, sound, 0.24, 1.0)
+			"engine_low": _mix(delta, sound, 0.21 * sqrt(1.0 - high), rpm / 2400.0)
+			"engine_high": _mix(delta, sound, 0.18 * sqrt(high), rpm / 5400.0)
+			"wind": _mix(delta, sound, 0.08, 1.0)
+			"road": _mix(delta, sound, 0.11, 1.0)
 			_: _mix(delta, sound, 0.0, 1.0)
 
 
@@ -196,7 +195,7 @@ func play_pass(side: float, gap: float, closing: float) -> void:
 	if gap > 5.0 or closing < 6.0:
 		return
 	var strength := clampf(closing / 45.0, 0.15, 1.0) * lerpf(1.0, 0.3, clampf(gap / 5.0, 0.0, 1.0))
-	play("whoosh", linear_to_db(strength) - 2.0, clampf(0.75 + closing * 0.008, 0.8, 1.4), side)
+	play("whoosh", linear_to_db(strength) - 8.0, clampf(0.75 + closing * 0.008, 0.8, 1.4), side)
 
 
 ## Every near miss of a combo sounds a little higher.

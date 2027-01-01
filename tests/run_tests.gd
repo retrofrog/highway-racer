@@ -63,9 +63,11 @@ func _run() -> void:
 		_test_career()
 		_test_music()
 		_test_own_music()
+		_test_wind_is_quiet()
 		_test_menus()
 		_test_achievements()
 		_test_dirt()
+		_test_middle()
 	for group in groups:
 		if group.begins_with("drive-"):
 			_test_map(group.get_slice("-", 1), group.get_slice("-", 2), group.get_slice("-", 3))
@@ -1567,6 +1569,48 @@ func _test_achievements() -> void:
 	game.achievements = Achievements.new()
 
 
+## Both directions come close and drift apart, never at once, and are as built for at bridges, tunnels, gates and the finish.
+func _test_middle() -> void:
+	var wrong := []
+	for info: Dictionary in Maps.all():
+		var road := Route.new(info.id)
+		var least := INF
+		var most := 0.0
+		for i in road.chunks - 1:
+			var wide := road.lines[i][Route.Line.OTHER_LEFT] - road.lines[i][Route.Line.RIGHT]
+			least = minf(least, wide)
+			most = maxf(most, wide)
+			if absf(road.other_drift(i * Route.CHUNK)) > 0.20:
+				wrong.append("%s drifts too fast at %d m" % [info.id, i * Route.CHUNK])
+			if road.crossing[i] == 0.0 and absf(wide - 5.0) > 0.01:
+				wrong.append("%s has the wrong width at %d m" % [info.id, i * Route.CHUNK])
+			if road.lines[i][Route.Line.EDGE_RIGHT] * road.bend_at(i * Route.CHUNK) > 0.75:
+				wrong.append("%s folds over itself at %d m" % [info.id, i * Route.CHUNK])
+		if least > 7.0 or most < 30.0:
+			wrong.append("%s goes only from %.0f to %.0f m" % [info.id, least, most])
+	_check("the middle is narrow here and wide there", wrong.is_empty(), str(wrong.slice(0, 4)))
+	# Across it and back at speed, where it is wide.
+	game.load_map("savanna")
+	_start(3, false)
+	game.traffic.stop_spawning()
+	var route := game.highway.route
+	game.distance = 1200.0
+	while route.line_at(Route.Line.OTHER_LEFT, game.distance) - route.line_at(Route.Line.RIGHT, game.distance) < 30.0 or route.crossing[int(game.distance / Route.CHUNK) + 6] < 1.0:
+		game.distance += 40.0
+	game.player.speed = 50.0
+	game.crashes = 0
+	var reached := false
+	for i in 480:
+		game.player.ghost = 1.0
+		game.simulate(STEP, 1.0, 0.0, game.player.steer_for(route.other_lane_x(1, game.distance)))
+		reached = reached or game.player.position.x > player_side(route)
+	_check("you can cross a wide middle to the other side", reached and game.crashes == 0 and game.player.speed > 25.0, "%.0f km/h" % (game.player.speed * 3.6))
+
+
+func player_side(route: Route) -> float:
+	return route.line_at(Route.Line.OTHER_LEFT, game.distance)
+
+
 ## No walls: beside the road is dirt that slows you, and the land behind it turns you back without a crash.
 func _test_dirt() -> void:
 	var fenced := []
@@ -1606,6 +1650,18 @@ func _test_dirt() -> void:
 			game.simulate(STEP, 1.0, 0.0, way)
 			far = maxf(far, maxf(game.player.wall_left - game.player.position.x, game.player.position.x - game.player.wall_right))
 		_check("the %s edge never crashes you" % ("left" if way < 0.0 else "right"), game.crashes == 0 and far < 0.0 and game.player.speed < 50.0, "%.0f km/h left" % (game.player.speed * 3.6))
+
+
+## Flat out, nitro on: you must still hear the song.
+func _test_wind_is_quiet() -> void:
+	_start(3, false)
+	game.traffic.stop_spawning()
+	for i in 90:
+		game.player.speed = game.player.top_speed * 1.2
+		game.simulate(STEP, 1.0, 0.0, game.player.steer_for(0.0), true)
+		game.audio.update(STEP, game.player, game.state) if game.audio.has_method("update") else game.audio._process(STEP)
+	var levels := game.audio._levels
+	_check("the wind stays below the music", levels.wind < 0.16 and levels.road < 0.13 and levels.engine_low + levels.engine_high < 0.34, "wind %.2f, road %.2f" % [levels.wind, levels.road])
 
 
 func _test_menus() -> void:

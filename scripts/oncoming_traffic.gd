@@ -163,7 +163,7 @@ func _show(car: TrafficVehicle, highway: Highway) -> void:
 	car.model.show_at(absf(car.position.z))
 	var frame := highway.frame_at(car.road_position)
 	frame.origin = frame * Vector3(car.position.x, 0, 0)
-	frame.basis = frame.basis * Basis(Vector3.UP, PI + (0.5 * car.fall if car.wrecked else 0.0))
+	frame.basis = frame.basis * Basis(Vector3.UP, PI - atan(route.other_drift(car.road_position)) + (0.5 * car.fall if car.wrecked else 0.0))
 	car.model.transform = car.transform.affine_inverse() * frame
 	car.model.set_hazards(car.wrecked and fmod(clock, 0.8) < 0.4)
 
