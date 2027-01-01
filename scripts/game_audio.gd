@@ -3,8 +3,8 @@ extends Node
 ## Plays and mixes all sound. The clips come from blender/sounds.py, the songs from blender/music.py.
 
 const LOOPS := ["engine_low", "engine_high", "wind", "road", "nitro_loop", "scrape", "skid", "gravel", "rain", "turbo"]
-const CLIPS := ["crash", "crash_2", "crash_3", "thud", "kerb", "nitro_start", "near_miss", "whoosh", "horn", "blowoff", "shift", "click", "select", "refuse",
-	"checkpoint", "cash", "medal", "finish"]
+const CLIPS := ["crash", "crash_2", "crash_3", "thud", "kerb", "nitro_start", "near_miss", "whoosh", "horn", "blowoff", "shift", "click", "select",
+	"checkpoint", "medal", "finish"]
 const SILENT := 0.0005
 const DEFAULT_VOLUMES := {"Master": 0.5, "Music": 0.75, "Engine": 0.8, "Effects": 0.8}
 

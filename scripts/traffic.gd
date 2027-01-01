@@ -517,11 +517,11 @@ func _choose_line(index: int, delta: float, distance: float, player: PlayerCar) 
 	if vehicle.from_lane == vehicle.lane:
 		goal += (0.16 if bike else 0.09) * sin(_clock * (0.9 if bike else 0.45) + vehicle.sway)
 	# Somebody fast is about to squeeze past: everybody hugs the far side of the lane. So a gap opens where you aim.
-	var gap := vehicle.road_position - distance
-	var beside := vehicle.position.x - player.position.x
 	var wants := 0.0
-	if gap > -6.0 and gap < 75.0 and player.speed > vehicle.speed + 4.0 and absf(beside) > 0.7 and absf(beside) < 4.4 and vehicle.from_lane == vehicle.lane:
-		wants = signf(beside) * minf(SHY, maxf(0.0, route.lane_width(vehicle.road_position) / 2.0 - vehicle.half_width() - 0.1))
+	if vehicle.from_lane == vehicle.lane:
+		wants = _shies_from(vehicle, distance, player)
+		if partner and wants == 0.0:
+			wants = _shies_from(vehicle, partner.distance, partner.player)
 	vehicle.shy = move_toward(vehicle.shy, wants, 1.1 * delta)
 	goal += vehicle.shy
 	# Turns in, drifts across and straightens up again, as somebody at a wheel does.
@@ -679,15 +679,28 @@ func _can_move_to(vehicle: TrafficVehicle, lane: int, distance: float, player: P
 	return _may_cross(vehicle, x, 4.0, 5.0, distance, player)
 
 
+## How far it makes room for somebody who is about to squeeze past: -1 to the left, 1 to the right, times SHY.
+func _shies_from(vehicle: TrafficVehicle, distance: float, player: PlayerCar) -> float:
+	var gap := vehicle.road_position - distance
+	var beside := vehicle.position.x - player.position.x
+	if gap < -6.0 or gap > 75.0 or player.speed < vehicle.speed + 4.0 or absf(beside) < 0.7 or absf(beside) > 4.4:
+		return 0.0
+	return signf(beside) * minf(SHY, maxf(0.0, route.lane_width(vehicle.road_position) / 2.0 - vehicle.half_width() - 0.1))
+
+
 ## Is there room to move sideways to x? They do look in the mirror: nobody cuts right across the player's nose.
 func _may_cross(vehicle: TrafficVehicle, x: float, back: float, front: float, distance: float, player: PlayerCar) -> bool:
-	var ahead := vehicle.road_position - distance
-	if ahead > -12.0 and ahead < 20.0 + maxf(0.0, player.speed - vehicle.speed) * 2.6:
-		var side := signf(x - vehicle.position.x)
-		var beside := (player.position.x - vehicle.position.x) * side
-		if beside > 0.9 and beside < absf(x - vehicle.position.x) + vehicle.half_width() + 1.6:
-			return false
+	if _cuts_off(vehicle, x, distance, player) or (partner and _cuts_off(vehicle, x, partner.distance, partner.player)):
+		return false
 	return _side_is_clear(vehicle.position.x, x, vehicle.road_position, back + vehicle.half_length(), front + vehicle.half_length(), vehicle)
+
+
+func _cuts_off(vehicle: TrafficVehicle, x: float, distance: float, player: PlayerCar) -> bool:
+	var ahead := vehicle.road_position - distance
+	if ahead < -12.0 or ahead > 20.0 + maxf(0.0, player.speed - vehicle.speed) * 2.6:
+		return false
+	var beside := (player.position.x - vehicle.position.x) * signf(x - vehicle.position.x)
+	return beside > 0.9 and beside < absf(x - vehicle.position.x) + vehicle.half_width() + 1.6
 
 
 ## Many drivers move over by themselves when a fast car fills the mirror. Each decides once.

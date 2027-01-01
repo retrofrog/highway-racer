@@ -32,8 +32,9 @@ static func create(car: String, seat: Vector3, hub: Vector3) -> DriverFigure:
 				var suit := source.duplicate() as StandardMaterial3D
 				suit.albedo_color = SUITS.get(car, SUITS.sedan)
 				mesh.set_surface_override_material(i, suit)
-	figure._hub = hub
 	figure._hips = seat + Vector3(0, -0.135 - NECK, 0.05)
+	# In a low car the wheel goes down with the driver, or it would stick out of the windscreen.
+	figure._hub = Vector3(hub.x, minf(hub.y, figure._hips.y + NECK - 0.045), hub.z + 0.06)
 	figure.pose(0.0)
 	return figure
 

@@ -91,6 +91,8 @@ func seat_driver(kind: String) -> DriverFigure:
 	still.visible = false
 	var figure := DriverFigure.create(kind, _detail.find_child("Seat", true, false).position, _detail.find_child("Hub", true, false).position)
 	_detail.add_child(figure)
+	for mesh: MeshInstance3D in figure.find_children("*", "MeshInstance3D", true, false):
+		_meshes.append(mesh)
 	return figure
 
 

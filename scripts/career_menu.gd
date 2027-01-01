@@ -144,7 +144,7 @@ func _new_card() -> Control:
 # ---------------------------------------------------------------- maps
 
 func _draw_maps() -> void:
-	_start_page("TIME ATTACK", [["ENTER", "Start"], ["< >", "Choose a road"], ["BACK", "Back"]])
+	_start_page("TIME ATTACK", [["ENTER", "Start"], ["ARROWS", "Choose a road"], ["BACK", "Back"]])
 	var row := GridContainer.new()
 	row.columns = ceili(Maps.all().size() / 2.0)
 	row.add_theme_constant_override("h_separation", TILE_GAP)
@@ -159,6 +159,11 @@ func _draw_maps() -> void:
 		row.add_child(tile)
 		if info.id == _looking:
 			chosen = tile
+	# Past the end of the first row the second one goes on.
+	var last := row.get_child(row.columns - 1) as Button
+	var next := row.get_child(row.columns) as Button
+	last.focus_neighbor_right = last.get_path_to(next)
+	next.focus_neighbor_left = next.get_path_to(last)
 	_draw_map_card()
 	chosen.grab_focus()
 

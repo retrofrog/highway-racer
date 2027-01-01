@@ -84,6 +84,12 @@ func play(delta: float, car: PlayerCar, traffic: Traffic) -> float:
 	car.model.steer_wheels(here[8] * 0.15)
 	car.model.roll_wheels(car.speed * delta)
 	car._flames.show_boost(car.boost)
+	if car.figure:
+		car.steering = here[8]
+		car.bend = traffic.route.bend_at(distance)
+		car.pull = (next[3] - here[3]) / maxf(step, 0.001)
+		car.side_acceleration = car.speed * car.speed * car.bend
+		car.figure.drive(delta, car)
 	_show_traffic(i, part, delta, distance, traffic)
 	return distance
 

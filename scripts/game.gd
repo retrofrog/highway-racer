@@ -3,7 +3,7 @@ extends Node3D
 ## Runs the game: menus, the two modes, crashing, checkpoints and records.
 ##   Journey: time attack over one map, against the ghost of your fastest drive. A hard crash costs speed and time.
 ##            In split screen a race between two players; see SplitScreen.
-##   Endless: one life on the chosen map, as far as you can. The route starts over after its end.
+##   Endless: three lives on the chosen map, as far as you can. The route starts over after its end.
 
 enum State { READY, DRIVING, PAUSED, CRASHED, FINISHED, REPLAY }
 enum Mode { JOURNEY, ENDLESS }
@@ -234,7 +234,6 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 		_recording.length = highway.route.finish()
 		var fastest := Ghost.load_for(highway.map.id, highway.route.finish(), career.car)
 		_replay = Replay.new()
-		_recording.car = career.car
 		if rival and rival.map == highway.map.id:
 			race.add_ghost(rival, traffic)
 			if fastest:
@@ -791,9 +790,19 @@ func _end_replay() -> void:
 
 
 func _leave() -> void:
+	_keep_endless()
+	show_main_menu()
+
+
+func _start_over() -> void:
+	_keep_endless()
+	new_round(mode)
+
+
+## A paused endless run that ends here still counts.
+func _keep_endless() -> void:
 	if mode == Mode.ENDLESS and state == State.PAUSED:
 		scores.add_endless(distance, near_misses)
-	show_main_menu()
 
 
 func _leave_to(maps: bool) -> void:
@@ -805,7 +814,7 @@ func _toggle_pause() -> void:
 	if state == State.DRIVING:
 		state = State.PAUSED
 		Controls.quiet()
-		menu.open("PAUSED", highway.map.route, [["TIME", Scores.clock(time)]], [["Continue", _toggle_pause], ["Start over", new_round.bind(mode)],
+		menu.open("PAUSED", highway.map.route, [["TIME", Scores.clock(time)]], [["Continue", _toggle_pause], ["Start over", _start_over],
 			["Settings", sound_menu.open], ["Give up", _leave]], UI.PAPER, GameMenu.DRIVE_HINTS)
 	elif state == State.PAUSED:
 		state = State.DRIVING

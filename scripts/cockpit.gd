@@ -44,6 +44,7 @@ var _mirror: SubViewport
 var _mirror_camera: Camera3D
 var _sides: Array[Dictionary] = []    # The side mirrors: glass, picture, camera, place and turn.
 var _side_turn := 0              # Which one is drawn next.
+var _side_frame := -1
 var _own := {}                   # What only one car has: id -> meshes.
 var _looks := {}                 # Materials by name.
 var _numbers: Array[Label3D] = []
@@ -422,11 +423,24 @@ func update_screen(delta: float, route: Route, distance: float, street: String) 
 ## `view`: the camera you look through. A side mirror that is out of sight costs nothing, and the two take turns.
 func aim_mirror(car: Transform3D, view: Camera3D) -> void:
 	_mirror_camera.global_transform = car * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.25, 1.2))
+	# A slow frame is driven in several steps, but drawn once.
+	if Engine.get_process_frames() == _side_frame:
+		return
+	_side_frame = Engine.get_process_frames()
 	_side_turn = (_side_turn + 1) % _sides.size()
 	for i in _sides.size():
 		# The other one gets its turn if this one cannot be seen.
 		var side := _sides[(_side_turn + i) % _sides.size()]
-		if view.is_position_in_frustum(side.glass.global_transform * side.glass.get_aabb().get_center()):
+		if _in_sight(side.glass, view):
+			_side_turn = (_side_turn + i) % _sides.size()
 			side.eye.global_transform = car * Transform3D(Basis(Vector3.UP, PI + side.turn) * Basis(Vector3.RIGHT, -0.035), side.from)
 			side.picture.render_target_update_mode = SubViewport.UPDATE_ONCE
 			return
+
+
+func _in_sight(glass: MeshInstance3D, view: Camera3D) -> bool:
+	var box := glass.get_aabb()
+	for corner in 8:
+		if view.is_position_in_frustum(glass.global_transform * box.get_endpoint(corner)):
+			return true
+	return view.is_position_in_frustum(glass.global_transform * box.get_center())

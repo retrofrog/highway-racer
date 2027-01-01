@@ -1439,6 +1439,13 @@ func _test_career() -> void:
 	for stat: String in tops:
 		winners[tops[stat][1]] = winners.get(tops[stat][1], 0) + 1
 	_check("no car is the best at more than two things", winners.values().max() <= 2 and winners.size() >= 5, str(winners))
+	# A damaged file must not stop the game, nor cost the good half of it.
+	var file := ConfigFile.new()
+	for entry: Array in [["car", 7], ["map", {}], ["times", {"sakura": silver, "canyon": "fast", "fjord": -3.0, 5: 1.0}], ["sky", "blue"], ["roads", {"sakura": Maps.road_of("sakura")}], ["old_times", []], ["money", "lots"]]:
+		file.set_value("career", entry[0], entry[1])
+	file.save(Career.path)
+	var mended := Career.new()
+	_check("a damaged save keeps what is good", mended.times == {"sakura": silver} and mended.car == "sedan" and mended.map == "sakura" and mended.sky == {}, str(mended.times))
 	# Records on roads that are gone are kept apart, and do not get in the way.
 	c.times = {"sakura": 300.0, "surabaya": 200.0}
 	c.roads = {"sakura": Maps.road_of("sakura"), "surabaya": 1}
@@ -1499,6 +1506,13 @@ func _test_music() -> void:
 
 
 func _test_menus() -> void:
+	# Starting over in the middle of an endless run keeps the distance.
+	var best := game.scores.endless_distance
+	game.new_round(Game.Mode.ENDLESS)
+	game.distance = best + 500.0
+	game._toggle_pause()
+	game._start_over()
+	_check("starting over keeps an endless record", is_equal_approx(game.scores.endless_distance, best + 500.0) and game.state == Game.State.DRIVING)
 	game.show_main_menu()
 	var menu := game.career_menu
 	game.career.times = {"sakura": 400.0}

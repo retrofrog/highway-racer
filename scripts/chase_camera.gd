@@ -85,6 +85,8 @@ func follow(delta: float, player: PlayerCar, _ahead: Vector3, weight := -1.0) ->
 		_from_car(delta, player, now == View.BUMPER, fast, weight)
 	_apply_lens()
 	_look_around(delta, now >= View.CLOSE, player)
+	if now == View.SEAT:
+		player.cockpit.aim_mirror(player.global_transform, self)
 	_blur.update(delta, player, self)
 
 
@@ -124,8 +126,6 @@ func _from_car(delta: float, player: PlayerCar, bumper: bool, fast: float, weigh
 	_wide = lerpf(_wide, lerpf(60.0 if bumper else 65.0, 88.0, pow(fast, 1.5)) + player.boost * 9.0 - player.brake_force * 5.0, soft)
 	h_offset = 0.0
 	v_offset = 0.0
-	if not bumper:
-		player.cockpit.aim_mirror(player.global_transform, self)
 
 
 ## Stays behind the car, wherever it points. It swings round a moment later, so you see the car turn first.

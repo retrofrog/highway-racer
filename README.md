@@ -1,6 +1,6 @@
 # Highway Racer (working title)
 
-Race through traffic at up to 480 km/h, from the driver's seat, on fourteen highways made to race on.
+Race through traffic at up to 425 km/h, from the driver's seat, on fourteen highways made to race on.
 Made with Godot 4.8 and Blender 5.3.
 
 - **Time attack:** drive every map against the ghost of your own fastest run with the same car. Every car has its own ghost, so it is always a fair race. The ghost does exactly what you did, shows up as a see-through blue car, and the difference in seconds is always on screen. Beat it and it is replaced. Bronze, silver and gold are times that suit each road.

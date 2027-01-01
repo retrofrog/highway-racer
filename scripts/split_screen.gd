@@ -253,7 +253,7 @@ func _draw_pick() -> void:
 
 
 func _draw_player(half: Control, i: int) -> void:
-	half.add_child(UI.plate(Rect2(36, 36, -72, 300), Control.PRESET_TOP_WIDE, 0.84))
+	half.add_child(UI.plate(Rect2(36, 36, -72, 338), Control.PRESET_TOP_WIDE, 0.84))
 	var seat: Seat = seats[i]
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
@@ -510,6 +510,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("horn") and not event.is_echo():
 		game.audio.play("horn", -8.0)
 		games[0].traffic.honk(game.distance, game.player)
+		game.player.cockpit.honk()
 	elif event.is_action_pressed("view"):
 		game.hud.show_popup(game.camera.next_view(), UI.PAPER, 0.7)
 	elif event.is_action_pressed("next_song"):

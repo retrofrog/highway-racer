@@ -242,11 +242,10 @@ class Kerb extends Control:
 			x = end
 
 
-## A row of slanted segments that fills up: nitro, statistics, upgrade levels.
+## A row of slanted segments that fills up: nitro and statistics.
 class Segments extends Control:
 	var count := 10
 	var value := 0.0
-	var better := 0.0            # Shown in green beyond the value.
 	var color := UI.PAPER
 	var gap := 3.0
 
@@ -258,9 +257,8 @@ class Segments extends Control:
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func show_value(now: float, then := 0.0) -> void:
+	func show_value(now: float) -> void:
 		value = now
-		better = then
 		queue_redraw()
 
 	func _draw() -> void:
@@ -269,10 +267,7 @@ class Segments extends Control:
 		for i in count:
 			var x := i * (wide + gap)
 			_piece(x, wide, lean, Color(UI.PAPER, 0.16))
-			var full := clampf(better * count - i, 0.0, 1.0)
-			if full > 0.0:
-				_piece(x, wide * full, lean, UI.GREEN)
-			full = clampf(value * count - i, 0.0, 1.0)
+			var full := clampf(value * count - i, 0.0, 1.0)
 			if full > 0.0:
 				_piece(x, wide * full, lean, color)
 

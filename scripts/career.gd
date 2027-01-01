@@ -19,13 +19,14 @@ func _init() -> void:
 	var file := ConfigFile.new()
 	if file.load(path) != OK:
 		return
-	car = file.get_value("career", "car", "sedan")
-	map = file.get_value("career", "map", "sakura")
-	times = file.get_value("career", "times", {})
-	finished = file.get_value("career", "finished", {})
-	roads = file.get_value("career", "roads", {})
-	sky = file.get_value("career", "sky", {})
-	old_times = file.get_value("career", "old_times", {})
+	# A damaged file costs what is damaged in it, and nothing else.
+	car = str(file.get_value("career", "car", "sedan"))
+	map = str(file.get_value("career", "map", "sakura"))
+	times = _times_in(file, "times")
+	finished = _list_in(file, "finished")
+	roads = _list_in(file, "roads")
+	sky = _list_in(file, "sky")
+	old_times = _times_in(file, "old_times")
 	for id: String in times.keys():
 		finished[id] = true
 		if not Maps.has(id) or roads.get(id) != Maps.road_of(id):
@@ -36,6 +37,26 @@ func _init() -> void:
 		car = "sedan"
 	if not is_open(map):
 		map = Maps.all()[0].id
+
+
+static func _list_in(file: ConfigFile, key: String) -> Dictionary:
+	var found := {}
+	var saved: Variant = file.get_value("career", key, {})
+	if saved is Dictionary:
+		for id: Variant in saved:
+			if id is String:
+				found[id] = saved[id]
+	return found
+
+
+static func _times_in(file: ConfigFile, key: String) -> Dictionary:
+	var found := _list_in(file, key)
+	for id: String in found.keys():
+		if not (found[id] is float or found[id] is int) or not is_finite(found[id]) or found[id] <= 0.0:
+			found.erase(id)
+		else:
+			found[id] = float(found[id])
+	return found
 
 
 func save() -> void:

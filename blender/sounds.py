@@ -114,10 +114,7 @@ t = ts(.16); save('shift', np.sin(2*np.pi*(70*t + 3*(1 - np.exp(-60*t))))*np.exp
 t = ts(.05); save('click', np.sin(2*np.pi*1150*t)*np.exp(-t*95) + .25*noise(.05, 2500, 9000)*np.exp(-t*160), .5)
 ring = lambda sec, notes, k, over=(1, 2, 3.01): sum(np.where(ts(sec) >= s, sum(np.sin(2*np.pi*f*o*(ts(sec) - s))*np.exp(-k*o**.6*(ts(sec) - s))/o**1.3 for o in over), 0)*g for s, f, g in notes)
 save('select', ring(.30, [(0, 659.3, 1), (.055, 987.8, .9)], 13), .55)
-save('refuse', ring(.35, [(0, 196, 1), (.11, 155.6, 1)], 12, (1, 2, 3, 4)), .55)
 save('checkpoint', ring(1.0, [(0, 587.3, 1), (.09, 880, 1), (.18, 1174.7, .9)], 5.5), .6)
-t = ts(.95); coins = sum(np.where(t >= s, np.sin(2*np.pi*f*(t - s))*np.exp(-16*(t - s)), 0) for s, f in zip(np.sort(rng.uniform(.05, .5, 12)), rng.uniform(2600, 5200, 12)))
-save('cash', ring(.95, [(.0, 1318.5, .9), (.10, 1760, 1)], 6, (1, 2.4, 3.9)) + .35*coins + .3*noise(.95, 2000, 9000)*np.exp(-t*60), .6)
 
 
 def brass(sec, f, bright):
