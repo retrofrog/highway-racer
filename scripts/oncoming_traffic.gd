@@ -10,7 +10,7 @@ const AHEAD := 1050.0
 const BEHIND := 110.0
 const SPEEDS := [20.0, 25.0, 31.0, 35.0, 37.0, 39.0]      # m/s in each lane, from the slow one at the far side.
 const SPEED_SHARED := 14.0       # Where both directions share one lane each.
-const EVERY := 3.6               # Seconds between two places in a lane. Many of them stay empty.
+const EVERY := 4.6               # Seconds between two places in a lane. Many of them stay empty.
 
 var route: Route
 var level := 1.0

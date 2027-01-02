@@ -1,0 +1,79 @@
+{
+ "press": {
+  "travel": 0.002,
+  "open": 0.72,
+  "steps": 5,
+  "push": {
+   "R": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3e-05,
+    0.00099,
+    0.002
+   ],
+   "L": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1e-05,
+    0.00098,
+    0.002
+   ]
+  }
+ },
+ "knobs": {
+  "sedan": {
+   "height": 0.7475,
+   "fingers": 0.4,
+   "thumb": 0.1,
+   "rest": 0.0
+  },
+  "angkot": {
+   "height": 0.7435,
+   "fingers": 0.48,
+   "thumb": 0.6,
+   "rest": 0.0
+  },
+  "hachi": {
+   "height": 0.7415,
+   "fingers": 0.2,
+   "thumb": 0.4,
+   "rest": 0.0
+  },
+  "suv": {
+   "height": 0.7515,
+   "fingers": 0.68,
+   "thumb": 0.6,
+   "rest": 0.04
+  },
+  "sport": {
+   "height": 0.7585,
+   "fingers": 0.08,
+   "thumb": 0,
+   "rest": 0.0
+  },
+  "gt": {
+   "height": 0.7515,
+   "fingers": 0.24,
+   "thumb": 0.3,
+   "rest": 0.0
+  },
+  "hyper": {
+   "height": 0.7545,
+   "fingers": 0.52,
+   "thumb": 0,
+   "rest": 0.0
+  }
+ }
+}

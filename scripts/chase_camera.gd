@@ -21,6 +21,7 @@ var _shake := 0.0
 var _yaw := 0.0
 var _back := 5.9
 var _look := Vector2.ZERO       # Looking around: right and up, in radians.
+var _trail := Vector2.ZERO      # How far the chase view is left behind: to the side and up.
 var _looking := false
 var _was := -1                   # View shown last time; a new one jumps into place.
 var _head := Vector3.ZERO
@@ -64,6 +65,7 @@ func next_view() -> String:
 
 func snap_to(player: PlayerCar, ahead: Vector3) -> void:
 	_shake = 0.0
+	_trail = Vector2.ZERO
 	_head = Vector3.ZERO
 	_turn = 0.0
 	follow(1.0, player, ahead, 1.0)
@@ -153,12 +155,14 @@ func _from_behind(delta: float, player: PlayerCar, spot: Array, fast: float, wei
 	var soft := weight if weight > 0.0 else 1.0 - exp(-6.0 * delta)
 	var swing := weight if weight > 0.0 else 1.0 - exp(-8.0 * delta)
 	_yaw = lerp_angle(_yaw, -player.heading, swing)
-	_back = lerpf(_back, lerpf(spot[0], spot[2], fast) + player.boost * 0.5 - player.brake_force * 0.5, soft)
+	_back = lerpf(_back, lerpf(spot[0], spot[2], fast) + player.boost * 0.5 - player.brake_force * 0.9, soft)
+	# The camera has weight as well: it is left behind a little when the car moves aside or lands.
+	_trail = _trail.lerp(Vector2(clampf(-player.side_velocity * 0.07, -0.9, 0.9), -player.model.position.y * 1.5), weight if weight > 0.0 else 1.0 - exp(-4.0 * delta))
 	_lean = lerpf(_lean, 0.030 * tanh(player.side_acceleration / 45.0), weight if weight > 0.0 else 1.0 - exp(-5.0 * delta))
 	# On a slope the camera follows a moment later, so you see the car go over the top.
 	_slope = lerpf(_slope, atan(player.climb), weight if weight > 0.0 else 1.0 - exp(-5.0 * delta))
 	var turned := Basis(Vector3.RIGHT, _slope) * Basis(Vector3.UP, _yaw)
-	position = player.position + turned * Vector3(0, lerpf(spot[1], spot[3], fast), _back)
+	position = player.position + turned * Vector3(_trail.x, lerpf(spot[1], spot[3], fast) + _trail.y, _back)
 	basis = turned * Basis.looking_at(Vector3(0, spot[4], -16.0)) * Basis(Vector3.BACK, -_lean)
 	_wide = lerpf(_wide, lerpf(spot[5], spot[6], pow(fast, 1.5)) + player.boost * 10.0 - player.brake_force * 6.0, soft)
 	var shake := _shake + maxf(0.0, fast - 0.4) * 0.045 + player.boost * 0.02 + player.rough * fast * 0.10 + (0.05 if player.scraping else 0.0)

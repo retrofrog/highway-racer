@@ -6,7 +6,7 @@ extends RefCounted
 
 const EVERY := 0.1               # Seconds between two samples.
 const PARTS := 5                 # Numbers per sample: distance, x, direction, speed, and 1 for nitro plus 2 for brakes.
-const VERSION := 4             # 4: new hills, open dirt and balanced cars, so older drives are no measure any more.
+const VERSION := 5             # 5: steeper hills, jumps and a car with weight, so older drives are no measure any more.
 const MOST_BYTES := 3000000
 
 static var own_folder := ""      # Empty: "ghosts" next to the game. Tests use another one.

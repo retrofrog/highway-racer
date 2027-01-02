@@ -98,6 +98,7 @@ func _ready() -> void:
 	Controls.register()
 	Controls.load_settings()
 	Display.load_settings()
+	scenery.thunder.connect(func() -> void: audio.play("thunder", -1.0, randf_range(0.85, 1.1)))
 	if split:
 		_ready_for_split()
 		return
@@ -164,7 +165,8 @@ func load_map(id: String) -> void:
 		TrafficVehicle.road = highway.route
 		oncoming.route = highway.route
 		oncoming.level = info.traffic
-		audio.raining = Scenery.THEMES[sky].get("rain", false)
+		audio.rain = Scenery.rain_of(sky)
+		audio.raining = audio.rain > 0.0
 	distance = 0.0
 	oncoming.reset()
 	_place_world()
@@ -391,6 +393,10 @@ func _process(delta: float) -> void:
 	if not manual:
 		_advance(minf(delta, 0.1))
 	audio.update(delta, player, state)
+	scenery.pass_time(delta, 0.0 if state == State.PAUSED else player.speed, highway.route, distance)
+	audio.roofed = scenery.weather.covered
+	traffic.wet = player.wet_road
+	traffic.spray_tone = player.spray_tone
 	if split:
 		seat.feel(delta, player, state == State.DRIVING)
 	else:
@@ -899,8 +905,16 @@ func _touch(hit: TrafficVehicle) -> void:
 
 ## Beyond the dirt: trees, rocks and houses are solid, and where the land ends or the sea begins the car is put back.
 func _meet_land() -> void:
-	if state != State.DRIVING or _beyond <= 0.0:
+	if state != State.DRIVING:
 		player.lost = false
+		return
+	if _no_ground >= 0:
+		# Beside a bridge there is nothing to drive on, and beside a tunnel stands the hill.
+		if _no_ground == Route.Limit.SOLID and player.speed > SOLID_SPEED:
+			_smash(null, 0.0, player.speed * 0.6, false)
+			if state != State.DRIVING:
+				return
+		_back_on_road()
 		return
 	var solid := highway.solid_at(distance, player.position.x, player.model.size.x / 2.0, player.model.size.z * 0.45)
 	if solid.z > 0.0:
@@ -940,28 +954,44 @@ func _wall_side() -> float:
 
 
 var _beyond := 0.0               # Metres the car is into the rough land beyond the dirt.
+var _no_ground := -1             # Route.Limit.DROP or SOLID where the car has no ground under it, otherwise -1.
+var _walled := Vector2(-INF, INF)    # The room the car had in the last step.
+
+
+## A fence, a rail or a tunnel wall begins here and the car is right in front of its end: that is a crash, not a push.
+func _meet_wall_end(room: PackedFloat32Array) -> void:
+	var half := player.model.size.x / 2.0
+	var into := maxf(room[0] + half - player.position.x if int(room[2]) == Route.Limit.WALL else 0.0, player.position.x - (room[1] - half) if int(room[3]) == Route.Limit.WALL else 0.0)
+	var was_free := player.position.x - half > _walled.x - 0.05 and player.position.x + half < _walled.y + 0.05
+	_walled = Vector2(room[0] if int(room[2]) == Route.Limit.WALL else -INF, room[1] if int(room[3]) == Route.Limit.WALL else INF)
+	if into > 0.3 and was_free and state == State.DRIVING and player.speed > SOLID_SPEED and player.ghost <= 0.0:
+		_smash(null, 1.0 if player.position.x - room[0] < room[1] - player.position.x else -1.0, player.speed * 0.6, false)
 
 
 ## How wide the road is here, for the car.
 func _measure_road() -> void:
 	var lines := highway.route.lines_at(distance)
-	var limits := highway.route.limits_at(distance, player.position.x)
-	player.wall_left = limits.x
+	var room := highway.route.room_at(distance, player.position.x)
 	player.paved_left = lines[Route.Line.EDGE_LEFT]              # The emergency lane is asphalt, too.
+	player.paved_right = highway.route.paved_right(distance)
+	player.other_left = lines[Route.Line.OTHER_LEFT] if highway.route.kind_at(distance) == Route.Kind.DIVIDED else INF
+	player.other_right = lines[Route.Line.EDGE_RIGHT]
+	_no_ground = int(room[2]) if room[0] > room[1] else -1
+	if _no_ground >= 0:
+		return
+	_meet_wall_end(room)
+	player.wall_left = room[0]
 	var far_side := player.position.x > (lines[Route.Line.RIGHT] + lines[Route.Line.OTHER_LEFT]) / 2.0 and highway.route.kind_at(distance) == Route.Kind.DIVIDED
-	var middle_open := highway.route.crossing_at(distance) > 0.05
-	player.open_land = middle_open if far_side else highway.route.dirt_at(distance) > 0.5
-	player.open_right = highway.route.far_dirt_at(distance) > 0.5 if far_side else middle_open
+	# Where the room ends without a wall, the land has ended: the car is put back on the road.
+	player.open_land = int(room[2]) == Route.Limit.END
+	player.open_right = int(room[3]) == Route.Limit.END
 	# Metres into the rough land beyond the dirt, on either side.
 	_beyond = 0.0
 	if player.position.x < lines[Route.Line.EDGE_LEFT]:
 		_beyond = maxf(0.0, lines[Route.Line.EDGE_LEFT] - player.position.x - highway.route.dirt_at(distance))
 	elif far_side and player.position.x > lines[Route.Line.EDGE_RIGHT]:
 		_beyond = maxf(0.0, player.position.x - lines[Route.Line.EDGE_RIGHT] - highway.route.far_dirt_at(distance))
-	player.paved_right = highway.route.paved_right(distance)
-	player.wall_right = limits.y
-	player.other_left = lines[Route.Line.OTHER_LEFT] if highway.route.kind_at(distance) == Route.Kind.DIVIDED else INF
-	player.other_right = lines[Route.Line.EDGE_RIGHT]
+	player.wall_right = room[1]
 
 
 func _touch_wall() -> void:

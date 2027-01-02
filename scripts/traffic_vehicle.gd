@@ -4,6 +4,7 @@ extends Node3D
 static var road: Route           # The one everybody is on.
 
 var model: CarModel
+var spray: Dust                  # Water off a wet road. Made when it is first needed.
 var oncoming := false            # On the other side, coming towards the player. Its speed is below 0.
 var daring := 1.0                # How much faster than others it takes a bend.
 var road_position := 0.0         # Metres along the highway.

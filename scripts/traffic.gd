@@ -33,6 +33,8 @@ var _convoy := 0
 var _recent: Array[String] = []   # The kinds of the last few that came in.
 var _racer_timer := 12.0          # Until somebody comes racing up from behind.
 var route: Route                 # The road, because hills slow heavy vehicles down.
+var wet := false                  # The road is wet: everybody throws up water.
+var spray_tone := Color.WHITE
 var level := 1.0                  # Set per map (data/maps.json, "traffic"). Higher is busier.
 ## Who is on the road, in parts of a thousand.
 const KINDS := {"mpv": 200, "sedan": 130, "hatch": 120, "suv": 170, "van": 70, "boxvan": 50, "pickup": 40, "dcab": 60, "truck": 75, "dumptruck": 35, "tanker": 30, "taxi": 20}
@@ -71,7 +73,7 @@ func clear() -> void:
 
 ## Average metres between vehicles on three lanes. Room to race in, a little less of it towards the end.
 func spacing(distance: float) -> float:
-	return lerpf(26.0, 21.0, clampf(distance / 11000.0, 0.0, 1.0)) / (density * level)
+	return lerpf(46.0, 39.0, clampf(distance / 11000.0, 0.0, 1.0)) / (density * level)
 
 
 ## Traffic lights send traffic off in waves: under 1 is a pack, over 1 is open road.
@@ -257,6 +259,16 @@ func show_one(vehicle: TrafficVehicle, highway: Highway) -> void:
 	else:
 		frame.basis = frame.basis * Basis(Vector3.UP, -vehicle.sideways / maxf(vehicle.speed, 8.0))
 	vehicle.model.transform = vehicle.transform.affine_inverse() * frame
+	# On a wet road those near you pull a cloud of water behind them.
+	var sprays := wet and vehicle.speed > 16.0 and not vehicle.wrecked and not vehicle.parked and vehicle.position.z < 40.0 and vehicle.position.z > -260.0 and not vehicle is Racer
+	if vehicle.spray == null and sprays:
+		vehicle.spray = Dust.new()
+		vehicle.model.add_child(vehicle.spray)
+		vehicle.spray.position.z = vehicle.half_length()
+		vehicle.spray.amount = 60
+		vehicle.spray.be_spray(spray_tone)
+	if vehicle.spray:
+		vehicle.spray.show_dirt(1.0 if sprays else 0.0, vehicle.speed, 16.0)
 
 
 ## Vehicles the player went past in this step, as {vehicle, gap, closing}.

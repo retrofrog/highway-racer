@@ -184,3 +184,8 @@ wreck('crash_2', 2.2, weight=1.15, crunch=1.5, glass=.55, parts=5, seed=72)
 wreck('crash_3', 2.0, weight=.95, crunch=.8, glass=1.5, parts=3, seed=73)
 wreck('thud', .7, weight=.9, crunch=.35, glass=0, parts=0, seed=74, peak=.85)          # Body against body.
 wreck('kerb', .9, weight=.55, crunch=.6, glass=0, parts=1, seed=75, peak=.85)          # Wheels and sill against concrete.
+
+# ---- thunder: a crack, then a rumble that rolls away
+tt = np.arange(int(4.5*SR))/SR
+rolls = np.clip(noise(4.5, 2, 9), 0, None)
+save('thunder', 1.2*noise(4.5, 25, 140, 1)*np.exp(-tt*.9)*(1 + .6*np.sin(2*np.pi*1.7*tt + 1)*np.exp(-tt*.5)) + .8*noise(4.5, 300, 2600, 1)*np.exp(-tt*7) + .9*noise(4.5, 60, 400, 1)*rolls*np.exp(-tt*1.1), .85)

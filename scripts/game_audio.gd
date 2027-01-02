@@ -3,7 +3,7 @@ extends Node
 ## Plays and mixes all sound. The clips come from blender/sounds.py, the songs from blender/music.py.
 
 const LOOPS := ["engine_low", "engine_high", "wind", "road", "nitro_loop", "scrape", "skid", "gravel", "rain", "turbo"]
-const CLIPS := ["crash", "crash_2", "crash_3", "thud", "kerb", "nitro_start", "near_miss", "whoosh", "horn", "blowoff", "shift", "click", "select",
+const CLIPS := ["crash", "crash_2", "crash_3", "thud", "kerb", "nitro_start", "near_miss", "whoosh", "horn", "thunder", "blowoff", "shift", "click", "select",
 	"checkpoint", "medal", "finish"]
 const SILENT := 0.0005
 const DEFAULT_VOLUMES := {"Master": 0.5, "Music": 0.75, "Engine": 0.8, "Effects": 0.8}
@@ -25,6 +25,8 @@ var _filter: AudioEffectLowPassFilter
 var _rng := RandomNumberGenerator.new()
 var music := Music.new()
 var raining := false
+var rain := 1.0                   # How hard: a drizzle is quieter than a downpour.
+var roofed := false               # In a tunnel you hear the rain only from its mouth.
 var _turbo := 0.0                 # How strong this car's turbo sounds.
 var _spool := 0.0
 var _last_crash := 0
@@ -148,7 +150,7 @@ func update(delta: float, car: PlayerCar, state: Game.State) -> void:
 		tyres = maxf(0.26 * car.brake_force, 0.34 * car.sliding)
 	_mix(delta, "skid", tyres, 0.8 + 0.25 * fast)
 	_mix(delta, "gravel", 0.85 * car.rough * clampf(speed / 25.0, 0.0, 1.0) if moving else 0.0, 0.7 + 0.5 * fast)
-	_mix(delta, "rain", 1.5 * (0.6 + 0.4 * fast) if raining else 0.0, 0.9 + 0.25 * fast)
+	_mix(delta, "rain", 1.5 * (0.6 + 0.4 * fast) * lerpf(0.45, 1.0, rain) * (0.15 if roofed else 1.0) if raining else 0.0, 0.9 + 0.25 * fast)
 	# The turbo spools up under load and sighs when you lift off.
 	var spin := load_ * smoothstep(1800.0, 5500.0, rpm) if running and moving else 0.0
 	if _spool > 0.65 and spin < 0.1 and _turbo > 0.2:

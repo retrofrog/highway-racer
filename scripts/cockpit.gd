@@ -16,9 +16,15 @@ const SHOULDER_HEIGHT := 0.44                     # Above the hips, which is whe
 const WHEEL_LOCK := 1.2          # Most the wheel turns, in radians: well under a quarter turn, so the hands never let go.
 const PEDAL_TRAVEL := 0.25       # How far a pedal swings, in radians.
 const FOOT_TRAVEL := 0.24        # How far the foot tips to push it there.
-const REACH_TIME := 0.17         # For the hand to go from the wheel to the gear lever.
+const REACH_TIME := 0.24         # For the hand to let go of the rim, cross to the gear lever and close round the knob.
 const STICK_SPEED := 13.0        # Of the lever through the gate, in steps a second.
-const SOON := 0.18               # The hand leaves the wheel this long before the gear change.
+const NITRO_REACH := 0.14        # Seconds for the right thumb to stretch from the rim to the nitro button and push it in,
+const NITRO_HOLD := 0.13         # to hold it down,
+const NITRO_BACK := 0.20         # and to be back on the rim.
+const PRESS_OVER := 0.7          # A thumb is over its button after this share of the way; the rest is the push.
+const LEAVE := Vector2(0.07, 0.12)       # The open hand first moves off the rim this way: outwards, and towards the driver.
+const DROP := 0.12               # It comes down on the gear knob from this far straight above it.
+const SOON := 0.25               # The hand leaves the wheel this long before the gear change.
 const WRIST := Vector3(0.043, -0.010, 0.108)      # From the grip to the wrist, for the right hand.
 const SHOULDER := Vector3(0.19, 0.905, 0.300)     # Right one, from the middle of the seat.
 const FULL_DIAL := 400.0         # km/h.
@@ -46,12 +52,30 @@ const SIDE_MIRRORS := {"MirrorR": [Vector3(0.97, 1.02, -0.50), 0.15], "MirrorL":
 var _parts := {}                 # Moving parts by name.
 var _rest := {}                  # How they are when nothing moves.
 var _grip := {}                  # Hands on the wheel, seen from the wheel.
+var _hold := {}                  # How the gloves fit each car's wheel and gear knob: data/cockpit.json, measured by blender/cockpit.py.
+var _knob := {}                  # That of this car.
+var _keys := {}                  # The shapes a glove can take, by hand and by name.
 var _paint: StandardMaterial3D
 var _accent: Array[StandardMaterial3D] = []
 var _leather: Array[StandardMaterial3D] = []
 var _built := false
 var _mirror: SubViewport
 var _mirror_camera: Camera3D
+var glass: Windscreen               # Rain and snow land on it. Scenery tells it the weather.
+var _door_glass: Array[Windscreen] = []
+
+
+## What the sky sends down on the glass round the driver.
+func set_weather(kind: String, amount: float, daylight: float) -> void:
+	for pane: Windscreen in [glass] + _door_glass:
+		pane.set_weather(kind, amount, daylight)
+
+
+## Every drawn frame. Under a roof nothing lands.
+func pass_weather(delta: float, speed: float, covered: bool) -> void:
+	for pane: Windscreen in [glass] + _door_glass:
+		pane.pass_time(delta, speed, covered)
+
 var _sides: Array[Dictionary] = []    # The side mirrors: glass, picture, camera, place and turn.
 var _side_turn := 0              # Which one is drawn next.
 var _side_frame := -1
@@ -67,6 +91,10 @@ var _gear_label: Label3D
 var _screen_timer := 0.0
 var _gear := 0
 var _horn := 0.0                 # 1 when the left hand starts for the horn, then down to 0.
+var _nitro := -1.0               # Seconds since the right hand started for the nitro button; below 0 when it is not going there.
+var _burning := false            # The nitro was on in the last step.
+var _pressed := 0.0              # How far the nitro button is in, 0 to 1.
+var _nitro_look: StandardMaterial3D
 var _sway := Vector3.ZERO        # How far the shoulders are pushed away.
 var _sway_speed := Vector3.ZERO
 var _clock := 0.0
@@ -95,13 +123,29 @@ func _ready() -> void:
 	_built = true
 	var root: Node = (load("res://models/cockpit.glb") as PackedScene).instantiate()
 	add_child(root)
+	glass = Windscreen.new()
+	add_child(glass)
+	for side: int in [1, -1]:
+		_door_glass.append(Windscreen.new(side))
+		add_child(_door_glass[-1])
 	for part: String in ["SteeringWheel", "NeedleSpeed", "NeedleRpm", "GearLever", "Charm", "HandR", "HandL", "UpperArmR", "UpperArmL", "ForearmR", "ForearmL", "ShoeR", "ShoeL", "ShiftGrip",
-			"Torso", "ThighR", "ThighL", "ShinR", "ShinL", "PedalGas", "PedalBrake", "PedalClutch"]:
+			"Torso", "ThighR", "ThighL", "ShinR", "ShinL", "PedalGas", "PedalBrake", "PedalClutch", "NitroGrip", "NitroButton", "HornGrip", "HornButton"]:
 		_parts[part] = root.find_child(part, true, false)
 		_rest[part] = _parts[part].transform
+	_hold = JSON.parse_string(FileAccess.get_file_as_string("res://data/cockpit.json"))
+	_knob = _hold.knobs.gt
 	for hand: String in ["HandR", "HandL"]:
 		_grip[hand] = _rest.SteeringWheel.affine_inverse() * _rest[hand]
+		var glove: MeshInstance3D = _parts[hand]
+		_keys[hand] = {}
+		for i in glove.get_blend_shape_count():
+			_keys[hand][str((glove.mesh as ArrayMesh).get_blend_shape_name(i))] = i
+	_grip["Nitro"] = _rest.SteeringWheel.affine_inverse() * _rest.NitroGrip
+	_grip["Horn"] = _rest.SteeringWheel.affine_inverse() * _rest.HornGrip
 	_dress(root)
+	# The nitro button glows, and brighter while it is pressed.
+	_nitro_look = (_parts.NitroButton as MeshInstance3D).get_surface_override_material(0).duplicate()
+	(_parts.NitroButton as MeshInstance3D).set_surface_override_material(0, _nitro_look)
 	_add_numbers()
 	_make_mirror(root)
 	_make_screen(root)
@@ -314,6 +358,7 @@ func set_car(id: String, color: Color) -> void:
 	_accent[0].albedo_color = trim[0]
 	_leather[0].albedo_color = trim[1].lightened(0.06)
 	_jacket.albedo_color = DriverFigure.SUITS.get(id, DriverFigure.SUITS.sedan)
+	_knob = _hold.knobs.get(id, _hold.knobs.gt)
 	var room: Array = ROOMS.get(id, ROOMS.gt)
 	_looks["Dash"].albedo_color = room[0]
 	_looks["DashSoft"].albedo_color = room[1]
@@ -337,6 +382,18 @@ func drive(delta: float, car: PlayerCar) -> void:
 	_turn("NeedleRpm", 120.0 - 240.0 * clampf(car.rpm / 8000.0, 0.0, 1.05))
 	_change_gear(delta, car)
 	_horn = maxf(0.0, _horn - delta / 0.38)
+	# The right thumb stretches from the rim to the button on the spoke, pushes it in and comes back. The button
+	# lights when it is pushed, and stays in and bright for as long as the nitro burns.
+	if car.nitro_on and not _burning and _nitro < 0.0:
+		_nitro = 0.0
+	elif _nitro >= 0.0:
+		_nitro += delta
+		if _nitro > NITRO_REACH + NITRO_HOLD + NITRO_BACK:
+			_nitro = -1.0
+	_burning = car.nitro_on
+	var held := _nitro >= NITRO_REACH and _nitro < NITRO_REACH + NITRO_HOLD
+	var lit := 1.0 if held or (car.nitro_on and (_nitro < 0.0 or _nitro >= NITRO_REACH)) else 0.0
+	_pressed = move_toward(_pressed, lit, delta / 0.05)
 	_clock += delta
 	# The torso hangs on springs: forward when braking, back under power, outwards in a bend.
 	var push_ := Vector3(clampf(car.side_acceleration * 0.0014, -0.045, 0.045), 0.0, clampf(car.pull * 0.0030, -0.070, 0.024))
@@ -415,22 +472,75 @@ func _turn(part: String, degrees: float) -> void:
 func _pose(turn: float) -> void:
 	_parts.SteeringWheel.basis = _rest.SteeringWheel.basis * Basis(Vector3.BACK, -turn)
 	_parts.GearLever.basis = _rest.GearLever.basis * Basis(Vector3.BACK, -0.10 * _stick.x) * Basis(Vector3.RIGHT, -0.20 * _stick.y)
-	var lever: Transform3D = _parts.GearLever.transform * _rest.GearLever.affine_inverse() * _rest.ShiftGrip
+	# On the knob the palm lies on top of it: how high that is differs per car.
 	var away := lever_reach()
+	var on_knob: Transform3D = _rest.ShiftGrip
+	on_knob.origin.y = float(_knob.height)
+	var lever: Transform3D = _parts.GearLever.transform * _rest.GearLever.affine_inverse() * on_knob
+	var pushed := {}
 	for side: String in ["R", "L"]:
-		# The hands hold the rim and go round with it, as far as a quarter turn.
-		var hand: Transform3D = _parts.SteeringWheel.transform * _grip["Hand" + side]
-		if side == "L" and _horn > 0.0:
-			# A tap with the palm on the middle of the wheel.
-			var tap := sin(PI * pow(1.0 - _horn, 0.7))
-			var hub: Transform3D = _parts.SteeringWheel.transform * Transform3D(Basis(Vector3.BACK, turn + 0.5) * Basis(Vector3.UP, -0.55), Vector3(-0.040, 0.008, 0.040))
-			hand = Transform3D(Basis(hand.basis.orthonormalized().get_rotation_quaternion().slerp(hub.basis.orthonormalized().get_rotation_quaternion(), tap)), hand.origin.lerp(hub.origin, tap) + Vector3(0, 0, 0.045) * sin(tap * PI))
+		# The hands hold the rim and go round with it, as far as a quarter turn. For its button a hand rolls a
+		# little way round the rim and the thumb stretches out to it; the fingers stay where they are.
+		var reach := nitro_reach() if side == "R" else (horn_reach() if away <= 0.0 else 0.0)
+		var lean := smoothstep(0.0, 1.0, minf(reach / PRESS_OVER, 1.0))
+		var push := clampf((reach - PRESS_OVER) / (1.0 - PRESS_OVER), 0.0, 1.0)
+		var hand: Transform3D = _parts.SteeringWheel.transform * (_grip["Hand" + side] as Transform3D).interpolate_with(_grip["Nitro" if side == "R" else "Horn"], lean)
+		var open := float(_knob.rest)
+		var out := 0.0
 		if side == "L" and away > 0.0:
-			var turned := hand.basis.orthonormalized().get_rotation_quaternion().slerp(lever.basis.orthonormalized().get_rotation_quaternion(), away)
-			# In an arc, clear of the wheel and the knee.
-			hand = Transform3D(Basis(turned), hand.origin.lerp(lever.origin, away) + Vector3(-0.015, 0.025, 0.070) * sin(away * PI))
+			# The fingers open and the thumb lifts off before the hand leaves the rim. It moves off the rim outwards
+			# and towards the driver, crosses over, comes straight down on the knob and closes as far as this knob
+			# lets it.
+			var let_go := smoothstep(0.0, 0.25, away)
+			var cross := smoothstep(0.15, 0.85, away)
+			var take := smoothstep(0.8, 1.0, away)
+			open = lerpf(lerpf(open, float(_hold.press.open), let_go), float(_knob.fingers), take)
+			out = lerpf(let_go, float(_knob.thumb), take)
+			var off_rim := hand.origin - hand.basis.x * LEAVE.x + hand.basis.z * LEAVE.y
+			var above := lever.origin + (_parts.GearLever.basis as Basis).y.normalized() * DROP
+			var rest := 1.0 - cross
+			var at := hand.origin * rest * rest * rest + off_rim * 3.0 * rest * rest * cross + above * 3.0 * rest * cross * cross + lever.origin * cross * cross * cross
+			var turned := hand.basis.orthonormalized().get_rotation_quaternion().slerp(lever.basis.orthonormalized().get_rotation_quaternion(), smoothstep(0.2, 0.8, cross))
+			hand = Transform3D(Basis(turned), at)
+		_shape_hand(side, open, out, lean * (1.0 - push), push)
+		# The button goes in under the thumb: how far at each step of the push was measured on the glove itself.
+		var table: Array = _hold.press.push[side]
+		var step := push * (table.size() - 1)
+		pushed[side] = lerpf(table[int(step)], table[mini(int(step) + 1, table.size() - 1)], step - int(step)) if lean >= 1.0 else 0.0
 		_parts["Hand" + side].transform = hand
 		_reach(side, hand)
+	_parts.NitroButton.position = _rest.NitroButton.origin + _rest.NitroButton.basis * Vector3(0, 0, -maxf(pushed.R, float(_hold.press.travel) * _pressed))
+	_parts.HornButton.position = _rest.HornButton.origin + _rest.HornButton.basis * Vector3(0, 0, -pushed.L)
+	_nitro_look.emission_energy_multiplier = lerpf(0.9, 3.4, _pressed)
+
+
+## Shapes a glove. `open`: the fingers, 0 closed round the rim to 1 straight. `out`: the thumb lifted off the rim.
+## `over` and `down`: the thumb over its button, and pushing it in.
+func _shape_hand(side: String, open: float, out: float, over: float, down: float) -> void:
+	var glove: MeshInstance3D = _parts["Hand" + side]
+	var keys: Dictionary = _keys["Hand" + side]
+	var steps := int(_hold.press.steps)
+	var at := clampf(open, 0.0, 1.0) * steps
+	for i in steps:
+		# The fingers uncurl through a row of shapes, from each one to the next.
+		glove.set_blend_shape_value(keys["Open%d" % (i + 1)], clampf(1.0 - absf(at - (i + 1)), 0.0, 1.0))
+	glove.set_blend_shape_value(keys.ThumbOut, out)
+	glove.set_blend_shape_value(keys.ThumbOver, over)
+	glove.set_blend_shape_value(keys.ThumbDown, down)
+
+
+## How far the right thumb is on its way to the nitro button: 0 on the rim, 1 with the button pushed in.
+func nitro_reach() -> float:
+	if _nitro < 0.0:
+		return 0.0
+	if _nitro < NITRO_REACH:
+		return smoothstep(0.0, 1.0, _nitro / NITRO_REACH)
+	return 1.0 - smoothstep(0.0, 1.0, (_nitro - NITRO_REACH - NITRO_HOLD) / NITRO_BACK)
+
+
+## The same for the left thumb and the horn.
+func horn_reach() -> float:
+	return clampf(sin(PI * (1.0 - _horn)) * 1.6, 0.0, 1.0) if _horn > 0.0 else 0.0
 
 
 ## Puts the elbow where it has to be for the arm to reach the wrist.
@@ -540,3 +650,26 @@ func _in_sight(glass: MeshInstance3D, view: Camera3D) -> bool:
 		if view.is_position_in_frustum(glass.global_transform * box.get_endpoint(corner)):
 			return true
 	return view.is_position_in_frustum(glass.global_transform * box.get_center())
+
+
+## The triangles of a part as it is shaped now, seen from the part: its blend shapes are worked in.
+static func shaped(part: MeshInstance3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for surface in part.mesh.get_surface_count():
+		var arrays := part.mesh.surface_get_arrays(surface)
+		var plain: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var points := plain.duplicate()
+		var shapes: Array = (part.mesh as ArrayMesh).surface_get_blend_shape_arrays(surface) if part.mesh is ArrayMesh else []
+		for i in shapes.size():
+			var weight := part.get_blend_shape_value(i)
+			if weight != 0.0:
+				var other: PackedVector3Array = shapes[i][Mesh.ARRAY_VERTEX]
+				for k in points.size():
+					points[k] += (other[k] - plain[k]) * weight
+		var index: Variant = arrays[Mesh.ARRAY_INDEX]
+		if index == null or (index as PackedInt32Array).is_empty():
+			out.append_array(points)
+		else:
+			for i: int in index:
+				out.append(points[i])
+	return out

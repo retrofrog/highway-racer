@@ -34,7 +34,7 @@ func _run() -> void:
 	game.use_car("gt")
 	var groups := OS.get_cmdline_user_args()
 	if groups.is_empty():
-		groups = PackedStringArray(["basics", "career", "traffic", "bot"])
+		groups = PackedStringArray(["basics", "hands", "career", "traffic", "bot"])
 	if "basics" in groups:
 		_test_models()
 		_test_speed()
@@ -67,6 +67,7 @@ func _run() -> void:
 		_test_wind_is_quiet()
 		_test_rough_middle()
 		_test_walls()
+		_test_open_ground()
 		_test_slipstream()
 		_test_oncoming_react()
 		_test_hints()
@@ -77,12 +78,15 @@ func _run() -> void:
 	for group in groups:
 		if group.begins_with("drive-"):
 			_test_map(group.get_slice("-", 1), group.get_slice("-", 2), group.get_slice("-", 3))
+	if "hands" in groups:
+		_test_hands()
 	if "traffic" in groups:
 		_test_ghost()
 		_test_ghost_is_smooth()
 		_test_friends()
 		_test_combo()
 		_test_sky()
+		_test_weather()
 		_test_replay()
 		_test_hills()
 		_test_traffic_behaves()
@@ -380,6 +384,7 @@ func _test_driver() -> void:
 	# Steering: both hands stay where they hold the rim, however far it turns.
 	c._to_lever = 0.0
 	c._horn = 0.0
+	c._nitro = -1.0
 	var slipped := 0.0
 	var stretched := 0.0
 	for turn: float in [0.0, 0.5, -0.5, Cockpit.WHEEL_LOCK, -Cockpit.WHEEL_LOCK]:
@@ -433,6 +438,37 @@ func _test_driver() -> void:
 	_check("the lever ends where the gear is", c._stick.is_equal_approx(Cockpit.gate(p.gear)), "%s in gear %d" % [c._stick, p.gear + 1])
 	_check("the left foot is at the clutch for a change", clutch_at_change > 0.5, "%.2f" % clutch_at_change)
 	_check("the hand is on the wheel most of the time", on_wheel > 60 * 9 * 0.6 and c._to_lever <= 0.0, "%d of %d frames" % [on_wheel, 60 * 9])
+	# Nitro: the right thumb stretches from the rim to the button on the spoke and pushes it in, and is back on the rim
+	# while the nitro still burns. The fingers stay round the rim. The button stays in and lit.
+	_start(1, false)
+	p.nitro = 1.0
+	var button: Vector3 = c._rest.NitroButton.origin
+	var nearest := INF
+	var back_after := -1.0
+	var lit_while_burning := true
+	var slid := 0.0
+	var went_in := 0.0
+	for i in 90:
+		_hold_lane()
+		game.simulate(STEP, 1, 0, 0, true)
+		var cap: Vector3 = (c._parts.HandR.transform as Transform3D).affine_inverse() * (c._parts.SteeringWheel.transform * c._parts.NitroButton.position)
+		if c._nitro >= 0.0:
+			for point in Cockpit.shaped(c._parts.HandR):
+				nearest = minf(nearest, point.distance_to(cap))
+		went_in = maxf(went_in, (c._parts.NitroButton.position as Vector3).distance_to(button))
+		if i > 8 and back_after < 0.0 and c._nitro < 0.0:
+			back_after = (i + 1) * STEP
+		if i > 12 and (not p.nitro_on or c._pressed < 0.99 or c._nitro_look.emission_energy_multiplier < 3.0):
+			lit_while_burning = false
+		for side: String in (["R", "L"] if c._to_lever <= 0.0 else ["R"]):
+			slid = maxf(slid, (c._parts.SteeringWheel.transform.affine_inverse() * c._parts["Hand" + side].transform).origin.distance_to(c._grip["Hand" + side].origin))
+	_check("for nitro the right thumb pushes the button on the spoke in, and both hands stay on the rim", nearest < 0.004 and went_in > 0.0015 and back_after > 0.2 and back_after < 0.7 and slid < 0.002,
+		"glove %.1f mm from the cap, which goes in %.1f mm; back after %.2f s; hands moved %.1f mm" % [nearest * 1000.0, went_in * 1000.0, back_after, slid * 1000.0])
+	_check("the nitro button is on the right spoke where the thumb reaches it, and stays lit while it burns", button.x > 0.10 and button.x < 0.15 and absf(button.y) < 0.03 and lit_while_burning, "%.3f m right, %.3f m up" % [button.x, button.y])
+	for i in 40:
+		_hold_lane()
+		game.simulate(STEP, 1, 0, 0)
+	_check("and it goes out when the nitro stops", c._pressed < 0.01 and c._nitro < 0.0, "%.2f" % c._pressed)
 
 
 ## How far the end of one limb is from the start of the next.
@@ -632,6 +668,59 @@ func _test_steering_feel() -> void:
 				turned = rad_to_deg(game.player.heading)
 		var kept := rad_to_deg(game.player.heading)
 		_check("a tap at %d km/h turns the car and it keeps that direction" % kmh, turned > 0.3 and turned < 9.0 and kept > turned * 0.6, "%.1f degrees, %.1f after a second" % [turned, kept])
+	# The car has weight. Hard cornering slides the tyres, lets the tail step out and costs speed; full lock is
+	# all the tyres have, and turns the car most.
+	var turned_by := {}
+	var lost := {}
+	var slid := {}
+	for wheel: float in [0.5, 1.0]:
+		_start(1, false)
+		game.player.speed = 250.0 / 3.6
+		for i in 60:
+			game.player.bend = 0.0
+			game.player.position.x = 0.0
+			game.player.drive(STEP, 0.0, 0, wheel)
+		turned_by[wheel] = rad_to_deg(game.player.heading)
+		lost[wheel] = 250.0 - game.player.speed * 3.6
+		slid[wheel] = game.player.sliding
+	_check("hard cornering slides the tyres, swings the tail out and costs speed", slid[1.0] > 0.8 and slid[0.5] < 0.3 and lost[1.0] > lost[0.5] + 8.0 and turned_by[1.0] > turned_by[0.5] * 1.5 and absf(game.player._slip) > 0.03,
+		"half wheel: %.0f degrees, %.0f km/h lost; full lock: %.0f degrees, %.0f km/h lost, tail %.1f degrees out" % [turned_by[0.5], lost[0.5], turned_by[1.0], lost[1.0], rad_to_deg(absf(game.player._slip))])
+	# Braking takes grip away from turning.
+	var hold := {}
+	for brake: float in [0.0, 1.0]:
+		_start(1, false)
+		for i in 40:
+			game.player.speed = 200.0 / 3.6
+			game.player.bend = 0.0
+			game.player.position.x = 0.0
+			game.player.drive(STEP, 0.0, brake, 1.0)
+		hold[brake] = absf(game.player.side_acceleration)
+	_check("braking hard leaves less grip for the bend", hold[1.0] < hold[0.0] * 0.85 and hold[1.0] > hold[0.0] * 0.55, "%.1f m/s2 instead of %.1f" % [hold[1.0], hold[0.0]])
+	# A heavy car answers the wheel later and leans further than a light one.
+	var answer := {}
+	var lean := {}
+	for car: String in ["hachi", "suv"]:
+		game.use_car(car)
+		_start(1, false)
+		answer[car] = 0.0
+		lean[car] = 0.0
+		var final := 0.0
+		var trace := []
+		for i in 90:
+			game.player.speed = 160.0 / 3.6
+			game.player.bend = 0.0
+			game.player.position.x = 0.0
+			game.player.drive(STEP, 0.3, 0, 0.5)
+			trace.append(absf(game.player.side_acceleration))
+			lean[car] = maxf(lean[car], absf(rad_to_deg(game.player.model.rotation.z)))
+		final = trace[-1]
+		for i in trace.size():
+			if trace[i] > final * 0.63:
+				answer[car] = (i + 1) * STEP
+				break
+	game.use_car("sedan")
+	_check("a heavy car answers later and leans further than a light one", answer["suv"] > answer["hachi"] + 0.015 and lean["suv"] > lean["hachi"] * 1.1 and lean["hachi"] > 1.0 and answer["suv"] < 0.45,
+		"light: %.2f s and %.1f degrees, heavy: %.2f s and %.1f degrees" % [answer["hachi"], lean["hachi"], answer["suv"], lean["suv"]])
 	_start(1, false)
 	game.distance = 3900.0
 	var yaw := game.camera.global_rotation.y
@@ -1128,7 +1217,7 @@ func _test_sky() -> void:
 		game.career.choose_sky("fjord", Scenery.next_theme(game.career.sky_of("fjord")))
 		game.load_map("fjord")
 		seen[game.career.sky_of("fjord")] = true
-		if not CareerMenu.WEATHER.has(game.career.sky_of("fjord")) or game.audio.raining != Scenery.THEMES[game.career.sky_of("fjord")].get("rain", false):
+		if not CareerMenu.WEATHER.has(game.career.sky_of("fjord")) or game.audio.raining != (Scenery.rain_of(game.career.sky_of("fjord")) > 0.0):
 			seen.clear()
 	_check("every map can have every time and weather", seen.size() == Scenery.THEMES.size() and game.career.sky_of("fjord") == "fjord")
 	game.career.sky = {"fjord": "nonsense"}
@@ -1141,6 +1230,116 @@ func _test_sky() -> void:
 			if not game.highway._props.has(thing):
 				missing.append(thing)
 	_check("everything that grows somewhere exists", missing.is_empty(), str(missing))
+
+
+func _test_weather() -> void:
+	var odd := []
+	for name: String in Scenery.THEMES:
+		var falls: Array = Scenery.THEMES[name].get("weather", ["", 0.0])
+		if falls[0] != "" and (not Weather.KINDS.has(falls[0]) or falls[1] <= 0.0 or falls[1] > 1.0):
+			odd.append(name)
+	_check("every sky names weather the game knows", odd.is_empty(), str(odd))
+	var own := 0
+	var clear := 0
+	for info: Dictionary in Maps.all():
+		var look: Dictionary = Scenery.THEMES[info.theme]
+		if look.has("weather") or look.get("banks", 0.0) > 0.0:
+			own += 1
+		else:
+			clear += 1
+	_check("some maps have weather of their own and others stay clear", own >= 6 and clear >= 4, "%d with weather, %d clear" % [own, clear])
+	game.career.sky = {}
+	game.load_map("jungle")
+	game.use_car("gt")
+	game.new_round(Game.Mode.JOURNEY)
+	var air: Weather = game.scenery.weather
+	var glass: Windscreen = game.player.cockpit.glass
+	var route := game.highway.route
+	game.scenery.pass_time(0.016, 60.0, route, 1500.0)
+	_check("in the jungle it rains, you hear it and the wheels throw up water", air.kind == "rain" and air.visible and game.audio.raining and game.player.wet_road)
+	_check("the rain comes at the car as fast as the car drives", absf(air.air.z - 60.0) < 3.0 and air.air.y < -5.0, str(air.air))
+	var right := 0
+	for index in 10:
+		var before := air.speck(index)
+		game.scenery.pass_time(0.01, 60.0, route, 1500.0)
+		if (air.speck(index) - before).distance_to(air.air * 0.01) < 0.02:
+			right += 1
+	_check("every drop moves with that air", right >= 8, "%d of 10" % right)
+	var size := game.player.model.size
+	var cabin: Vector3 = air._look.get_shader_parameter("cabin")
+	_check("nothing falls inside the car", cabin.x >= size.x / 2.0 and cabin.y * 2.0 >= size.y and cabin.z >= size.z / 2.0, "%s round a car of %s" % [cabin * 2.0, size])
+	for i in 150:
+		game.scenery.pass_time(1.0 / 60.0, 40.0, route, 1500.0)
+	_check("rain lands on the windscreen and the wiper sweeps", glass.lands > 0.0 and glass.wiping and glass._wetness > 0.5, "wet %.2f" % glass._wetness)
+	var wiped := 0
+	var places := 0
+	var slope := Vector2(Windscreen.HIGH.y - Windscreen.LOW.y, Windscreen.HIGH.z - Windscreen.LOW.z).length()
+	for row in range(1, int(slope / 0.02)):
+		var up := row * 0.02
+		var half := lerpf(Windscreen.LOW.x, Windscreen.HIGH.x, up / slope)
+		for column in range(int(-half / 0.02) + 1, int(half / 0.02)):
+			places += 1
+			wiped += int(Windscreen.wipes(Vector2(column * 0.02, up)))
+	_check("the wiper clears the whole windscreen, into the corners", wiped > places * 0.96, "%.1f%% of the glass" % (100.0 * wiped / places))
+	var door: Windscreen = game.player.cockpit._door_glass[0]
+	_check("the door windows get wet too, and nothing wipes them", door.lands > 0.0 and not door.wiping and door._wetness > 0.5)
+	game._process(0.016)
+	for i in 90:
+		game.simulate(1.0 / 60.0, 1.0, 0.0, 0.0)
+	var clouds := 0
+	for vehicle: TrafficVehicle in game.traffic.vehicles:
+		clouds += int(vehicle.spray != null and vehicle.spray.emitting)
+	_check("on a wet road the traffic near you throws up water", clouds >= 2, "%d vehicles" % clouds)
+	game.scenery.pass_time(0.016, 0.0, route, 1500.0)
+	_check("a paused game has no wind of its own", absf(air.air.z) < 3.0, str(air.air))
+	# A tunnel keeps the weather out.
+	game.load_map("snow")
+	route = game.highway.route
+	var mouth := -1.0
+	for at in range(200, int(route.finish()) - 200, 2):
+		if route.has(Route.TUNNEL, at) and not route.has(Route.TUNNEL, at - 2):
+			mouth = at
+			break
+	game.scenery.pass_time(0.016, 30.0, route, mouth - 20.0)
+	_check("on the snow map it snows", air.kind == "snow" and not game.audio.raining and mouth > 0.0)
+	_check("the snow stops at the mouth of a tunnel", not air.covered and air.roof.x > 14.0 and air.roof.x < 24.0 and glass.lands > 0.0, "roof from %.0f m ahead" % air.roof.x)
+	for i in 420:
+		game.scenery.pass_time(1.0 / 60.0, 30.0, route, mouth + 30.0)
+	_check("inside nothing lands on the glass, and the wipers park", air.covered and glass.lands == 0.0 and not glass.wiping and glass.wipe == 0.0)
+	# Fog.
+	game.load_map("pines")
+	var sky: Environment = game.get_node("Environment").environment
+	var haze: float = Scenery.THEMES.pines.haze
+	var thin := INF
+	var thick := 0.0
+	for i in 400:
+		game.scenery.pass_time(0.1, 50.0, game.highway.route, 1000.0)
+		thin = minf(thin, sky.fog_density)
+		thick = maxf(thick, sky.fog_density)
+	_check("fog comes in banks, and never hides traffic 150 m ahead", thin < haze * 1.15 and thick > haze * 1.7 and exp(-thick * 150.0) > 0.35, "from %.4f to %.4f" % [thin, thick])
+	# A storm.
+	game.career.sky = {"sakura": "badai"}
+	game.load_map("sakura")
+	var heard := [0]
+	var count := func() -> void: heard[0] += 1
+	game.scenery.thunder.connect(count)
+	var brightest := 0.0
+	for i in 600:
+		game.scenery.pass_time(0.05, 40.0, game.highway.route, 1000.0)
+		brightest = maxf(brightest, game.get_node("Sun").light_energy)
+	game.scenery.thunder.disconnect(count)
+	_check("a storm has lightning, and thunder after it", heard[0] >= 1 and brightest > Scenery.THEMES.badai.energy + 1.0 and game.audio._clips.has("thunder"), "%d claps" % heard[0])
+	var ends := []
+	for choice: String in ["siang", "siang", "badai", "siang"]:             # The first two settle what an earlier test left behind.
+		game.career.sky = {"sakura": choice}
+		game.load_map("sakura")
+		game.use_car("gt")
+		game.new_round(Game.Mode.JOURNEY)
+		for i in 240:
+			game.simulate(1.0 / 60.0, 1.0, 0.0, 0.3 if i > 120 else 0.0)
+		ends.append(Vector2(game.distance, game.player.position.x))
+	_check("weather never changes the grip: the same drive ends in the same place in a storm and in the sun", ends[2].distance_to(ends[3]) < 0.002, str(ends.slice(2)))
+	game.career.sky = {}
 
 
 func _test_replay() -> void:
@@ -1238,6 +1437,20 @@ func _test_hills() -> void:
 		game.player.drive(STEP, 1, 0, 0)
 	_check("a crest makes the car light", game.player.load < 0.7, "%.2f of its weight" % game.player.load)
 	game.player.hollow = 0.0
+	# Every road has steep hills, and none of them is sharp enough to throw a car off the road at any speed.
+	var odd := []
+	for info: Dictionary in Maps.all():
+		var road := Route.new(info.id)
+		var steepest := 0.0
+		var sharpest := 0.0
+		for i in road.grades.size():
+			steepest = maxf(steepest, absf(road.grades[i]))
+			sharpest = minf(sharpest, road.hollow_at(i * Route.CHUNK + 1.0))
+		if steepest < 0.06:
+			odd.append("%s is flat: %.0f%%" % [info.id, steepest * 100.0])
+		if 1.0 + 100.0 * 100.0 * sharpest / PlayerCar.GRAVITY < 0.25:
+			odd.append("%s has a crest that throws the car" % info.id)
+	_check("every road has steep hills, and the wheels stay on it", odd.is_empty(), str(odd.slice(0, 4)))
 
 
 ## Long run with the player out of the way: vehicles must never overlap each other.
@@ -1816,6 +2029,39 @@ func _test_rough_middle() -> void:
 			odd.append("%s is flat, %.1f m" % [info.id, high - low])
 	_check("the middle has mounds, hollows and bushes, and level edges", odd.is_empty(), str(odd.slice(0, 3)))
 	game.load_map("savanna")
+	# Leaving the road for the middle at speed, its hills throw the car into the air: at some places, not at all
+	# of them, and never at a crawl. It comes down hard, and slower.
+	var flights := {}
+	for kmh: int in [50, 200]:
+		var places := 0
+		var flew := 0
+		var lost := 0.0
+		var crashes := 0
+		for chunk in range(12, game.highway.route.chunks - 12, 7):
+			var at := chunk * Route.CHUNK
+			var way := game.highway.route
+			if way.line_at(Route.Line.OTHER_LEFT, at + 150.0) - way.line_at(Route.Line.RIGHT, at + 150.0) < 18.0 or way.crossing_at(at) <= 0.0 or way.crossing_at(at + 150.0) <= 0.0 or way.crossing_at(at + 300.0) <= 0.0:
+				continue
+			_start(3, false)
+			game.traffic.stop_spawning()
+			game.distance = at
+			game.player.position.x = way.line_at(Route.Line.RIGHT, at) - 3.0
+			game.player.speed = kmh / 3.6
+			var air := 0.0
+			var longest := 0.0
+			for i in 60 * 4:
+				game.player.ghost = 1.0
+				var middle := (way.line_at(Route.Line.RIGHT, game.distance) + way.line_at(Route.Line.OTHER_LEFT, game.distance)) / 2.0
+				game.simulate(STEP, 0.6 if kmh > 100 else 0.0, 0.0, 0.55 if i < 24 else game.player.steer_for(middle))
+				air = air + STEP if game.player.flying() else 0.0
+				longest = maxf(longest, air)
+			places += 1
+			flew += int(longest > 0.45)
+			lost += kmh / 3.6 - game.player.speed
+			crashes += game.crashes
+		flights[kmh] = [places, flew, lost / maxf(places, 1.0) * 3.6, crashes]
+	_check("the hills of the middle throw a fast car into the air, at some places", flights[200][0] >= 8 and flights[200][1] >= flights[200][0] / 3 and flights[50][1] == 0 and flights[200][2] > 40.0 and flights[200][3] == 0,
+		"at 200 km/h it flew at %d of %d places and lost %.0f km/h, at 50 km/h at %d" % [flights[200][1], flights[200][0], flights[200][2], flights[50][1]])
 	_start(3, false)
 	game.traffic.stop_spawning()
 	var road := game.highway.route
@@ -1838,6 +2084,114 @@ func _test_rough_middle() -> void:
 	_check("driving there is slow and bumpy, without a crash", game.player.speed < 40.0 and game.player.speed > 15.0 and most - least > 1.0 and game.crashes == 0, "%.0f km/h after five seconds, %.1f m up and down" % [game.player.speed * 3.6, most - least])
 	game.new_round(Game.Mode.JOURNEY)
 	_check("and a new drive starts on the road", game.player.height == 0.0)
+
+
+## Nothing you cannot see stops the car. The ground is open right up to where a fence, a bridge rail or a tunnel
+## begins, a fence stops you from both sides, and the feet of a gate are as solid as a tree.
+func _test_open_ground() -> void:
+	var odd := []
+	var L := Route.Line
+	for info: Dictionary in Maps.all():
+		var road := Route.new(info.id)
+		for i in range(2, road.chunks - 2):
+			var flags: int = road.lanes[i][3]
+			var bridge := flags & Route.BRIDGE > 0 or road.lift[i] > 0.05 or road.lift[i + 1] > 0.05
+			var tunnel := flags & Route.TUNNEL > 0
+			var fence_left := road.walls[i] & Route.WALL_LEFT > 0
+			var fence_mid := road.walls[i] & Route.WALL_MID > 0
+			for along: float in [0.5, 20.0, 39.5]:
+				var at := i * Route.CHUNK + along
+				var l := road.lines_at(at)
+				var ours := road.room_at(at, (l[L.EDGE_LEFT] + l[L.RIGHT]) / 2.0)
+				# Our road: a wall on the left and in the middle only where one is drawn.
+				if (int(ours[2]) == Route.Limit.WALL) != (fence_left or bridge or tunnel):
+					odd.append("%s: left of the road at %d m" % [info.id, at])
+				if (ours[1] < l[L.OTHER_LEFT] - 1.0) != (fence_mid or bridge):
+					odd.append("%s: the middle at %d m" % [info.id, at])
+				if not (fence_left or bridge or tunnel) and ours[0] > l[L.EDGE_LEFT] - minf(road.land_at(at), 10.0) + 0.01:
+					odd.append("%s: the land on the left at %d m" % [info.id, at])
+				# Behind a fence the ground goes on, and the fence stops you from there as well.
+				if fence_left and not (bridge or tunnel) and road.land_at(at) > 4.0:
+					var behind := road.room_at(at, l[L.EDGE_LEFT] - 2.5)
+					if behind[0] > behind[1] or behind[1] > l[L.EDGE_LEFT] or int(behind[3]) != Route.Limit.WALL or int(behind[2]) != Route.Limit.END:
+						odd.append("%s: behind the fence at %d m" % [info.id, at])
+				if fence_mid and not bridge and l[L.OTHER_LEFT] - l[L.RIGHT] > 6.0:
+					var between := road.room_at(at, (l[L.RIGHT] + l[L.OTHER_LEFT]) / 2.0)
+					if between[0] < l[L.RIGHT] or between[1] < l[L.EDGE_RIGHT] - 0.01 or int(between[2]) != Route.Limit.WALL:
+						odd.append("%s: behind the fence in the middle at %d m" % [info.id, at])
+				# Beside a bridge there is nothing, beside a tunnel the hill.
+				if bridge or tunnel:
+					var beside := road.room_at(at, l[L.EDGE_LEFT] - 4.0)
+					if beside[0] <= beside[1] or int(beside[2]) != (Route.Limit.DROP if bridge else Route.Limit.SOLID):
+						odd.append("%s: beside the road at %d m" % [info.id, at])
+	_check("the ground is open up to every fence, rail and tunnel, on all maps", odd.is_empty(), "%d: %s" % [odd.size(), odd.slice(0, 4)])
+	# Down the middle and over a bridge, between its rails: nothing pushes the car aside.
+	game.load_map("sakura")
+	_start(1, false)
+	game.traffic.stop_spawning()
+	var road := game.highway.route
+	var first := 0
+	while not road.has(Route.BRIDGE, first * Route.CHUNK + 1.0):
+		first += 1
+	game.distance = first * Route.CHUNK - 160.0
+	game.player.speed = 20.0
+	var pushed := 0.0
+	var off_line := 0.0
+	for i in 60 * 9:
+		var middle := (road.line_at(L.RIGHT, game.distance) + road.line_at(L.OTHER_LEFT, game.distance)) / 2.0
+		if i == 0:
+			game.player.position.x = middle
+		var before := game.player.position.x
+		game.player.ghost = 1.0
+		game.simulate(STEP, 0.5, 0.0, game.player.steer_for(middle))
+		pushed = maxf(pushed, absf(game.player.position.x - before) - absf(game.player.side_velocity) * STEP - 0.02)
+		off_line = maxf(off_line, absf(game.player.position.x - middle))
+	_check("down the middle and over a bridge, nothing pushes the car aside", game.distance > first * Route.CHUNK + 30.0 and pushed < 0.05 and off_line < 1.2 and game.crashes == 0, "%.2f m pushed, %.1f m off the line, %d crashes, %d m past the start of the bridge" % [pushed, off_line, game.crashes, game.distance - first * Route.CHUNK])
+	# Beside a bridge there is no land: the car is put back on the road.
+	_start(1, false)
+	game.traffic.stop_spawning()
+	game.distance = first * Route.CHUNK - 120.0
+	game.player.speed = 12.0
+	var back := false
+	for i in 60 * 14:
+		var line := road.line_at(L.EDGE_LEFT, game.distance) - 6.0
+		if i == 0:
+			game.player.position.x = line
+		game.player.ghost = 1.0
+		game.simulate(STEP, 0.4, 0.0, game.player.steer_for(line))
+		if game.distance > first * Route.CHUNK - 1.0 and game.player.position.x > game.player.paved_left and game.player.position.x < game.player.paved_right:
+			back = true
+			break
+	_check("where the land ends at a bridge you are put back on the road", back and game.distance < first * Route.CHUNK + 15.0 and game.state == Game.State.DRIVING, "x %.1f, %d m past the start of the bridge" % [game.player.position.x, game.distance - first * Route.CHUNK])
+	# Straight into the end of a fence: that is a crash.
+	var fence := 0
+	while not (road.walls[fence] & Route.WALL_MID > 0 and road.walls[fence - 1] & Route.WALL_MID == 0 and road.crossing[fence - 1] > 0.0 and fence > 10):
+		fence += 1
+	_start(1, false)
+	game.traffic.stop_spawning()
+	game.distance = fence * Route.CHUNK - 70.0
+	game.player.speed = 40.0
+	for i in 60 * 3:
+		var line := road.line_at(L.RIGHT, game.distance) + 0.4
+		if i == 0:
+			game.player.position.x = line
+		if game.crashes > 0:
+			break
+		game.simulate(STEP, 0.3, 0.0, game.player.steer_for(line))
+	_check("straight into the end of a fence is a crash", game.crashes == 1 and absf(game.distance - fence * Route.CHUNK) < 6.0, "%d crashes, %d m from the fence" % [game.crashes, game.distance - fence * Route.CHUNK])
+	# The feet of the gate over the road are solid.
+	_start(1, false)
+	game.traffic.stop_spawning()
+	var foot: Rect2 = game.highway._feet[0]
+	game.distance = foot.position.y - 60.0
+	game.player.speed = 30.0
+	for i in 60 * 4:
+		if i == 0:
+			game.player.position.x = foot.get_center().x
+		if game.crashes > 0:
+			break
+		game.simulate(STEP, 0.3, 0.0, game.player.steer_for(foot.get_center().x))
+	_check("the feet of a gate are solid", game.crashes == 1 and game.distance < foot.end.y + 3.0 and absf(game.player.position.x - foot.get_center().x) > foot.size.x / 2.0, "%d crashes, %d m from the gate" % [game.crashes, game.distance - foot.position.y])
 
 
 ## Walls and fences stand in some places only, each map with its own, and the dirt narrows before them.
@@ -1990,3 +2344,141 @@ func _test_menus() -> void:
 
 func _steer_towards(x: float) -> float:
 	return game.player.steer_for(x)
+
+
+## The triangles and edges of a part and all it carries, seen from the part. Buttons move, so they are left out.
+func _solid(part: Node3D) -> Array:
+	var faces := PackedVector3Array()
+	var todo: Array[Node] = [part]
+	while not todo.is_empty():
+		var node: Node = todo.pop_back()
+		if node is MeshInstance3D and (node as MeshInstance3D).is_visible_in_tree():
+			var to_part: Transform3D = part.global_transform.affine_inverse() * (node as MeshInstance3D).global_transform
+			for point in (node as MeshInstance3D).mesh.get_faces():
+				faces.append(to_part * point)
+		for child in node.get_children():
+			if not String(child.name).ends_with("Button"):
+				todo.append(child)
+	var skin := TriangleMesh.new()
+	skin.create_from_faces(faces)
+	return [skin, faces]
+
+
+## True if the line from a to b goes through the skin. The engine's own segment test misses short lines.
+func _cut(skin: TriangleMesh, a: Vector3, b: Vector3) -> bool:
+	var way := b - a
+	var far := way.length()
+	if far < 1e-7:
+		return false
+	var hit := skin.intersect_ray(a, way / far)
+	if not hit.is_empty() and (hit.position as Vector3).distance_to(a) <= far:
+		return true
+	hit = skin.intersect_ray(b, -way / far)
+	return not hit.is_empty() and (hit.position as Vector3).distance_to(b) <= far
+
+
+## How many edges of a glove go through a part, or of the part through the glove.
+func _cuts(glove: MeshInstance3D, part: Node3D, solid: Array) -> int:
+	var to_part: Transform3D = part.global_transform.affine_inverse() * glove.global_transform
+	var faces := Cockpit.shaped(glove)
+	var box := AABB(to_part * faces[0], Vector3.ZERO)
+	for i in faces.size():
+		faces[i] = to_part * faces[i]
+		box = box.expand(faces[i])
+	var count := 0
+	for i in range(0, faces.size(), 3):
+		for k in 3:
+			if faces[i + k] < faces[i + (k + 1) % 3] and _cut(solid[0], faces[i + k], faces[i + (k + 1) % 3]):
+				count += 1
+	var skin := TriangleMesh.new()
+	skin.create_from_faces(faces)
+	var other: PackedVector3Array = solid[1]
+	for i in range(0, other.size(), 3):
+		for k in 3:
+			var a := other[i + k]
+			var b := other[i + (k + 1) % 3]
+			if a < b and (box.has_point(a) or box.has_point(b)) and _cut(skin, a, b):
+				count += 1
+	return count
+
+
+## The gloves are shaped by their fingers and thumbs, and never pass through the wheel, a button or the gear lever:
+## measured on the meshes themselves, in every car, while steering, pressing nitro, honking and changing gear.
+func _test_hands() -> void:
+	var through := {"steering": 0, "nitro": 0, "horn": 0, "gear": 0}
+	var on_knob := 0.0
+	var on_cap := 0.0
+	var open_on_the_way := 1.0
+	for car: String in Cars.ORDER:
+		game.use_car(car)
+		_start(1, false)
+		game.camera.view = ChaseCamera.View.SEAT
+		var c := game.player.cockpit
+		c._sway = Vector3.ZERO
+		var poses: Array[Dictionary] = []
+		for turn: float in [-Cockpit.WHEEL_LOCK, -0.6, 0.0, 0.6, Cockpit.WHEEL_LOCK]:
+			poses.append({"kind": "steering", "turn": turn})
+		for i in 12:
+			poses.append({"kind": "nitro", "turn": 0.4, "nitro": 0.012 * i + 0.006})
+		for at: float in [0.14, 0.2, 0.30, 0.36, 0.42]:
+			poses.append({"kind": "nitro", "turn": -0.4, "nitro": at})
+		for i in 8:
+			poses.append({"kind": "horn", "turn": 0.0, "horn": 0.95 - 0.12 * i})
+		for turn: float in [0.0, 0.8, -0.8]:
+			for i in 12:
+				poses.append({"kind": "gear", "turn": turn, "lever": (i + 1) / 12.0})
+		for stick: Vector2 in [Vector2(-1, -1), Vector2(0, 0), Vector2(1, 1), Vector2(1, -1)]:
+			poses.append({"kind": "gear", "turn": 0.0, "lever": 1.0, "stick": stick})
+		c._to_lever = 0.0
+		c._nitro = -1.0
+		c._horn = 0.0
+		c._pose(0.0)
+		var wheel := _solid(c._parts.SteeringWheel)
+		var lever := _solid(c._parts.GearLever)
+		var nitro := [null, (c._parts.NitroButton as MeshInstance3D).mesh.get_faces()]
+		var horn := [null, (c._parts.HornButton as MeshInstance3D).mesh.get_faces()]
+		for solid: Array in [nitro, horn]:
+			solid[0] = TriangleMesh.new()
+			solid[0].create_from_faces(solid[1])
+		var knob_top := -INF
+		for point: Vector3 in lever[1]:
+			knob_top = maxf(knob_top, point.y)
+		for pose in poses:
+			c._nitro = pose.get("nitro", -1.0)
+			c._pressed = 1.0 if c._nitro > Cockpit.NITRO_REACH else 0.0
+			c._horn = pose.get("horn", 0.0)
+			c._to_lever = pose.get("lever", 0.0)
+			c._stick = pose.get("stick", Vector2(-1, 1))
+			c._pose(pose.turn)
+			var count := _cuts(c._parts.HandR, c._parts.SteeringWheel, wheel) + _cuts(c._parts.HandL, c._parts.SteeringWheel, wheel)
+			if pose.kind == "nitro":
+				count += _cuts(c._parts.HandR, c._parts.NitroButton, nitro)
+			elif pose.kind == "horn":
+				count += _cuts(c._parts.HandL, c._parts.HornButton, horn)
+			elif pose.kind == "gear":
+				count += _cuts(c._parts.HandL, c._parts.GearLever, lever)
+				if pose.lever > 0.4 and pose.lever < 0.6:
+					open_on_the_way = minf(open_on_the_way, (c._parts.HandL as MeshInstance3D).get_blend_shape_value(c._keys.HandL.Open3) + (c._parts.HandL as MeshInstance3D).get_blend_shape_value(c._keys.HandL.Open4) + (c._parts.HandL as MeshInstance3D).get_blend_shape_value(c._keys.HandL.Open5))
+			through[pose.kind] += count
+		# With the gear in, the palm lies on the knob. With the button in, the thumb lies on its cap.
+		var palm: Vector3 = ((c._parts.HandL as Node3D).global_transform.affine_inverse() * (c._parts.GearLever as Node3D).global_transform) * Vector3(0, knob_top, 0)
+		var gap := INF
+		for point in Cockpit.shaped(c._parts.HandL):
+			gap = minf(gap, point.distance_to(palm))
+		on_knob = maxf(on_knob, gap)
+		c._to_lever = 0.0
+		c._nitro = Cockpit.NITRO_REACH + 0.01
+		c._pose(0.0)
+		var cap: Vector3 = ((c._parts.HandR as Node3D).global_transform.affine_inverse() * (c._parts.NitroButton as Node3D).global_transform) * Vector3.ZERO
+		gap = INF
+		for point in Cockpit.shaped(c._parts.HandR):
+			gap = minf(gap, point.distance_to(cap))
+		on_cap = maxf(on_cap, gap)
+		c._nitro = -1.0
+		c._pressed = 0.0
+	game.use_car("sedan")
+	_check("the gloves hold the rim without passing through the wheel, however far it turns", through.steering == 0, "%d edges through, in %d cars" % [through.steering, Cars.ORDER.size()])
+	_check("the thumb reaches the nitro button and pushes it in without passing through it or the wheel", through.nitro == 0 and on_cap < 0.004, "%d edges through; glove at most %.1f mm from the cap" % [through.nitro, on_cap * 1000.0])
+	_check("the left thumb does the same for the horn", through.horn == 0, "%d edges through" % through.horn)
+	_check("for a gear the left hand opens, crosses over and closes round the knob without passing through the wheel or the knob", through.gear == 0 and on_knob < 0.008 and open_on_the_way > 0.9,
+		"%d edges through; palm at most %.1f mm over the knob; fingers open on the way" % [through.gear, on_knob * 1000.0])

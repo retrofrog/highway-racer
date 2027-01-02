@@ -60,6 +60,7 @@ var _last_distance := 0.0
 var _nodes := PackedVector4Array()        # Start of each chunk, for the ground far from the road.
 var _finish: Node3D
 var _landmark: Node3D                     # The landmark of this map, if it is not part of the route itself.
+var _feet: Array[Rect2] = []              # Where a gate over the road stands on the ground: across the road, and along it.
 var _biome := {}                          # Colours, land and woods of this map.
 var _land: ShaderMaterial
 var _shoulder: ShaderMaterial
@@ -244,6 +245,49 @@ func _build_landmark() -> void:
 	_landmark = Node3D.new()
 	add_child(_landmark)
 	_add_mesh(_landmark, parts[model])
+	_find_feet(parts[model])
+
+
+## The feet of a gate over the road are solid, like a tree: nothing else keeps you from driving round it.
+func _find_feet(mesh: Mesh) -> void:
+	_feet.clear()
+	if absf(map.landmark.x) > 30.0:
+		return
+	# Where the model cuts through a level half a metre above the road.
+	var low: Array[Vector2] = []
+	var faces := mesh.get_faces()
+	for i in range(0, faces.size() - 2, 3):
+		for k in 3:
+			var a := faces[i + k]
+			var b := faces[i + (k + 1) % 3]
+			if (a.y - 0.5) * (b.y - 0.5) < 0.0:
+				var cut := a.lerp(b, (0.5 - a.y) / (b.y - a.y))
+				low.append(Vector2(cut.x, cut.z))
+	low.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var groups: Array[Rect2] = []
+	for point in low:
+		if groups.is_empty() or point.x > groups[-1].end.x + 2.5:
+			groups.append(Rect2(point, Vector2.ZERO))
+		else:
+			groups[-1] = groups[-1].expand(point)
+	var at: float = map.landmark.at + map.landmark.get("ahead", 0.0)
+	var L := Route.Line
+	for foot in groups:
+		if foot.size.x > 60.0:
+			continue                                   # A floor or a deck, nothing that stands in the way.
+		var from: float = map.landmark.x + foot.position.x
+		var to: float = map.landmark.x + foot.end.x
+		var lines := route.lines_at(at - foot.get_center().y)
+		# Nothing stands on the asphalt: a foot ends where the road begins.
+		for road: Vector2 in [Vector2(lines[L.EDGE_LEFT], lines[L.RIGHT]), Vector2(lines[L.OTHER_LEFT], lines[L.EDGE_RIGHT])]:
+			if (from + to) / 2.0 < road.x:
+				to = minf(to, road.x - 0.2)
+			elif (from + to) / 2.0 > road.y:
+				from = maxf(from, road.y + 0.2)
+			else:
+				to = from
+		if to - from > 0.3:
+			_feet.append(Rect2(from, at - foot.end.y, to - from, maxf(foot.size.y, 0.6)))
 
 
 ## Floodlights at night: the landmark glows in its own colours. `clear`: haze does not wash it out.
@@ -391,6 +435,9 @@ func solid_at(distance: float, x: float, half_wide: float, half_long: float) -> 
 		for solid in chunk.solids:
 			if absf(solid.x - x) < solid.z + half_wide and absf(solid.y - distance) < solid.z + half_long:
 				return solid
+	for foot in _feet:
+		if x + half_wide > foot.position.x and x - half_wide < foot.end.x and distance + half_long > foot.position.y and distance - half_long < foot.end.y:
+			return Vector3(foot.get_center().x, foot.get_center().y, foot.size.x / 2.0)
 	return Vector3.ZERO
 
 

@@ -18,6 +18,9 @@ const DIRT := 14.0                    # Metres of open dirt beside the road.
 const ROUGH := 30.0                   # Metres of rough land beyond it that you can still drive into, slowly.
 const WALL_LEFT := 1                  # Beside our emergency lane,
 const WALL_MID := 2                   # and between both directions.
+const WALL_THICK := 0.35              # Metres from the face of a wall to its back.
+## What ends the room to one side: the end of the land, a wall, or no ground at all (a drop, or the side of a hill).
+enum Limit { END, WALL, DROP, SOLID }
 const BRIDGE := 2
 const TUNNEL := 4
 
@@ -34,7 +37,7 @@ var lanes: Array[PackedInt32Array] = []      # Kind, our lanes, oncoming lanes a
 
 var room := PackedVector2Array()      # How far the land reaches on the left and right of every node, before it meets the road again.
 var lift := PackedFloat32Array()     # How high the road is above the land beside it, at the start of each chunk.
-var crossing := PackedFloat32Array()  # 1 where you can cross to the other side, 0 where you cannot.
+var crossing := PackedFloat32Array()  # 1 where you can cross to the other side, 0 where a fence or a bridge rail is in the way.
 var dirt := PackedFloat32Array()      # Width of the dirt at the start of each chunk.
 var far_dirt := PackedFloat32Array()  # The same beyond the oncoming lanes.
 var land := PackedFloat32Array()      # Dirt and rough land together: how far from the road you can get at all.
@@ -151,18 +154,51 @@ func other_lane_x(lane: float, distance: float) -> float:
 ## How far you can drive to the left and right from x. Between the directions lies open dirt: you can cross it and race
 ## against the traffic. Bridges, tunnels and gates have something in the middle there, so you stay on the side you are on.
 func limits_at(distance: float, x: float) -> Vector2:
-	var left := line_at(Line.EDGE_LEFT, distance) - land_at(distance)
-	if kind_at(distance) != Kind.DIVIDED:
-		return Vector2(left, line_at(Line.EDGE_RIGHT, distance))
-	var right := line_at(Line.EDGE_RIGHT, distance) + far_land_at(distance)
-	var free := crossing_at(distance)
-	if free > 0.999:
-		return Vector2(left, right)
-	var half := (line_at(Line.OTHER_LEFT, distance) - line_at(Line.RIGHT, distance)) / 2.0
-	var middle := line_at(Line.RIGHT, distance) + half
-	# It closes gently, so nobody is pushed aside at once.
-	var closed := lerpf(half - 0.25, -1.1, free)
-	return Vector2(left, middle - closed) if x < middle else Vector2(middle + closed, right)
+	var room := room_at(distance, x)
+	return Vector2(room[0], room[1])
+
+
+## How far a car at `x` can go to the left and right here, and what stops it there: [low, high, kind, kind].
+## Nothing you cannot see ends the ground. A fence, a bridge rail and a tunnel wall stand where they are drawn and
+## stop you from either side; the ground is open right up to where they begin. Where there is no ground at all
+## (beside a bridge, in the hill beside a tunnel) low is above high and both kinds say why.
+func room_at(distance: float, x: float) -> PackedFloat32Array:
+	var k := posmod(floori(distance / CHUNK), chunks)
+	var l := lines_at(distance)
+	var flags: int = lanes[k][3]
+	var bridge := flags & BRIDGE > 0 or lift[k] > 0.05 or lift[posmod(k + 1, lift.size())] > 0.05
+	var tunnel := flags & TUNNEL > 0
+	var land_here := not (bridge or tunnel)
+	# The four lines something can stand on, with the face towards the road and the one behind it.
+	var stands := [walls[k] & WALL_LEFT > 0 or bridge or tunnel, walls[k] & WALL_MID > 0 or bridge, bridge, bridge or tunnel]
+	var face := [l[Line.EDGE_LEFT], l[Line.RIGHT] + 0.25, l[Line.OTHER_LEFT] - 0.25, l[Line.EDGE_RIGHT]]
+	var back := [face[0] - WALL_THICK, face[1] + WALL_THICK, face[2] - WALL_THICK, face[3] + WALL_THICK]
+	# Which strip the car is in: 0 the land on our side, 1 our road, 2 the middle, 3 the other road, 4 the land beyond it.
+	var strip := 0
+	for i in 4:
+		if x > (face[i] + back[i]) / 2.0 if stands[i] else x > [l[Line.EDGE_LEFT], l[Line.RIGHT], l[Line.OTHER_LEFT], l[Line.EDGE_RIGHT]][i]:
+			strip = i + 1
+	var gone := Limit.DROP if bridge else Limit.SOLID
+	if (strip == 0 or strip == 4) and not land_here:
+		return PackedFloat32Array([1.0, -1.0, gone, gone])
+	# Between the rails of a bridge there is a strip of deck, if the roads are far enough apart.
+	if strip == 2 and stands[1] and stands[2] and back[2] - back[1] < 3.0:
+		return PackedFloat32Array([1.0, -1.0, Limit.SOLID, Limit.SOLID])
+	var low := l[Line.EDGE_LEFT] - land_at(distance)
+	var low_kind := Limit.END
+	for i in range(strip - 1, -1, -1):
+		if stands[i]:
+			low = maxf(face[i], back[i])
+			low_kind = Limit.WALL
+			break
+	var high := l[Line.EDGE_RIGHT] + far_land_at(distance)
+	var high_kind := Limit.END
+	for i in range(strip, 4):
+		if stands[i]:
+			high = minf(face[i], back[i])
+			high_kind = Limit.WALL
+			break
+	return PackedFloat32Array([low, high, low_kind, high_kind])
 
 
 func drivable_right(distance: float) -> float:
@@ -199,7 +235,7 @@ func far_dirt_at(distance: float) -> float:
 ## 1 where you can cross the middle, 0 where you cannot.
 func crossing_at(distance: float) -> float:
 	var chunk := floori(distance / CHUNK)
-	return lerpf(crossing[posmod(chunk, chunks)], crossing[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+	return crossing[posmod(chunk, chunks)]
 
 
 func wall_at(distance: float) -> int:
@@ -215,7 +251,7 @@ func mid_height(distance: float, x: float) -> float:
 	if beside <= 3.0 or wide < 10.0 or kind_at(distance) != Kind.DIVIDED:
 		return 0.0
 	var turn := fposmod(distance, 4000.0) * TAU / 4000.0
-	var shape := -1.0 + 2.1 * sin(turn * 9.0 + 0.7) + 1.25 * sin(turn * 23.0 + 2.0) + 0.8 * sin((x - from) / wide * TAU + turn * 37.0)
+	var shape := -1.0 + 2.7 * sin(turn * 9.0 + 0.7) + 1.6 * sin(turn * 23.0 + 2.0) + (0.5 + 0.5 * sin(turn * 5.0 + 1.0)) * 1.1 * sin(turn * 127.0 + 0.4) + 0.8 * sin((x - from) / wide * TAU + turn * 37.0)
 	return smoothstep(3.0, 12.0, beside) * smoothstep(10.0, 34.0, wide) * shape
 
 
@@ -228,7 +264,7 @@ func wild_at(distance: float, x: float) -> float:
 
 ## Where a wall or fence stands: on the outside of some of the sharper bends, and now and then along a straight piece.
 ## Most of the road has none. Bridges always have one, tunnels and the gates over the road need none.
-## Before all of these the open dirt narrows over 120 m.
+## Before all of these the band of dirt narrows over 120 m, but the land itself stays open: see room_at().
 func _find_dirt(map: String) -> void:
 	var mark: Dictionary = Maps.find(map).get("landmark", {})
 	var gate := -INF
@@ -260,12 +296,13 @@ func _find_dirt(map: String) -> void:
 	for k in chunks:
 		var left := _free(k, WALL_LEFT, built)
 		var right := _free(k, 0, built)
-		crossing.append(_free(k, WALL_MID, built))
+		var closed: bool = walls[k] & WALL_MID > 0 or lanes[k][3] & BRIDGE > 0 or lift[k] > 0.05 or lift[posmod(k + 1, lift.size())] > 0.05
+		crossing.append(0.0 if closed else 1.0)
 		# In a tight bend there is only so much land before the next stretch of road.
 		dirt.append(minf(DIRT * left, maxf(room[k * 4].x + lines[k][Line.EDGE_LEFT] - 3.0, 0.0)))
 		far_dirt.append(minf(DIRT * right, maxf(room[k * 4].y - lines[k][Line.EDGE_RIGHT] - 3.0, 0.0)))
-		land.append(minf((DIRT + ROUGH) * left, maxf(room[k * 4].x + lines[k][Line.EDGE_LEFT] - 3.0, 0.0)))
-		far_land.append(minf((DIRT + ROUGH) * right, maxf(room[k * 4].y - lines[k][Line.EDGE_RIGHT] - 3.0, 0.0)))
+		land.append(minf(DIRT + ROUGH, maxf(room[k * 4].x + lines[k][Line.EDGE_LEFT] - 3.0, 0.0)))
+		far_land.append(minf(DIRT + ROUGH, maxf(room[k * 4].y - lines[k][Line.EDGE_RIGHT] - 3.0, 0.0)))
 	for again in 2:
 		for list: PackedFloat32Array in [dirt, far_dirt]:
 			for k in chunks:

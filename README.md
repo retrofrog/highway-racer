@@ -13,8 +13,11 @@ Race through traffic at up to 380 km/h, from the driver's seat, on fourteen high
 
 - **Time attack** against your own ghost, about three minutes per highway
 - **Seven equal cars,** all free from the start: no money, no upgrades
-- **Dense but fair traffic:** on your side the lanes are never all blocked
+- **Traffic with room to race:** enough cars to weave through, and on your side the lanes are never all blocked
 - **Open roads, no invisible walls:** use the dirt beside the road, drive on into the rough land behind it, or race against the traffic for more nitro
+- **Cars with weight:** they lean, dive and squat, braking in a bend costs grip, and steep hills make the car light over every crest
+- **Hills between the roads** that throw a fast car into the air when you cut across the middle
+- **Weather:** jungle rain, snowfall, forest fog, sea drizzle, volcano ash, desert wind and a thunderstorm. Rain and snow land on the glass as drops that bend the view, one large wiper clears the whole windscreen, and everybody throws up spray on a wet road. Weather never changes the grip, so a best time counts under any sky
 - **Split screen** for two, **endless** mode, replays and 24 achievements
 
 ## Controls

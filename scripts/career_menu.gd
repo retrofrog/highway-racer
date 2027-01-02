@@ -8,8 +8,8 @@ signal start_map(id: String)
 signal show_map(id: String)            # Preview behind the menu.
 signal show_car(id: String)
 
-const WEATHER := {"sore": "LATE AFTERNOON", "pagi": "MISTY MORNING", "fajar": "SUNRISE", "siang": "MIDDAY SUN", "senja": "SUNSET", "malam": "NIGHT", "kabut": "RAIN AND FOG", "badai": "STORMY NIGHT",
-	"sakura": "SPRING EVENING", "canyon": "DESERT SUN", "pines": "FOREST LIGHT", "fjord": "SEA AIR", "savanna": "GOLDEN HOUR", "alpine": "CLEAR SKY", "snow": "WINTER DAY", "autumn": "AUTUMN LIGHT", "tropic": "SEA BREEZE", "night": "MOONLIGHT", "lavender": "VIOLET DUSK", "salt": "PASTEL DAWN", "jungle": "JUNGLE HAZE", "volcano": "ASH AND FIRE"}
+const WEATHER := {"sore": "LATE AFTERNOON", "pagi": "MISTY MORNING", "fajar": "SUNRISE", "siang": "MIDDAY SUN", "senja": "SUNSET", "malam": "NIGHT", "kabut": "RAIN AND FOG", "badai": "THUNDERSTORM",
+	"sakura": "BLOSSOM EVENING", "canyon": "DESERT WIND", "pines": "FOREST MIST", "fjord": "SEA DRIZZLE", "savanna": "GOLDEN HOUR", "alpine": "CLEAR SKY", "snow": "SNOWFALL", "autumn": "FALLING LEAVES", "tropic": "SEA BREEZE", "night": "MOONLIGHT", "lavender": "VIOLET DUSK", "salt": "PASTEL DAWN", "jungle": "JUNGLE RAIN", "volcano": "ASH FALL"}
 
 const TILE_GAP := 9
 

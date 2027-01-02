@@ -48,7 +48,16 @@ func tint(ground: Color) -> void:
 	color = ground.darkened(0.04)
 
 
-func show_dirt(rough: float, speed: float) -> void:
-	emitting = rough > 0.3 and speed > 5.0
+## Water thrown up from a wet road instead of dirt: finer, paler and further.
+func be_spray(tone: Color) -> void:
+	color = tone
+	lifetime = 0.7
+	emission_box_extents = Vector3(0.85, 0.08, 0.2)
+	scale_amount_min = 0.8
+	scale_amount_max = 1.7
+
+
+func show_dirt(rough: float, speed: float, from := 5.0) -> void:
+	emitting = rough > 0.3 and speed > from
 	initial_velocity_min = speed * 0.08
 	initial_velocity_max = speed * 0.30

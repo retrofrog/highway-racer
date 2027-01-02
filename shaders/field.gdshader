@@ -21,7 +21,7 @@ varying float high;
 float mid_at(float part, float wide, float s) {
 	float from_edge = min(part, 1.0 - part) * wide;
 	float turn = s * 6.2831853 / 4000.0;
-	float shape = -1.0 + 2.1 * sin(turn * 9.0 + 0.7) + 1.25 * sin(turn * 23.0 + 2.0) + 0.8 * sin(part * 6.2831853 + turn * 37.0);
+	float shape = -1.0 + 2.7 * sin(turn * 9.0 + 0.7) + 1.6 * sin(turn * 23.0 + 2.0) + (0.5 + 0.5 * sin(turn * 5.0 + 1.0)) * 1.1 * sin(turn * 127.0 + 0.4) + 0.8 * sin(part * 6.2831853 + turn * 37.0);
 	return smoothstep(3.0, 12.0, from_edge) * smoothstep(10.0, 34.0, wide) * shape;
 }
 

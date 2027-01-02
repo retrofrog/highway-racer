@@ -1,11 +1,12 @@
 """Interior and driver, seen from the driver's seat:  blender -b --factory-startup -P blender/cockpit.py
 Right-hand drive, as in Indonesia. The eye is near (.36, -.20, 1.14). Moving parts are separate objects that
 scripts/cockpit.gd turns: steering wheel, needles, gear lever, pedals, hands, arms, torso, legs, feet, and the charm under the mirror."""
-import os, sys
+import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = sys.argv[:1] + ['--']
 from cars import *
 from mathutils.bvhtree import BVHTree
+from mathutils import Quaternion
 import random
 
 clear(); materials(); random.seed(4)
@@ -93,6 +94,8 @@ P(loft([[(x, .4185 - bow(x)*.8, z) for z in (.8215, .8180)] for x in xs], glow))
 X([loft([[(x, .420 - bow(x)*.8 + .006, z) for z in (.857, .853)] for x in part], stitch) for part in ([x for x in xs if x < .14], [x for x in xs if x > .58])])
 P(rbox((1.6, .03, .5), (0, .80, .40), carpet, .01)); P(rbox((1.7, 2.75, .03), (0, -.475, .17), carpet, .01))
 P(rbox((.40, .008, .004), (-.42, .4155, .742), M['Trim'], .001)); P(rbox((.40, .008, .004), (-.42, .409, .640), M['Trim'], .001)); P(rbox((.07, .010, .014), (-.42, .412, .728), alu, .004))
+for x in (-.40, DX):                                           # Defroster vents under the windscreen.
+    P(rbox((.30, .050, .004), top(x, .80, .9015), M['Trim'], .002)); X([rbox((.28, .0035, .004), top(x, .782 + .009*i, .9025), button, .001, 1, R(.5)) for i in range(5)])
 # Instrument hood and cluster.
 arc = lambda rx, rz, y, zc=.862: [(DX + rx*math.cos(a), y, zc + rz*math.sin(a)) for a in [math.pi*(-.06 + 1.12*i/28) for i in range(29)]]
 P(loft([arc(.205, .118, .60), arc(.226, .130, .52), arc(.232, .134, .435), arc(.226, .129, .418), arc(.214, .119, .425), arc(.198, .108, .60)], soft, angle=60))
@@ -225,8 +228,14 @@ def spoke(a, w=(.022, .016, .014), m=alu, flat=.30, y=.0):
 
 
 ringpos = lambda a, r, y: V((math.cos(a)*r, y, math.sin(a)*r)); rim = .178
-paddles = lambda m: [rbox((.045, .005, .075), (s*.105, .032, .045), m, .003, 2, R(-.25*s, 'Y')) for s in (1, -1)]
-keys = lambda m, n=2: [rbox((.013, .006, .013), (s*(.072 + .018*i), -.012, .013 - .019*j), m, .003) for s in (1, -1) for i in range(n) for j in range(2)]
+# Two thumb buttons, as on a sports wheel: nitro on the right spoke and the horn on the left one, where a thumb reaches
+# them with the fingers still round the rim. The middle of each button's face, seen from the wheel: x to the right,
+# y away from the driver.
+NITRO = V((.137, -.0190, .0080)); HORN = V((-NITRO.x, NITRO.y, NITRO.z))
+PRESS_LIFT, PRESS_TRAVEL, PRESS_GAP = .010, .0020, .0008     # The thumb waits this far over the button, pushes it in this far, and the glove stays this far off it.
+# Shift paddles: slim dark blades behind the spokes. Keys: small dark buttons with a mark each.
+paddles = lambda m: [o for s in (1, -1) for o in (rbox((.030, .004, .066), (s*.112, .030, .040), m, .003, 2, R(-.22*s, 'Y')), rbox((.012, .0012, .003), (s*.112, .0272, .058), tick, 0, 1, R(-.22*s, 'Y')))]
+keys = lambda m, n=2: [o for s in (1, -1) for i in range(n) for j in range(2) for o in (rbox((.013, .006, .013), (s*(.072 + .018*i), -.012, .013 - .019*j), m, .003), rbox((.0060, .0010, .0016), (s*(.072 + .018*i), -.0153, .013 - .019*j), [tick, M['Amber'], tick][(i + j) % 3], 0))]
 knob = lambda prof, m: lathe(prof, m, 'Z', 24, (0, 0, .140))
 # ---------------------------------------------------------------- the cabin round you: doors, seats, roof and what is behind you
 def wallx(s, y, z): return s*(.815 - .03*max(0, (z - .75)/.2) + .02*math.sin(max(0, min(1, (z - .3)/.4))*math.pi) - .020)
@@ -369,7 +378,7 @@ for car_ in CARS_:
         P(rbox((.300, .070, .030), (-.410, .500, .905), M['Trim'], .008, 2)); [X(gauge((-.505 + .095*i, .470, .945), .036, M['Trim'], (.35, .62, .48)[i], .30)) for i in range(3)]
         P(tube([(.150, .410, .745), (.150, .355, .745)], .005, alu, 8)); P(lathe([(-.004, .034), (.004, .034)], alu, 'Z', 26, (.150, .330, .760))); P(lathe([(-.050, .024), (.045, .033), (.047, .0345), (.045, .031), (.030, .030)], white_, 'Z', 26, (.150, .330, .760))); P(lathe([(.030, .030), (.031, 0)], mat('Water', (.32, .52, .62), .04, .2), 'Z', 26, (.150, .330, .760))); P(lathe([(-.020, .0278), (.016, .0312)], mat('CupBlue', (.08, .20, .52), .6), 'Z', 26, (.150, .330, .760)))
         P(rbox((.060, .005, .034), (-.66, front(.66) - .004, .790), paper, .001)); X([rbox((.10, .002, .010), (-.42, front(.42) - .012, .712 + .016*i), [white_, accent][i], 0) for i in range(2)])
-        WHEELS[car_] = [lathe([(.004, .050), (-.004, .050), (-.006, .030)], alu, 'Y', 32), lathe([(-.006, .030), (-.024, .026), (-.030, .018), (-.031, 0)], face, 'Y', 30), lathe([(-.032, 0), (-.0318, .010)], yellow, 'Y', 22)] + [spoke(a, (.020, .017, .017), alu, .16, .012) for a in (.0, math.pi, -math.pi/2)] + [lathe([(-.0035, .0055), (-.0035, 0)], face, 'Y', 12, ringpos(a, r, .006)) for a in (0, math.pi, -math.pi/2) for r in (.082, .104, .126)]
+        WHEELS[car_] = [lathe([(.004, .050), (-.004, .050), (-.006, .030)], alu, 'Y', 32), lathe([(-.006, .030), (-.024, .026), (-.030, .018), (-.031, 0)], face, 'Y', 30), lathe([(-.032, 0), (-.0318, .010)], yellow, 'Y', 22)] + [spoke(a, (.020, .017, .017), alu, .16, .012) for a in (.0, math.pi, -math.pi/2)] + [lathe([(-.0035, .0055), (-.0035, 0)], face, 'Y', 12, ringpos(a, r, .006)) for a in (0, math.pi, -math.pi/2) for r in (.082, .104)]
         KNOBS[car_] = [knob([(.004, .008), (.012, .020), (.030, .026), (.048, .020), (.056, 0)], white_), knob([(.0555, .006), (.0572, 0)], accent)]
         CHARMS[car_] = [ball((.010*math.cos(a), 0, -.047 + .012*math.sin(a)), .0044, mat('Bead', (.33, .15, .05), .4), 10) for a in [2*math.pi*i/9 for i in range(9)]] + [ball((0, 0, -.064), .006, accent, 10), tube([(0, 0, -.066), (0, 0, -.095)], [.0045, .0065], accent, 10)]
     if car_ == 'suv':                                        # Ready for the forest.
@@ -392,7 +401,7 @@ for car_ in CARS_:
         roll([(-.545, .06, 1.292), (.545, .06, 1.292)], .016); roll([(-.545, -.52, 1.335), (.545, -.52, 1.335)], .021); roll([(-.60, -.54, 1.20), (.66, -.54, .46)], .018)
         P(tube([(-.17, .30, .30), (-.17, .30, .50), (-.17, .30, .53)], [.052, .052, .030], red, 20)); P(tube([(-.17, .30, .53), (-.17, .30, .57)], .012, M['Trim'], 10)); P(rbox((.060, .004, .06), (-.17, .246, .42), white_, .002))
         X(gauge((-.245, .470, .950), .042, alu, .7, .30))
-        WHEELS[car_] = [lathe([(.004, .046), (-.004, .046), (-.005, .030)], M['Trim'], 'Y', 32), lathe([(-.005, .030), (-.020, .028), (-.024, .022), (-.024, 0)], alu, 'Y', 30)] + [spoke(a, (.024, .020, .018), M['Trim'], .15, .010) for a in (.0, math.pi, -math.pi/2)] + [lathe([(-.012, 0), (-.012, .0085), (-.002, .010)], [red, yellow][k], 'Y', 18, (s*.088, .004, .0 + .026*(k*2 - 1)*.55)) for s in (1, -1) for k in (0, 1)] + paddles(alu)
+        WHEELS[car_] = [lathe([(.004, .046), (-.004, .046), (-.005, .030)], M['Trim'], 'Y', 32), lathe([(-.005, .030), (-.020, .028), (-.024, .022), (-.024, 0)], alu, 'Y', 30)] + [spoke(a, (.024, .020, .018), M['Trim'], .15, .010) for a in (.0, math.pi, -math.pi/2)] + [lathe([(-.0105, 0), (-.0105, .0052), (-.0085, .0064), (-.002, .0070)], [red, yellow][k], 'Y', 18, (s*.088, .004, .0 + .026*(k*2 - 1)*.55)) for s in (1, -1) for k in (0, 1)] + paddles(carbon)
         KNOBS[car_] = [knob([(.0, .010), (.006, .0135), (.066, .0135), (.072, .009), (.072, 0)], alu), knob([(.040, .0142), (.046, .0142)], red)]
         CHARMS[car_] = [ball((0, 0, -.060), (.020, .024, .022), face, 18), rbox((.032, .010, .012), (0, -.019, -.060), chrome, .004, 3), rbox((.010, .050, .003), (0, 0, -.0375), red, .001), tube([(0, 0, -.030), (0, 0, -.042)], .002, chrome, 6)]
     if car_ == 'gt':                                         # A living room that does three hundred.
@@ -411,7 +420,7 @@ for car_ in CARS_:
         X([loft([[(x - .010, .78, deck(x) - .004), (x, .70, deck(x) + .020), (x, .52, deck(x) + .028), (x, .455, deck(x) + .002)], [(x + .010, .78, deck(x) - .004), (x + .004, .70, deck(x) + .020), (x + .004, .52, deck(x) + .028), (x + .010, .455, deck(x) + .002)]], carbon) for x in (-.72, -.60, -.48, -.36, -.24)])
         for s in (1, -1): P(tube([(.118*s - .02*(s < 0), .405, .640), (.120*s, .300, .600), (.112*s, .12, .590), (.100*s, -.10, .575)], [.016, .018, .014, .010], carbon, 12)); P(tube([(.118*s - .02*(s < 0), .392, .652), (.120*s, .295, .617), (.112*s, .12, .604)], .0026, glow, 6))
         X([rbox((.052, .030, .020), (-.10 + .0667*i, .060, 1.352), carbon, .004, 2) for i in range(4)]); X([tube([(-.10 + .0667*i, .058, 1.342), (-.10 + .0667*i, .040, 1.326)], [.0035, .005], chrome if i else red, 8) for i in range(4)])
-        WHEELS[car_] = [rbox((.150, .022, .076), (0, -.008, .004), carbon, .012, 3), rbox((.074, .003, .034), (0, -.0205, .016), face, .003, 2)] + [rbox((.0055, .003, .005), (-.030 + .010*i, -.0225, .025), [green, green, green, yellow, yellow, needle, needle][i], .001) for i in range(7)] + [rbox((.030, .003, .010), (0, -.0225, .010), lit, .001)] + [spoke(a, (.030, .024, .018), carbon, .34) for a in (.16, math.pi - .16, -.34, math.pi + .34)] + [lathe([(-.022, 0), (-.022, .0068), (-.010, .008)], m_, 'Y', 16, (x, -.004, z)) for x, z, m_ in ((-.060, .024, red), (.060, .024, green), (-.060, -.018, yellow), (.060, -.018, glow), (-.022, -.020, white_), (.022, -.020, accent))] + paddles(carbon)
+        WHEELS[car_] = [rbox((.150, .022, .076), (0, -.008, .004), carbon, .012, 3), rbox((.074, .003, .034), (0, -.0205, .016), face, .003, 2)] + [rbox((.0055, .003, .005), (-.030 + .010*i, -.0225, .025), [green, green, green, yellow, yellow, needle, needle][i], .001) for i in range(7)] + [rbox((.030, .003, .010), (0, -.0225, .010), lit, .001)] + [spoke(a, (.030, .024, .018), carbon, .34) for a in (.16, math.pi - .16, -.34, math.pi + .34)] + [lathe([(-.022, 0), (-.022, .0068), (-.010, .008)], m_, 'Y', 16, (x, -.004, z)) for x, z, m_ in ((-.060, .024, red), (.060, .024, green), (-.060, -.018, yellow), (.060, -.018, white_), (-.022, -.020, white_), (.022, -.020, accent))] + paddles(carbon)
         KNOBS[car_] = [knob([(0, .012), (.008, .018), (.052, .014), (.064, .020), (.066, 0)], carbon), knob([(.0665, .010), (.0665, 0)], red), rbox((.005, .003, .040), (0, -.0175, .170), glow, .001)]
         CHARMS[car_] = [rbox((.022, .003, .046), (0, 0, -.064), carbon, .004, 2), rbox((.014, .0036, .004), (0, -.0005, -.050), red, .001), rbox((.014, .0036, .002), (0, -.0005, -.074), white_, 0), tube([(0, 0, -.030), (0, 0, -.044)], .002, chrome, 6)]
     KITS[car_] = T[before:]; del T[before:]
@@ -449,10 +458,65 @@ for i in range(n):
 W.append(finish(bm, 'rim', [leather], 60)); ringpos = lambda a, r, y: V((math.cos(a)*r, y, math.sin(a)*r))
 W += [rbox((.0022, .002, .006), ringpos(2*math.pi*i/90, rim - .0145, -.004), stitch, 0, 1, R(-2*math.pi*i/90, 'Y')) for i in range(90) if math.sin(2*math.pi*i/90) > -.72]
 W.append(tube([ringpos(math.pi/2 + d, rim, 0) for d in (-.07, 0, .07)], .0168, accent, 16))
+GRIP = .13                                                   # Hands at nine and three, just above the spokes.
+grip_at = lambda s: Matrix.Translation(ringpos(GRIP if s > 0 else math.pi - GRIP, rim, 0)) @ R(-GRIP*s, 'Y').to_4x4()
+# The housings of both thumb buttons, in every car.
+for at in (NITRO, HORN):
+    W += [lathe([(at.y + .0046, .0088), (at.y + .0046, .0106), (at.y + .0062, .0112), (.0030, .0112)], button, 'Y', 28, (at.x, 0, at.z)), lathe([(at.y + .0036, .0080), (at.y + .0036, .0093), (at.y + .0054, .0093)], alu, 'Y', 28, (at.x, 0, at.z))]        # The cap stands well clear of its ring, so a thumb can push it in.
 wheel_ = join(W, 'SteeringWheel'); wheel_.location = (DX, .300, .844); wheel_.rotation_euler = (-.38, 0, 0)
+nb = lathe([(0, 0), (0, .0064), (.0012, .0077), (.0100, .0077)], glow, 'Y', 24, name='NitroButton'); nb.name = 'NitroButton'; nb.parent = wheel_; nb.location = NITRO
+hb = join([lathe([(0, 0), (0, .0064), (.0012, .0077), (.0100, .0077)], mat('Horn', (.62, .30, .04), .5), 'Y', 24), rbox((.0070, .0008, .0016), (0, .0002, 0), button, 0), rbox((.0016, .0008, .0050), (-.0027, .0002, 0), button, 0)], 'HornButton'); hb.parent = wheel_; hb.location = HORN
 VARIANTS = []                                                # Hung on the part they move with.
 for sort, parent, lists in (('Hub', wheel_, WHEELS), ('Knob', bpy.data.objects['GearLever'], KNOBS), ('Hang', bpy.data.objects['Charm'], CHARMS)):
     for car_, obs in lists.items(): o = join(obs, sort + '_' + car_); o.parent = parent; VARIANTS.append(o)
+
+# ---------------------------------------------------------------- how a glove moves
+# The fingers uncurl and the thumb swings from its two joints. Every pose is a shape of the same glove, and the game
+# blends from one to the next: a hand opens before it leaves the rim, and closes round what it takes hold of, so it
+# never has to pass through anything. All of this is in the coordinates of the right hand.
+THUMB = [(.0330, -.068, .002), (.0225, -.055, .008), (.0095, -.0405, .011), (-.0040, -.0305, .012), (-.0160, -.0256, .012), (-.0262, -.0238, .012)]; THUMB_R = [.0165, .0158, .0136, .0120, .0110, .0078]
+FINGER_R, FINGER_FROM, FINGER_STEPS = .0302, .10, 5
+smooth = lambda a, b, x: (lambda t: t*t*(3 - 2*t))(min(1, max(0, (x - a)/(b - a))))
+
+
+def uncurl(p, c):
+    """A point of a finger when its curl is c: 1 closed round the rim, 0 straight. Its length stays the same."""
+    a = math.atan2(p.y, p.x)
+    if a <= FINGER_FROM or c >= 1: return p.copy()
+    r = math.hypot(p.x, p.y); n = V((math.cos(FINGER_FROM), math.sin(FINGER_FROM), 0)); run = FINGER_R*(a - FINGER_FROM)
+    if c < 1e-4: q = n*r + V((-n.y, n.x, 0))*run
+    else: big = FINGER_R/c; a2 = FINGER_FROM + (a - FINGER_FROM)*c; q = n*(FINGER_R - big) + V((math.cos(a2), math.sin(a2), 0))*(big + r - FINGER_R)
+    return V((q.x, q.y, p.z))
+
+
+def on_thumb(p):
+    """How far along the thumb a point is (0 at its root, 5 at the tip), and how much it belongs to the thumb."""
+    if p.y > -.004 or p.x > .045: return 0, 0
+    best = (1e9, 0, 0)
+    for i in range(5):
+        a, b = V(THUMB[i]), V(THUMB[i + 1]); t = min(1, max(0, (p - a).dot(b - a)/(b - a).length_squared)); d = (p - a - (b - a)*t).length
+        if d < best[0]: best = (d, i + t, THUMB_R[i] + (THUMB_R[i + 1] - THUMB_R[i])*t)
+    return best[1], 1 - smooth(1.15, 1.7, best[0]/best[2])
+
+
+def thumb_bend(p, qa, qb):
+    """A point of the glove when the thumb turns by qa at its knuckle and by qb at its last joint."""
+    u, own = on_thumb(p)
+    if own <= 0 or u <= .6: return p.copy()
+    q = p.copy(); wa = own*smooth(.6, 1.6, u); wb = own*smooth(2.4, 3.6, u)
+    if wb > 0: q = V(THUMB[3]) + Quaternion().slerp(qb, wb) @ (q - V(THUMB[3]))
+    if wa > 0: q = V(THUMB[1]) + Quaternion().slerp(qa, wa) @ (q - V(THUMB[1]))
+    return q
+
+
+def thumb_to(target):
+    """The turns of both joints that put the pad of the thumb over `target`: a thumb pushes with its pad, not with its tip."""
+    a1, a3, tip = V(THUMB[1]), V(THUMB[3]), V(THUMB[4]).lerp(V(THUMB[5]), .3); far = (target - a1).length
+    bend = min((abs((a3 + Quaternion((0, 0, 1), b) @ (tip - a3) - a1).length - far), b) for b in [-.60 + .005*i for i in range(361)])[1]
+    qb = Quaternion((0, 0, 1), bend); now = a3 + qb @ (tip - a3) - a1
+    if abs(now.length - far) > .0005: print('THUMB CANNOT REACH', round(now.length, 4), round(far, 4))
+    return now.rotation_difference(target - a1), qb
+
 
 # ---------------------------------------------------------------- driver
 def hand(s, name):
@@ -463,18 +527,97 @@ def hand(s, name):
         H.append(tube([(.0440*s, -.050, z*.72), (.0450*s, -.030, z*.88), (.0420*s, -.010, z)] + [arcp(out - .0012*k/9, .10 + (reach - .10)*k/9, z) for k in range(10)], [r*1.20, r*1.28, r*1.30] + [r*q for q in (1.24, 1.14, 1.08, 1.12, 1.06, 1.0, 1.02, .95, .86, .66)], glove, 14))
         seams.append(tube([(.0455*s + .0075*s, -.004, z - .006), (.0455*s + .0085*s, -.002, z), (.0455*s + .0075*s, -.004, z + .006)], .0014, pad, 6))
     H += [rbox((.0235, .066, .078), (.0445*s, -.048, -.001), glove, .0115, 4), ball((.0450*s, -.052, 0), (.0150, .040, .040), glove, 18), ball((.0310*s, -.056, .006), (.0190, .030, .027), glove, 18)]      # Back of the hand, and the ball of the thumb on the front of the rim.
-    H.append(tube([(.0330*s, -.068, .002), (.0250*s, -.056, .022), (.0140*s, -.0420, .042), (.0050*s, -.0330, .060), (-.0010*s, -.0285, .077), (-.0045*s, -.0262, .092), (-.0060*s, -.0250, .101)], [.0165, .0162, .0142, .0120, .0124, .0108, .0070], glove, 16))
+    # The thumb lies across the front of the rim and points at the middle of the wheel, over the spoke: the grip of a racing driver.
+    TH = [(x*s, y, z) for x, y, z in THUMB]; TR = THUMB_R
+    H.append(tube(TH, TR, glove, 16))
     H.append(tube([(.0420*s, -.074, -.001), (.0420*s, -.090, -.003), (.0430*s, -.110, -.009)], [.0285, .0240, .0250], glove, 20, 1.14, (0, 0, 1)))
     h = melt(H, glove, .0022, name, 4, 0, .45); D = [h] + seams
     D.append(rbox((.0045, .034, .050), (.0578*s, -.046, -.002), pad, .0022, 3)); D.append(rbox((.0050, .008, .040), (.0588*s, -.034, -.002), accent, .002, 2)); D.append(rbox((.0050, .008, .034), (.0588*s, -.050, -.002), accent, .002, 2))
     D.append(tube([(.0420*s, -.088, -.004), (.0430*s, -.106, -.008)], [.0272, .0290], pad, 20, 1.14)); D.append(rbox((.006, .013, .026), (.0700*s, -.098, -.006), accent, .002, 2))
-    h = join(D, name); a = .13;                       # Hands at nine and three.
-    local = Matrix.Translation(ringpos(a if s > 0 else math.pi - a, rim, 0)) @ R(-a*s, 'Y').to_4x4()
-    h.matrix_world = wheel_.matrix_basis @ local; return h
+    h = join(D, name)
+    h.matrix_world = wheel_.matrix_basis @ grip_at(s); return h
 bpy.context.view_layer.update()
 HR, HL = hand(1, 'HandR'), hand(-1, 'HandL')
-# Where the left hand holds the gear knob: palm on top, wrist back.
+HANDS = {1: HR, -1: HL}
+BASE = {s: [V((v.co.x*s, v.co.y, v.co.z)) for v in o.data.vertices] for s, o in HANDS.items()}       # Both as a right hand.
+FACES = {s: [list(f.vertices) for f in o.data.polygons] for s, o in HANDS.items()}
+# To press a button the hand rolls a little way round the rim, towards the middle of the wheel, and the thumb
+# stretches out to it. The fingers stay round the rim.
+ROLL = .48
+press_pose = lambda s, k=1.0: grip_at(s) @ R(-ROLL*s*k, 'Z').to_4x4()
+towards = V((0, -1, 0)); away = (Quaternion((0, 0, 1), .50), Quaternion((0, 0, 1), -.15))           # The thumb lifted off the rim.
+KEYS = {}
+for s in HANDS:                                                 # Each glove is measured by itself: no two are melted quite alike.
+    tipr = THUMB_R[-1]; aim = lambda up: thumb_to(press_pose(1).inverted() @ (NITRO + towards*(tipr + up)))
+    for again in range(5):                                      # Until the glove itself is as close to the pushed button as it should be.
+        # Over the cap the glove stays just clear of the pushed cap; round it, just clear of the ring the cap sits in.
+        near = [(q, math.hypot(q.x - NITRO.x, q.z - NITRO.z)) for q in (press_pose(1) @ thumb_bend(p, *aim(PRESS_GAP - PRESS_TRAVEL)) for p in BASE[s])]
+        tipr += max(max(q.y for q, r in near if r < .0095) - (NITRO.y + PRESS_TRAVEL - PRESS_GAP), max(q.y for q, r in near if r < .0130) - (NITRO.y + .0036 - PRESS_GAP))
+    print('THUMBFIT', s, 'pad %.4f over the aim; over the middle of the cap the glove is %.4f under the face' % (tipr, max(q.y for q, r in near if r < .004) - NITRO.y))
+    KEYS[s] = dict([('Open%d' % (i + 1), [uncurl(p, 1 - (i + 1)/FINGER_STEPS) for p in BASE[s]]) for i in range(FINGER_STEPS)]
+                   + [(nm, [thumb_bend(p, *q) for p in BASE[s]]) for nm, q in (('ThumbOut', away), ('ThumbOver', aim(PRESS_LIFT)), ('ThumbDown', aim(PRESS_GAP - PRESS_TRAVEL)))])
+for s, o in HANDS.items():
+    o.shape_key_add(name='Basis')
+    for nm, points in KEYS[s].items():
+        k = o.shape_key_add(name=nm)
+        for i, q in enumerate(points): k.data[i].co = (q.x*s, q.y, q.z)
+for s, nm in ((1, 'NitroGrip'), (-1, 'HornGrip')):               # Where each hand is when its thumb is on the button.
+    e = bpy.data.objects.new(nm, None); bpy.context.scene.collection.objects.link(e); e.matrix_world = wheel_.matrix_basis @ press_pose(s)
+
+
+def shaped(s, fingers=0.0, out=0.0, thumb_over=0.0, thumb_down=0.0):
+    """The glove as the game shapes it: fingers 0 closed to 1 straight, in steps; the thumb's poses mixed."""
+    K = KEYS[s]; at = fingers*FINGER_STEPS; mix = [(K['Open%d' % (i + 1)], max(0, 1 - abs(at - (i + 1)))) for i in range(FINGER_STEPS)] + [(K['ThumbOut'], out), (K['ThumbOver'], thumb_over), (K['ThumbDown'], thumb_down)]
+    mix = [(points, w) for points, w in mix if w > 0]; res = []
+    for i, p in enumerate(BASE[s]):
+        q = p.copy()
+        for points, w in mix: q += (points[i] - p)*w
+        res.append(V((q.x*s, q.y, q.z)))
+    return res
+
+
+def tree_of(obs):
+    vs, fs = [], []
+    for o in obs:
+        k = len(vs); vs += [o.matrix_local @ v.co if o.parent else v.co.copy() for v in o.data.vertices]; fs += [[k + i for i in f.vertices] for f in o.data.polygons]
+    return BVHTree.FromPolygons(vs, fs)
+cuts = lambda s, points, pose, tree: len(BVHTree.FromPolygons([pose @ q for q in points], FACES[s]).overlap(tree))
+# How far the button is in under the thumb, at eleven steps of the push: measured on the glove itself, so that the
+# cap always stays just clear of it. The game reads this table.
+PUSH = {}
+for s in HANDS:
+    rows = [[press_pose(1) @ V((q.x*s, q.y, q.z)) for q in shaped(s, 0, 0, 1 - k/10, k/10)] for k in range(11)]
+    under = [i for i in range(len(BASE[s])) if any(math.hypot(row[i].x - NITRO.x, row[i].z - NITRO.z) < .0095 for row in rows[5:])]
+    PUSH[s] = [round(min(PRESS_TRAVEL, max(0, max(row[i].y for i in under) - NITRO.y + PRESS_GAP)), 5) for row in rows]
+pushed_in = lambda s, k: (lambda at: PUSH[s][int(at)] + (PUSH[s][min(10, int(at) + 1)] - PUSH[s][int(at)])*(at - int(at)))(min(10, max(0, k*10)))
+cap = lambda o, deep: BVHTree.FromPolygons([o.matrix_local @ v.co + V((0, deep, 0)) for v in o.data.vertices], [list(f.vertices) for f in o.data.polygons])
+# Where the left hand holds the gear knob: palm on top, wrist back. Every knob is different, so for each car the
+# hand comes down until the palm lies on it, and the fingers and the thumb close until they touch.
 e = bpy.data.objects.new('ShiftGrip', None); bpy.context.scene.collection.objects.link(e); e.location = (-.002, .150, .742); e.rotation_euler = (R(-.12) @ R(math.pi/2 - .15, 'Y')).to_euler()
+OPEN, HOVER = .72, .12                                        # How far the fingers open to let go, and from how far over the knob the hand comes straight down.
+lever_ = bpy.data.objects['GearLever']; hold = lambda z: Matrix.Translation((-.002, 0, z - lever_.location.z)) @ (R(-.12) @ R(math.pi/2 - .15, 'Y')).to_4x4()
+FIT = {'press': {'travel': PRESS_TRAVEL, 'open': OPEN, 'steps': FINGER_STEPS, 'push': {'R': PUSH[1], 'L': PUSH[-1]}}, 'knobs': {}}
+for car_ in WHEELS:
+    stick = tree_of([lever_, bpy.data.objects['Knob_' + car_]]); z, f, t = .800, OPEN, 1.0
+    while z > .700 and not cuts(-1, shaped(-1, OPEN, 1), hold(z - .001), stick): z -= .001
+    z += .0005
+    while f > 0 and not cuts(-1, shaped(-1, f - .04, 1), hold(z), stick): f -= .04
+    f = max(0, f)
+    while t > 0 and not cuts(-1, shaped(-1, f, t - .1), hold(z), stick): t -= .1
+    t = max(0, t)
+    wheel_tree = tree_of([wheel_, bpy.data.objects['Hub_' + car_], nb, hb]); bare = tree_of([wheel_, bpy.data.objects['Hub_' + car_]])
+    # Where a thick spoke meets the rim the fingers cannot close all the way: they lie on the back of the spoke.
+    rest = 0.0
+    while rest < .5 and any(cuts(s, shaped(s, rest), grip_at(s), wheel_tree) for s in (1, -1)): rest += .04
+    FIT['knobs'][car_] = {'height': round(z, 4), 'fingers': round(f, 3), 'thumb': round(t, 3), 'rest': round(rest, 3)}
+    report = {'on the rim': [cuts(s, shaped(s, rest), grip_at(s), wheel_tree) for s in (1, -1)],
+              'letting go': [cuts(-1, shaped(-1, rest + (OPEN - rest)*k, k), grip_at(-1), wheel_tree) for k in (.25, .5, .75, 1)],
+              'to the button': [cuts(s, shaped(s, rest, 0, k), press_pose(s, k), wheel_tree) for s in (1, -1) for k in (.25, .5, .75, 1)],
+              'pushing it': [cuts(s, shaped(s, rest, 0, 1 - k, k), press_pose(s), bare) for s in (1, -1) for k in (.25, .5, .7, .8, .9, 1)],
+              'the button': [cuts(s, shaped(s, rest, 0, 1 - k, k), press_pose(s), cap(nb if s > 0 else hb, pushed_in(s, k))) for s in (1, -1) for k in (.05, .25, .5, .65, .7, .75, .8, .85, .9, .95, 1)],
+              'on the knob': [cuts(-1, shaped(-1, f, t), hold(z), stick)] + [cuts(-1, shaped(-1, OPEN + (f - OPEN)*k, 1 + (t - 1)*k), hold(z), stick) for k in (0, .25, .5, .75)] + [cuts(-1, shaped(-1, OPEN, 1), hold(z + HOVER*k), stick) for k in (.1, .25, .5, 1)]}
+    print('FIT', car_, FIT['knobs'][car_], {k: v for k, v in report.items()})
+json.dump(FIT, open(os.path.join(ROOT, 'data', 'cockpit.json'), 'w'), indent=1)
 
 
 def limb(name, length, shape, m, cuff=False):
