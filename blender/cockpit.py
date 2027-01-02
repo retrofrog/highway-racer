@@ -1,6 +1,6 @@
 """Interior and driver, seen from the driver's seat:  blender -b --factory-startup -P blender/cockpit.py
 Right-hand drive, as in Indonesia. The eye is near (.36, -.20, 1.14). Moving parts are separate objects that
-scripts/cockpit.gd turns: steering wheel, needles, gear lever, hands, arms, feet, and the charm under the mirror."""
+scripts/cockpit.gd turns: steering wheel, needles, gear lever, pedals, hands, arms, torso, legs, feet, and the charm under the mirror."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = sys.argv[:1] + ['--']
@@ -109,7 +109,7 @@ for x, n, minor in ((.27, 11, 4), (.45, 9, 4)):
     P(lathe([(-.012, 0), (-.012, .009), (0, .011)], M['Trim'], 'Y', 20, c))
 P(rbox((.034, .004, .046), (DX, .575, .868), M['Trim'], .003, 1, tilt)); X([rbox((.006, .003, .004), (DX - .012 + .008*i, .573, .905), [M['Amber'], glow, needle, tick][i], .001) for i in range(4)])
 # Column, stalks and shroud.
-P(tube([(DX, .36, .815), (DX, .46, .775), (DX, .60, .72)], [.045, .055, .06], dash, 16)); X([tube([(DX + .04*s, .385, .812), (DX + .13*s, .355, .835), (DX + .165*s, .345, .842)], [.009, .008, .011], M['Trim'], 10) for s in (1, -1)])
+P(tube([(DX, .322, .830), (DX, .36, .815), (DX, .46, .775), (DX, .60, .72)], [.043, .045, .055, .06], dash, 16)); X([tube([(DX + .04*s, .385, .812), (DX + .13*s, .355, .835), (DX + .165*s, .345, .842)], [.009, .008, .011], M['Trim'], 10) for s in (1, -1)])
 # Floating screen; the picture is drawn by the game.
 P(rbox((.262, .018, .156), (-.055, .425, .935), M['Trim'], .010, 3, R(-.12))); P(rbox((.05, .05, .10), (-.055, .455, .87), dash, .01))
 # Climate knobs, buttons, start button, hazard switch.
@@ -171,8 +171,10 @@ def strap(pts, w=.024):
 P(rbox((.05, .05, .10), (.225, -.34, .47), M['Trim'], .01)); P(rbox((.03, .012, .02), (.225, -.312, .505), M['Lens'], .003)); P(strap([(.735, -.45, 1.08), (.64, -.40, 1.04), (.565, -.335, .985)]))
 strap_ = lambda pts: strap([(x, y, z) for x, y, z in pts], .022)
 # Pedals.
-for x, w, z in ((.475, .055, .33), (.375, .075, .36), (.275, .065, .36)):
-    P(rbox((w, .014, .11), (x, .665, z), alu, .006, 2, R(-.55))); X([rbox((w*.8, .006, .006), (x, .652 + .011*i, z - .024 + .019*i), M['Trim'], .002, 1, R(-.55)) for i in range(4)]); P(tube([(x, .68, z + .03), (x, .76, z + .16)], .010, M['Trim'], 8))
+PEDALS = {}                                                  # Joined later: each one swings from its hinge, under the dashboard.
+for nm, x, w, z in (('PedalGas', .475, .055, .33), ('PedalBrake', .375, .075, .36), ('PedalClutch', .275, .065, .36)):
+    PEDALS[nm] = (V((x, .76, z + .16)), [rbox((w, .014, .11), (x, .665, z), alu, .006, 2, R(-.55))] + [rbox((w*.8, .006, .006), (x, .652 + .011*i, z - .024 + .019*i), M['Trim'], .002, 1, R(-.55)) for i in range(4)] + [tube([(x, .68, z + .03), (x, .76, z + .16)], .010, M['Trim'], 8)])
+    P(rbox((w + .03, .05, .03), (x, .775, z + .17), dash, .008, 2))
 P(rbox((.09, .02, .22), (.175, .68, .32), M['Trim'], .008, 2, R(-.6)))
 # ---------------------------------------------------------------- what makes every car its own: Kit_<car>, one is shown at a time
 CARS_ = ('sedan', 'angkot', 'hachi', 'suv', 'sport', 'gt', 'hyper')
@@ -414,6 +416,8 @@ for car_ in CARS_:
         CHARMS[car_] = [rbox((.022, .003, .046), (0, 0, -.064), carbon, .004, 2), rbox((.014, .0036, .004), (0, -.0005, -.050), red, .001), rbox((.014, .0036, .002), (0, -.0005, -.074), white_, 0), tube([(0, 0, -.030), (0, 0, -.044)], .002, chrome, 6)]
     KITS[car_] = T[before:]; del T[before:]
 join(T, 'Interior')
+for nm, (hinge, parts) in PEDALS.items():
+    o = join(parts, nm); o.data.transform(Matrix.Translation(-hinge)); o.location = hinge
 for car_, obs in KITS.items(): join(obs, 'Kit_' + car_)
 
 
@@ -445,7 +449,7 @@ for i in range(n):
 W.append(finish(bm, 'rim', [leather], 60)); ringpos = lambda a, r, y: V((math.cos(a)*r, y, math.sin(a)*r))
 W += [rbox((.0022, .002, .006), ringpos(2*math.pi*i/90, rim - .0145, -.004), stitch, 0, 1, R(-2*math.pi*i/90, 'Y')) for i in range(90) if math.sin(2*math.pi*i/90) > -.72]
 W.append(tube([ringpos(math.pi/2 + d, rim, 0) for d in (-.07, 0, .07)], .0168, accent, 16))
-wheel_ = join(W, 'SteeringWheel'); wheel_.location = (DX, .335, .83); wheel_.rotation_euler = (-.38, 0, 0)
+wheel_ = join(W, 'SteeringWheel'); wheel_.location = (DX, .300, .844); wheel_.rotation_euler = (-.38, 0, 0)
 VARIANTS = []                                                # Hung on the part they move with.
 for sort, parent, lists in (('Hub', wheel_, WHEELS), ('Knob', bpy.data.objects['GearLever'], KNOBS), ('Hang', bpy.data.objects['Charm'], CHARMS)):
     for car_, obs in lists.items(): o = join(obs, sort + '_' + car_); o.parent = parent; VARIANTS.append(o)
@@ -485,7 +489,7 @@ def limb(name, length, shape, m, cuff=False):
         for w, m_ in ((.0085, cuffs), (.0030, pad)): O.append(loft([[(math.sin(d)*(rr + .0028 + (.0006 if m_ == pad else 0)), length*u, math.cos(d)*(rr*1.05 + .0034 + (.0006 if m_ == pad else 0))) for d in (-w/rr, 0, w/rr)] for u in [.10 + .70*q/16 for q in range(17)] for rr in [shape[0] + (shape[-1] - shape[0])*u + .006*math.sin(math.pi*u)]], m_, 'stripe'))
     return join(O, name)
 for s in 'RL':
-    limb('UpperArm' + s, .285, (.062, .057, .051, .049), jacket); limb('Forearm' + s, .262, (.0475, .0480, .0400, .0315, .0285), jacket, True)
+    limb('UpperArm' + s, .300, (.062, .057, .051, .049), jacket); limb('Forearm' + s, .275, (.0475, .0480, .0400, .0315, .0285), jacket, True)
 
 chest = [ball((DX, -.335, .74), (.175, .118, .20), jacket), ball((DX, -.315, .56), (.158, .125, .13), jacket), ball((DX, -.30, .455), (.170, .140, .085), jacket), ball((DX, -.325, .86), (.165, .098, .10), jacket)]
 chest += [ball((DX + .165*s, -.315, .895), (.078, .078, .072), jacket) for s in (1, -1)] + [ball((DX + .075*s, -.265, .80), (.082, .060, .070), jacket) for s in (1, -1)] + [tube([(DX, -.34, .93), (DX, -.33, 1.0)], [.085, .064], jacket)]
@@ -497,11 +501,17 @@ for i in range(2): B_.append(tube([on_chest(DX - .150 + .02*k, .815 - .035*i, .0
 B_.append(rbox((.060, .006, .034), on_chest(DX + .085, .865, .003), tick if False else mat('Patch', (.85, .84, .80), .8), .003))
 B_.append(strap([(.565, -.335, .985)] + [on_chest(.545 - .0235*i, .955 - .0345*i, .006) for i in range(13)] + [(.232, -.30, .505)])); B_.append(strap([(.225, -.30, .50)] + [on_chest(.235 + .025*i, .470 - .004*math.sin(math.pi*i/10), .008) for i in range(1, 11)] + [(.545, -.30, .47)]))
 B_.append(melt([tube([(DX, -.325, .97), (DX, -.318, 1.035)], [.056, .054], skin, 18), ball((DX, -.32, .975), (.075, .07, .02), skin)], skin, .008, 'neck', 5))
-for s in (1, -1):
-    hip, knee, ankle = V((DX + .088*s, -.24, .465)), V((DX + .135*s, .215, .555)), V((DX + (.115 if s > 0 else .165)*s, .555, .275))
-    leg = [tube([hip, hip.lerp(knee, .5) + V((0, 0, .018)), knee], [.093, .083, .066], jeans, 20), ball(knee, (.068, .070, .066), jeans), tube([knee, knee.lerp(ankle, .4) + V((0, -.012, 0)), ankle], [.064, .060, .050], jeans, 20)]
-    B_.append(melt(leg, jeans, .010, 'leg', 6, .0020, .6)); B_.append(tube([hip + V((.080*s, .05, .02)), hip.lerp(knee, .55) + V((.080*s, 0, .012)), knee + V((.064*s, 0, 0))], .0022, stitch, 6))
-join(B_, 'Driver')
+HIPS = V((DX, -.27, .47)); torso = join(B_, 'Torso'); torso.data.transform(Matrix.Translation(-HIPS)); torso.location = HIPS
+def aim(o, a, b):
+    """Puts a limb that was built along +y at `a`, pointing to `b`."""
+    y = (V(b) - V(a)).normalized(); x = y.cross(V((0, 0, 1))).normalized(); z = x.cross(y)
+    o.matrix_world = Matrix.Translation(a) @ Matrix((x, y, z)).transposed().to_4x4(); return o
+THIGH, SHIN = .466, .418                                     # As in scripts/cockpit.gd.
+for s, k in ((1, 'R'), (-1, 'L')):
+    hip, knee, ankle = V((DX + .088*s, -.24, .465)), V((DX + .135*s, .215, .555)), V((DX + (.115 if s > 0 else -.185), .532, .285))
+    th = melt([tube([(0, 0, 0), (0, THIGH*.5, .018), (0, THIGH, 0)], [.093, .083, .066], jeans, 20), ball((0, THIGH, 0), (.068, .070, .066), jeans)], jeans, .010, 'thigh', 6, .0020, .6)
+    aim(join([th, tube([(.080*s, .05, .02), (.079*s, THIGH*.55, .012), (.064*s, THIGH, 0)], .0022, stitch, 6)], 'Thigh' + k), hip, knee)
+    aim(melt([ball((0, 0, 0), (.066, .068, .066), jeans), tube([(0, 0, 0), (0, SHIN*.4, -.012), (0, SHIN, 0)], [.064, .060, .050], jeans, 20)], jeans, .010, 'Shin' + k, 6, .0020, .6), knee, ankle)
 for s, nm in ((1, 'ShoeR'), (-1, 'ShoeL')):                       # The heel is the origin, so the foot can press.
     up = [ball((0, .03, .045), (.040, .050, .042), shoe), tube([(0, .02, .05), (0, .12, .042), (0, .20, .030), (0, .245, .028)], [.040, .041, .042, .032], shoe, 16, .82), tube([(0, .01, .06), (0, -.012, .11)], [.041, .044], shoe, 16)]
     o = [melt(up, shoe, .006, 'up', 5, 0, .6), tube([(0, -.012, .010), (0, .08, .009), (0, .17, .009), (0, .258, .014)], [.040, .043, .047, .034], sole, 16, .30)] + [rbox((.052, .006, .005), (0, .085 + .024*i, .083 - .008*i), accent, .002, 1, R(-.3)) for i in range(4)] + [rbox((.003, .09, .012), (.043*k, .09, .045), accent, .001) for k in (1, -1)]
@@ -512,7 +522,7 @@ for x, nm in ((.27, 'NeedleSpeed'), (.45, 'NeedleRpm')):
 
 # ---------------------------------------------------------------- soft contact shadows, stored per corner
 bpy.context.view_layer.update()
-still = [bpy.data.objects[n] for n in ('Interior', 'Driver', 'SteeringWheel', 'GearLever')]
+still = [bpy.data.objects[n] for n in ('Interior', 'Torso', 'ThighR', 'ThighL', 'SteeringWheel', 'GearLever')]
 def world_tree(obs):
     vs, fs = [], []
     for o in obs:

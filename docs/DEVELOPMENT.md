@@ -19,7 +19,7 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `scripts/hints.gd`: the tips in the first drives; `scripts/middle.gd`: the bushes between both roads
 - `scripts/wind.gd`: the air rushing past in the driver's seat
 - `scripts/scenery.gd`: time of day and weather per map
-- `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, your hands and arms and everything that moves in there; `blender/driver.py` and `scripts/driver_figure.gd`: the driver seen from outside
+- `blender/cockpit.py` and `scripts/cockpit.gd`: the interior and the driver you look down on. Hands, arms, torso, thighs, shins, shoes and pedals are parts of their own: the hands hold the rim and turn with it (`WHEEL_LOCK`), arms and legs are solved from the hands and feet (`_reach`, `_stand`), and the left hand and foot go to the gear lever and the clutch just before a change (`_change_gear`). `blender/driver.py` and `scripts/driver_figure.gd`: the driver seen from outside, who follows the same wheel angle
 - `scripts/replay.gd`: the replay and its cameras; `scripts/ghost.gd`: recording, sharing and playing back your fastest drive; `scripts/race.gd` and `racer.gd`: the ghost or the other player on the road
 - `scripts/split_screen.gd`: two players; `scripts/seat.gd`: the controls of one of them
 - `scripts/player_car.gd`: engine, brakes, tyre and steering model

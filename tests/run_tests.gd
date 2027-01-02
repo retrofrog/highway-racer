@@ -46,6 +46,7 @@ func _run() -> void:
 		_test_bends_need_care()
 		await _test_keys()
 		_test_views()
+		_test_driver()
 		_test_bends_are_drawn()
 		_test_steering_and_barriers()
 		_test_steering_feel()
@@ -368,6 +369,76 @@ func _test_keys() -> void:
 	key.pressed = false
 	Input.parse_input_event(key)
 	game.manual = true
+
+
+## The driver in the cockpit: hands on the wheel, feet on the pedals, legs on the feet, hand on the gear lever.
+func _test_driver() -> void:
+	_start(1, false)
+	game.camera.view = ChaseCamera.View.SEAT
+	var c := game.player.cockpit
+	var p := game.player
+	# Steering: both hands stay where they hold the rim, however far it turns.
+	c._to_lever = 0.0
+	c._horn = 0.0
+	var slipped := 0.0
+	var stretched := 0.0
+	for turn: float in [0.0, 0.5, -0.5, Cockpit.WHEEL_LOCK, -Cockpit.WHEEL_LOCK]:
+		c._pose(turn)
+		for side: String in ["R", "L"]:
+			var held: Transform3D = c._parts.SteeringWheel.transform.affine_inverse() * c._parts["Hand" + side].transform
+			slipped = maxf(slipped, held.origin.distance_to(c._grip["Hand" + side].origin))
+			stretched = maxf(stretched, _limb_gap(c, "UpperArm" + side, "Forearm" + side, Cockpit.UPPER_ARM))
+	_check("hands hold the wheel while it turns", slipped < 0.001, "%.3f m" % slipped)
+	_check("arms stay in one piece at full lock", stretched < 0.002, "%.3f m" % stretched)
+	c._pose(0.0)
+	var bent: float = rad_to_deg((-c._parts.UpperArmR.basis.z).angle_to(-c._parts.ForearmR.basis.z))
+	_check("elbows are bent on the straight", bent > 25.0, "%.0f degrees" % bent)
+	# Pedals: gas down under the right foot, then the foot goes over to the brake, and the leg with it.
+	for i in 40:
+		_hold_lane()
+		game.simulate(STEP, 1, 0, 0)
+	var gas_foot: Vector3 = c._parts.ShoeR.position
+	_check("gas pedal goes down under the foot", c._gas > 0.9 and c._brake < 0.05 and c._parts.PedalGas.basis.get_euler().x > 0.2 and c._parts.PedalBrake.basis.is_equal_approx(c._rest.PedalBrake.basis), "%.2f %.2f" % [c._gas, c._brake])
+	for i in 40:
+		_hold_lane()
+		game.simulate(STEP, 0, 1, 0)
+	_check("right foot goes over to the brake", c._parts.ShoeR.position.x < gas_foot.x - 0.09 and c._brake > 0.9 and c._gas < 0.05 and c._parts.PedalBrake.basis.get_euler().x > 0.2, "%.3f m, brake %.2f" % [gas_foot.x - c._parts.ShoeR.position.x, c._brake])
+	var loose := 0.0
+	for side: String in ["R", "L"]:
+		var ankle: Vector3 = c._parts["Shoe" + side].transform * Cockpit.ANKLE
+		var shin: Transform3D = c._parts["Shin" + side].transform
+		loose = maxf(loose, (shin.origin - shin.basis.z * Cockpit.SHIN).distance_to(ankle))
+		loose = maxf(loose, _limb_gap(c, "Thigh" + side, "Shin" + side, Cockpit.THIGH))
+	_check("legs follow the feet", loose < 0.002, "%.3f m" % loose)
+	# A gear change: the lever never moves without the hand on it, and the hand comes back to the wheel.
+	_start(1, false)
+	var alone := 0
+	var changes := 0
+	var on_wheel := 0
+	var before := c._stick
+	var gear := p.gear
+	var clutch_at_change := 1.0
+	for i in 60 * 9:
+		_hold_lane()
+		game.simulate(STEP, 1, 0, 0)
+		if p.gear != gear:
+			gear = p.gear
+			changes += 1
+			clutch_at_change = minf(clutch_at_change, c._left_foot)
+		if not c._stick.is_equal_approx(before) and c._to_lever < 1.0:
+			alone += 1
+		before = c._stick
+		on_wheel += 1 if c._to_lever <= 0.0 else 0
+	_check("the gear lever only moves in the hand", changes >= 3 and alone == 0, "%d changes, %d frames alone" % [changes, alone])
+	_check("the lever ends where the gear is", c._stick.is_equal_approx(Cockpit.gate(p.gear)), "%s in gear %d" % [c._stick, p.gear + 1])
+	_check("the left foot is at the clutch for a change", clutch_at_change > 0.5, "%.2f" % clutch_at_change)
+	_check("the hand is on the wheel most of the time", on_wheel > 60 * 9 * 0.6 and c._to_lever <= 0.0, "%d of %d frames" % [on_wheel, 60 * 9])
+
+
+## How far the end of one limb is from the start of the next.
+func _limb_gap(c: Cockpit, first: String, second: String, length: float) -> float:
+	var limb: Transform3D = c._parts[first].transform
+	return (limb.origin - limb.basis.z * length).distance_to(c._parts[second].position)
 
 
 func _test_views() -> void:

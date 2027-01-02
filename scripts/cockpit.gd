@@ -1,16 +1,26 @@
 class_name Cockpit
 extends Node3D
 ## The interior and the driver seen from the driver's seat (blender/cockpit.py). Right-hand drive.
-## The arms reach for the hands. The hands slide along the wheel, and the left one leaves it for the gear lever and the horn.
-## Shoulders and elbows give way to braking, bends and the shaking of the road.
+## The hands hold the wheel and turn with it; the left one leaves it for the gear lever and the horn. The arms reach
+## for the hands and the legs for the feet. The right foot goes from the gas to the brake, the left one to the clutch,
+## and the pedals go down under them. The torso leans with braking, power and bends.
 
 const EYE := Vector3(0.36, 1.14, 0.20)
 const LAYER := 2                 # Render layer, so the mirror does not show the interior.
-const UPPER_ARM := 0.285
-const FOREARM := 0.262
+const UPPER_ARM := 0.300
+const FOREARM := 0.275
+const THIGH := 0.466
+const SHIN := 0.418
+const ANKLE := Vector3(0.0, 0.075, -0.050)        # From the heel to the ankle, in the shoe.
+const SHOULDER_HEIGHT := 0.44                     # Above the hips, which is where the torso leans from.
+const WHEEL_LOCK := 1.2          # Most the wheel turns, in radians: well under a quarter turn, so the hands never let go.
+const PEDAL_TRAVEL := 0.25       # How far a pedal swings, in radians.
+const FOOT_TRAVEL := 0.24        # How far the foot tips to push it there.
+const REACH_TIME := 0.17         # For the hand to go from the wheel to the gear lever.
+const STICK_SPEED := 13.0        # Of the lever through the gate, in steps a second.
+const SOON := 0.18               # The hand leaves the wheel this long before the gear change.
 const WRIST := Vector3(0.043, -0.010, 0.108)      # From the grip to the wrist, for the right hand.
 const SHOULDER := Vector3(0.19, 0.905, 0.300)     # Right one, from the middle of the seat.
-const SHIFT_TIME := 0.42         # For the hand to go to the lever and back.
 const FULL_DIAL := 400.0         # km/h.
 ## Colour of the trim and the leather in each car.
 const TRIMS := {
@@ -62,7 +72,9 @@ var _sway_speed := Vector3.ZERO
 var _clock := 0.0
 var _shake := Vector3.ZERO
 var _jacket: StandardMaterial3D
-var _shifting := 0.0             # 1 at the moment of a gear change, then down to 0.
+var _to_lever := 0.0             # Left hand: 0 on the wheel, 1 on the gear lever.
+var _stick := Vector2(-1, 1)     # The lever in its gate: across (-1 to 1) and forward (1) or back (-1).
+var _dwell := 0.0                # The hand stays on the lever a moment after the gear is in.
 var _charm := Vector2.ZERO       # Swing of the charm under the mirror.
 var _charm_speed := Vector2.ZERO
 var _light: DirectionalLight3D
@@ -70,6 +82,10 @@ var _reading: OmniLight3D        # Soft light from the roof, so the interior is 
 var _glow: OmniLight3D           # From the dashboard, in the colour of the trim.
 var _night := false
 var _right_foot := 0.0           # 0 on the gas, 1 on the brake.
+var _left_foot := 0.0            # 0 on the footrest, 1 on the clutch.
+var _gas := 0.0                  # How far each pedal is down.
+var _brake := 0.0
+var _clutch := 0.0
 
 
 ## Built once, then moved from car to car.
@@ -79,7 +95,8 @@ func _ready() -> void:
 	_built = true
 	var root: Node = (load("res://models/cockpit.glb") as PackedScene).instantiate()
 	add_child(root)
-	for part: String in ["SteeringWheel", "NeedleSpeed", "NeedleRpm", "GearLever", "Charm", "HandR", "HandL", "UpperArmR", "UpperArmL", "ForearmR", "ForearmL", "ShoeR", "ShoeL", "ShiftGrip"]:
+	for part: String in ["SteeringWheel", "NeedleSpeed", "NeedleRpm", "GearLever", "Charm", "HandR", "HandL", "UpperArmR", "UpperArmL", "ForearmR", "ForearmL", "ShoeR", "ShoeL", "ShiftGrip",
+			"Torso", "ThighR", "ThighL", "ShinR", "ShinL", "PedalGas", "PedalBrake", "PedalClutch"]:
 		_parts[part] = root.find_child(part, true, false)
 		_rest[part] = _parts[part].transform
 	for hand: String in ["HandR", "HandL"]:
@@ -318,27 +335,76 @@ func show_view(on: bool) -> void:
 func drive(delta: float, car: PlayerCar) -> void:
 	_turn("NeedleSpeed", 120.0 - 240.0 * clampf(car.speed * 3.6 / FULL_DIAL, 0.0, 1.05))
 	_turn("NeedleRpm", 120.0 - 240.0 * clampf(car.rpm / 8000.0, 0.0, 1.05))
-	if car.gear != _gear:
-		_gear = car.gear
-		_shifting = 1.0
-		_gear_label.text = str(_gear + 1)
-	_shifting = maxf(0.0, _shifting - delta / SHIFT_TIME)
+	_change_gear(delta, car)
 	_horn = maxf(0.0, _horn - delta / 0.38)
 	_clock += delta
-	# The shoulders hang on springs: forward when braking, back under power, outwards in a bend.
-	var push_ := Vector3(clampf(car.side_acceleration * 0.0011, -0.034, 0.034), clampf(-absf(car.pull) * 0.0004, -0.012, 0.0), clampf(car.pull * 0.0022, -0.050, 0.022))
+	# The torso hangs on springs: forward when braking, back under power, outwards in a bend.
+	var push_ := Vector3(clampf(car.side_acceleration * 0.0014, -0.045, 0.045), 0.0, clampf(car.pull * 0.0030, -0.070, 0.024))
 	var step := minf(delta, 0.03)
 	_sway_speed += ((push_ - _sway) * 120.0 - _sway_speed * 14.0) * step
 	_sway += _sway_speed * step
+	_parts.Torso.basis = _rest.Torso.basis * Basis(Vector3.BACK, -_sway.x / SHOULDER_HEIGHT) * Basis(Vector3.RIGHT, _sway.z / SHOULDER_HEIGHT)
 	var shaking := clampf(car.speed / 90.0, 0.0, 1.0) * 0.0011 * (1.0 + 2.0 * car.rough)
 	_shake = Vector3(sin(_clock * 31.0), sin(_clock * 43.0 + 1.0), sin(_clock * 27.0 + 2.0)) * shaking
-	_pose(clampf(car.steering * 0.75 + car.bend * 40.0, -1.3, 1.3) * 0.8)
+	_pose(wheel_angle(car))
 	_press_pedals(delta, car)
 	# The charm hangs from the mirror and swings against every push.
 	var push := Vector2(car.pull, car.side_acceleration) * Vector2(0.55, -0.30) + Vector2(sin(_clock * 23.0), sin(_clock * 31.0)) * 9.0 * pow(clampf(car.speed / 90.0, 0.0, 1.0), 2.0)
 	_charm_speed += (push - _charm * 95.0 - _charm_speed * 3.2) * minf(delta, 0.03)
 	_charm = (_charm + _charm_speed * minf(delta, 0.03)).clamp(Vector2(-0.9, -0.9), Vector2(0.9, 0.9))
 	_parts.Charm.basis = _rest.Charm.basis * Basis(Vector3.RIGHT, _charm.x) * Basis(Vector3.BACK, _charm.y)
+
+
+## How far the steering wheel is turned, in radians. Right is positive. The driver you see from outside uses it too.
+static func wheel_angle(car: PlayerCar) -> float:
+	return clampf(car.steering * 0.75 + car.bend * 40.0, -WHEEL_LOCK, WHEEL_LOCK)
+
+
+## How far the left hand is on its way to the gear lever, 0 to 1, eased.
+func lever_reach() -> float:
+	return smoothstep(0.0, 1.0, _to_lever)
+
+
+## Where the lever stands for a gear: first and second on the left, fifth and sixth on the right; odd gears forward.
+static func gate(gear: int) -> Vector2:
+	return Vector2(float(gear >> 1) - 1.0, 1.0 if gear % 2 == 0 else -1.0)
+
+
+## The hand goes to the lever and the foot to the clutch just before the change. The lever only moves in the hand.
+func _change_gear(delta: float, car: PlayerCar) -> void:
+	if car.gear != _gear:
+		_gear = car.gear
+		_gear_label.text = str(_gear + 1)
+	var goal := gate(_gear)
+	var busy := not _stick.is_equal_approx(goal)
+	_dwell = 0.07 if busy else maxf(0.0, _dwell - delta)
+	var soon := _shift_is_near(car)
+	var wanted := busy or soon or _dwell > 0.0
+	_to_lever = move_toward(_to_lever, 1.0 if wanted else 0.0, delta / REACH_TIME)
+	_left_foot = move_toward(_left_foot, 1.0 if wanted else 0.0, delta / 0.15)
+	_clutch = move_toward(_clutch, 1.0 if (busy or soon or _dwell > 0.03) and _left_foot > 0.8 else 0.0, delta / 0.09)
+	if busy and _to_lever >= 1.0:
+		_stick = _through_gate(_stick, goal, STICK_SPEED * delta)
+
+
+## True a moment before the car changes gear by itself, so the hand is there in time.
+func _shift_is_near(car: PlayerCar) -> bool:
+	if car.pull > 0.5 and car.gear < PlayerCar.GEARS.size() - 1:
+		return PlayerCar.GEARS[car.gear] * car.top_speed * 0.96 - car.speed < car.pull * SOON
+	if car.pull < -0.5 and car.gear > 0:
+		return car.speed - PlayerCar.GEARS[car.gear - 1] * car.top_speed * 0.80 < -car.pull * SOON
+	return false
+
+
+## One step of the lever: out of gear, across the gate, into gear.
+func _through_gate(at: Vector2, to: Vector2, step: float) -> Vector2:
+	if is_equal_approx(at.x, to.x):
+		at.y = move_toward(at.y, to.y, step)
+	elif is_zero_approx(at.y):
+		at.x = move_toward(at.x, to.x, step)
+	else:
+		at.y = move_toward(at.y, 0.0, step)
+	return at
 
 
 func _turn(part: String, degrees: float) -> void:
@@ -348,17 +414,12 @@ func _turn(part: String, degrees: float) -> void:
 ## Wheel, hands and arms. `turn`: angle of the steering wheel in radians, right is positive.
 func _pose(turn: float) -> void:
 	_parts.SteeringWheel.basis = _rest.SteeringWheel.basis * Basis(Vector3.BACK, -turn)
-	# A gear change: hand down in the first third, pull, back to the wheel.
-	var passed := 1.0 - _shifting if _shifting > 0.0 else 0.0
-	var away := smoothstep(0.0, 0.30, passed) * (1.0 - smoothstep(0.62, 1.0, passed)) if _shifting > 0.0 else 0.0
-	var tug := smoothstep(0.30, 0.45, passed) * (1.0 - smoothstep(0.55, 0.80, passed)) if _shifting > 0.0 else 0.0
-	var pushing := 1.0 if _gear % 2 == 0 else -1.0
-	_parts.GearLever.basis = _rest.GearLever.basis * Basis(Vector3.RIGHT, -0.16 * tug * pushing)
+	_parts.GearLever.basis = _rest.GearLever.basis * Basis(Vector3.BACK, -0.10 * _stick.x) * Basis(Vector3.RIGHT, -0.20 * _stick.y)
 	var lever: Transform3D = _parts.GearLever.transform * _rest.GearLever.affine_inverse() * _rest.ShiftGrip
+	var away := lever_reach()
 	for side: String in ["R", "L"]:
-		# Past a quarter of a turn the rim runs through the hands instead of dragging them over the top.
-		var slide := turn * 0.52 * smoothstep(0.12, 0.75, absf(turn))
-		var hand: Transform3D = _parts.SteeringWheel.transform * Transform3D(Basis(Vector3.BACK, slide), Vector3.ZERO) * _grip["Hand" + side]
+		# The hands hold the rim and go round with it, as far as a quarter turn.
+		var hand: Transform3D = _parts.SteeringWheel.transform * _grip["Hand" + side]
 		if side == "L" and _horn > 0.0:
 			# A tap with the palm on the middle of the wheel.
 			var tap := sin(PI * pow(1.0 - _horn, 0.7))
@@ -366,8 +427,8 @@ func _pose(turn: float) -> void:
 			hand = Transform3D(Basis(hand.basis.orthonormalized().get_rotation_quaternion().slerp(hub.basis.orthonormalized().get_rotation_quaternion(), tap)), hand.origin.lerp(hub.origin, tap) + Vector3(0, 0, 0.045) * sin(tap * PI))
 		if side == "L" and away > 0.0:
 			var turned := hand.basis.orthonormalized().get_rotation_quaternion().slerp(lever.basis.orthonormalized().get_rotation_quaternion(), away)
-			# In an arc, clear of the wheel.
-			hand = Transform3D(Basis(turned), hand.origin.lerp(lever.origin, away) + Vector3(-0.01, 0.01, 0.075) * sin(away * PI))
+			# In an arc, clear of the wheel and the knee.
+			hand = Transform3D(Basis(turned), hand.origin.lerp(lever.origin, away) + Vector3(-0.015, 0.025, 0.070) * sin(away * PI))
 		_parts["Hand" + side].transform = hand
 		_reach(side, hand)
 
@@ -376,7 +437,8 @@ func _pose(turn: float) -> void:
 func _reach(side: String, hand: Transform3D) -> void:
 	var way := 1.0 if side == "R" else -1.0
 	var wrist := hand * Vector3(WRIST.x * way, WRIST.y, WRIST.z)
-	var shoulder := Vector3(EYE.x + SHOULDER.x * way, SHOULDER.y, SHOULDER.z) + _sway + _shake
+	# The shoulder sits on the torso and leans with it.
+	var shoulder: Vector3 = _parts.Torso.transform * (_rest.Torso.affine_inverse() * Vector3(EYE.x + SHOULDER.x * way, SHOULDER.y, SHOULDER.z)) + _shake
 	var line := wrist - shoulder
 	var longest := UPPER_ARM + FOREARM - 0.004
 	if line.length() > longest:
@@ -387,7 +449,7 @@ func _reach(side: String, hand: Transform3D) -> void:
 	var out := sqrt(maxf(0.0, UPPER_ARM * UPPER_ARM - along * along))
 	var ahead := line / far
 	# A high hand lifts the elbow outwards, a low one lets it hang.
-	var lifted := clampf((hand.origin.y - 0.83) / 0.17, -1.0, 1.0)
+	var lifted := clampf((hand.origin.y - 0.84) / 0.17, -1.0, 1.0)
 	var down := Vector3((0.62 + 0.55 * maxf(lifted, 0.0)) * way, -1.0, 0.15)
 	down = (down - ahead * down.dot(ahead)).normalized()
 	var elbow := shoulder + ahead * along + down * out
@@ -395,17 +457,48 @@ func _reach(side: String, hand: Transform3D) -> void:
 	_parts["Forearm" + side].transform = Transform3D(Basis.looking_at(wrist - elbow, Vector3.UP), elbow)
 
 
+## Thigh and shin from the hip to the ankle of the shoe. The knee points up and a little outwards.
+func _stand(side: String) -> void:
+	var way := 1.0 if side == "R" else -1.0
+	var hip: Vector3 = _rest["Thigh" + side].origin
+	var ankle: Vector3 = _parts["Shoe" + side].transform * ANKLE
+	var line := ankle - hip
+	var far := clampf(line.length(), 0.25, THIGH + SHIN - 0.004)
+	var ahead := line.normalized()
+	ankle = hip + ahead * far
+	var along := (THIGH * THIGH - SHIN * SHIN + far * far) / (2.0 * far)
+	var out := sqrt(maxf(0.0, THIGH * THIGH - along * along))
+	var up := Vector3(0.10 * way, 1.0, 0.0)
+	up = (up - ahead * up.dot(ahead)).normalized()
+	var knee := hip + ahead * along + up * out
+	_parts["Thigh" + side].transform = Transform3D(Basis.looking_at(knee - hip, Vector3.UP), hip)
+	_parts["Shin" + side].transform = Transform3D(Basis.looking_at(ankle - knee, Vector3.UP), knee)
+
+
 func honk() -> void:
 	_horn = 1.0
 
 
+## The right foot lifts off the gas, goes across and presses the brake. The left one rests beside the clutch until a
+## gear change. Each pedal goes down only as far as the foot on it pushes, and the legs follow the feet.
 func _press_pedals(delta: float, car: PlayerCar) -> void:
-	_right_foot = move_toward(_right_foot, 1.0 if car.braking > 0.0 else 0.0, delta * 9.0)
-	var press := maxf(car.throttle * (1.0 - _right_foot), car.brake_force * _right_foot)
-	var foot: Transform3D = _rest.ShoeR
-	foot.origin += Vector3(-0.10 * _right_foot, 0.02 * sin(_right_foot * PI), 0.0)
-	_parts.ShoeR.transform = foot * Transform3D(Basis(Vector3.RIGHT, -0.24 * press), Vector3.ZERO)
-	_parts.ShoeL.transform = _rest.ShoeL * Transform3D(Basis(Vector3.RIGHT, -0.20 * sin(clampf(_shifting, 0.0, 1.0) * PI)), Vector3.ZERO)
+	_right_foot = move_toward(_right_foot, 1.0 if car.braking > 0.0 else 0.0, delta * 7.5)
+	var quick := 1.0 - exp(-20.0 * delta) if delta > 0.0 else 1.0
+	_gas = lerpf(_gas, car.throttle * (1.0 - smoothstep(0.0, 0.30, _right_foot)), quick)
+	_brake = lerpf(_brake, car.brake_force * smoothstep(0.70, 1.0, _right_foot), quick)
+	_place_foot("R", -0.10 * smoothstep(0.0, 1.0, _right_foot), sin(_right_foot * PI), maxf(_gas, _brake))
+	_place_foot("L", 0.10 * smoothstep(0.0, 1.0, _left_foot), sin(_left_foot * PI), _clutch)
+	_parts.PedalGas.basis = _rest.PedalGas.basis * Basis(Vector3.RIGHT, PEDAL_TRAVEL * _gas)
+	_parts.PedalBrake.basis = _rest.PedalBrake.basis * Basis(Vector3.RIGHT, PEDAL_TRAVEL * _brake)
+	_parts.PedalClutch.basis = _rest.PedalClutch.basis * Basis(Vector3.RIGHT, PEDAL_TRAVEL * _clutch)
+
+
+## `across`: how far the foot is from where it rests, in metres. `lifted`: 1 half-way between two pedals.
+func _place_foot(side: String, across: float, lifted: float, press: float) -> void:
+	var foot: Transform3D = _rest["Shoe" + side]
+	foot.origin += Vector3(across, 0.020 * lifted, 0.015 * lifted - 0.008 * press)
+	_parts["Shoe" + side].transform = foot * Transform3D(Basis(Vector3.RIGHT, 0.12 * lifted - FOOT_TRAVEL * press), Vector3.ZERO)
+	_stand(side)
 
 
 ## Redraws the navigation screen a few times a second.

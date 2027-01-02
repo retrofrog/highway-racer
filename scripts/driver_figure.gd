@@ -1,12 +1,14 @@
 class_name DriverFigure
 extends Node3D
-## The driver of your car as you see him from outside (blender/driver.py). He steers, leans into the bends, looks where
-## he is going, and is thrown forward when you brake.
+## The driver of your car as you see him from outside (blender/driver.py). He holds the wheel and turns it, takes his
+## left hand to the gear lever for a change, leans into the bends, looks where he is going, and is thrown forward when
+## you brake.
 
 const UPPER_ARM := 0.285
 const FOREARM := 0.262
 const NECK := 0.46               # Above the hips.
 const WHEEL_TILT := -0.40
+const LEVER := Vector3(-0.36, 0.27, -0.42)      # The gear knob, from the hips.
 ## Suits, by car.
 const SUITS := {"sedan": Color(0.09, 0.30, 0.38), "angkot": Color(0.06, 0.34, 0.20), "hachi": Color(0.10, 0.20, 0.46), "suv": Color(0.50, 0.24, 0.07), "sport": Color(0.72, 0.10, 0.06), "gt": Color(0.80, 0.34, 0.05), "hyper": Color(0.16, 0.16, 0.20)}
 
@@ -17,6 +19,7 @@ var _turn := 0.0                 # Steering wheel, right is positive.
 var _lean := Vector2.ZERO        # Body: forward and to the right.
 var _lean_speed := Vector2.ZERO
 var _look := Vector2.ZERO        # Head: turned right, tilted right.
+var _to_lever := 0.0             # Left hand: 0 on the wheel, 1 on the gear lever.
 
 
 static func create(car: String, seat: Vector3, hub: Vector3) -> DriverFigure:
@@ -40,7 +43,8 @@ static func create(car: String, seat: Vector3, hub: Vector3) -> DriverFigure:
 
 
 func drive(delta: float, car: PlayerCar) -> void:
-	_turn = lerpf(_turn, clampf(car.steering * 0.75 + car.bend * 40.0, -1.3, 1.3) * 0.9, 1.0 - exp(-18.0 * delta))
+	_turn = lerpf(_turn, Cockpit.wheel_angle(car), 1.0 - exp(-18.0 * delta))
+	_to_lever = car.cockpit.lever_reach() if car.cockpit else 0.0
 	# A body on a spring: pushed aside by the bend, forward by the brakes, back by the engine.
 	var goal := Vector2(clampf(-car.pull * 0.011, -0.07, 0.24), clampf(-car.side_acceleration * 0.0062, -0.17, 0.17))
 	_lean_speed += ((goal - _lean) * 130.0 - _lean_speed * 15.0) * minf(delta, 0.03)
@@ -60,11 +64,13 @@ func pose(_delta: float) -> void:
 	_parts.Steering.transform = wheel
 	for side: float in [1.0, -1.0]:
 		var key := "R" if side > 0.0 else "L"
-		# The hands slide along the rim, so they never end up over each other.
-		var at := 0.42 * side + _turn * 0.42
+		# The hands hold the rim and go round with it. The wheel turns less than a quarter, so they never cross.
+		var at := 0.25 * side
 		var along := Vector3(cos(at) * side, sin(at) * side, 0.0) if side > 0.0 else Vector3(-cos(-at), sin(-at), 0.0)
 		var spoke := wheel.basis * along
 		var hand := Transform3D(Basis(spoke * side, (wheel.basis * Vector3.BACK.cross(along) * side).normalized() * 1.0, wheel.basis * Vector3.BACK), wheel.origin + spoke * 0.172)
+		if side < 0.0 and _to_lever > 0.0:
+			hand.origin = hand.origin.lerp(_hips + LEVER, _to_lever) + Vector3(0.0, 0.03, 0.05) * sin(_to_lever * PI)
 		_parts["Hand" + key].transform = hand
 		_reach(key, side, torso * Vector3(0.172 * side, 0.372, 0.0), hand * Vector3(0.024 * side, -0.004, 0.105))
 
