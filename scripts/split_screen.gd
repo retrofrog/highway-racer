@@ -29,6 +29,7 @@ var cars: Array[String] = ["sport", "sport"]
 var map_id := ""
 var skies := {}                   # Time of day and weather chosen here, per map.
 var best_of := 3
+var _lost := -1                  # Whose gamepad went away during a race.
 var catch_up := true             # Whoever is far behind gets more nitro.
 var wins: Array[int] = [0, 0]
 var _won := false                 # This round has been counted.
@@ -380,7 +381,7 @@ func _process(delta: float) -> void:
 		var inputs := []
 		for seat: Seat in seats:
 			inputs.append([seat.strength("accelerate"), seat.strength("brake"), seat.steering(delta), seat.strength("nitro") > 0.5])
-		var steps := ceili(delta * 70.0)
+		var steps := ceili(delta * 55.0)
 		for i in steps:
 			simulate(delta / steps, inputs[0], inputs[1])
 
@@ -442,6 +443,8 @@ func standings() -> Array[Dictionary]:
 
 
 func pause(title := "PAUSED") -> void:
+	if phase == Phase.PAUSED and title != "PAUSED":
+		_menu.open(title, games[0].highway.map.route, [], [["Continue", resume], ["Start over", start], ["Change cars or map", open_pick], ["Main menu", leave]])
 	if phase != Phase.RACE:
 		return
 	phase = Phase.PAUSED
@@ -533,7 +536,13 @@ func _on_pad(device: int, connected: bool) -> void:
 	elif not connected:
 		for i in 2:
 			if seats[i].device == device:
+				_lost = i
 				pause("%s: GAMEPAD LOST" % NAMES[i])
+	elif _lost >= 0 and seats[1 - _lost].device != device:
+		# It often comes back with another number. Whatever is connected now belongs to whoever lost one.
+		seats[_lost].device = device
+		pause("%s: GAMEPAD IS BACK" % NAMES[_lost])
+		_lost = -1
 
 
 func _notification(what: int) -> void:

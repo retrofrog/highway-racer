@@ -185,4 +185,6 @@ for i in range(50):
     a, b = -far + 2*far*i/50, -far + 2*far*(i + 1)/50; parts.append(tube([(a, -.5, 7.5 if i % 2 else 9.0), (b, -.5, 9.0 if i % 2 else 7.5)], [.05, .05], steel, 6))
 join(parts, 'GantryWide')
 join([p for x in (-3.5, 3.5) for p in (rbox((6.2, .10, 3.0), (x, -.72, 7.9), white, .04), rbox((6.04, .06, 2.84), (x, -.76, 7.9), sign, .03))], 'GantryBoards')
+# A bush that gives way. Its colour is that of the land, so it is plain here.
+join([blob((x, y, z), r, mat('Shrub', (.5, .5, .5), 1), 61 + i, .75) for i, (x, y, z, r) in enumerate(((0, 0, .32, .62), (.55, .15, .24, .42), (-.48, -.2, .26, .46), (.1, .5, .2, .38)))], 'Shrub')
 save('props')

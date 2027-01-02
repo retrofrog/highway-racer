@@ -43,6 +43,7 @@ func follow(time: float) -> void:
 		road_position = driver.distance
 		position.x = car.position.x
 		_yaw = car.rotation.y
+		height = car.height
 		speed = car.speed
 		finished_at = maxf(driver.time, 0.01) if driver.state == Game.State.FINISHED else 0.0
 		model.set_braking(car.braking > 0.0)
@@ -52,6 +53,7 @@ func follow(time: float) -> void:
 		road_position = now[0]
 		position.x = now[1]
 		_yaw = now[2]
+		height = TrafficVehicle.road.mid_height(road_position, position.x) if TrafficVehicle.road else 0.0
 		speed = now[3]
 		finished_at = ghost.time if time >= ghost.time else 0.0
 		model.set_braking(int(now[4]) & 2 > 0)

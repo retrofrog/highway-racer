@@ -21,6 +21,8 @@ var _names: Names
 var _retry: PanelContainer
 var _combo: Combo
 var _facts: HBoxContainer
+var _hint: PanelContainer
+var _hint_tween: Tween
 var _shape := ""                 # The layout that is on screen now.
 var _popup_size := 1.0
 
@@ -84,6 +86,11 @@ func _ready() -> void:
 	_popup.modulate.a = 0.0
 	add_child(_popup)
 
+	_hint = UI.chip("", 25, Color(UI.INK, 0.86))
+	UI.place(_hint, Control.PRESET_CENTER_BOTTOM, Rect2(0, -196, 0, 42))
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.modulate.a = 0.0
+	add_child(_hint)
 	_crash = UI.text("CRASH", 170, UI.PAPER, true)
 	_crash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_crash.add_theme_color_override("font_shadow_color", Color(UI.INK, 0.9))
@@ -122,13 +129,13 @@ func fit_view(split: bool, seat: bool) -> void:
 	_facts.scale = Vector2.ONE * (1.0 if all else 0.74)
 	_facts.position = Vector2(30, 22) if all else Vector2(22, 16)
 	_dial.small = not all
-	_dial.numbers = all or not seat                               # The car has a real speedometer.
+	_dial.numbers = true
 	_dial.scale = Vector2.ONE * (1.0 if all else 0.60)
 	_dial.pivot_offset = Vector2(372, 176)
 	_dial.queue_redraw()
 	_combo.scale = Vector2.ONE * (1.0 if all else 0.72)
 	_combo.pivot_offset = Vector2(340, 58)
-	UI.place(_combo, Control.PRESET_BOTTOM_RIGHT, Rect2(-372, -262, 340, 58) if all else Rect2(-366, -98 if seat else -158, 340, 58))
+	UI.place(_combo, Control.PRESET_BOTTOM_RIGHT, Rect2(-372, -262, 340, 58) if all else Rect2(-366, -158, 340, 58))
 	_popup_size = 1.0 if all else 0.66
 	if not split:
 		UI.place(_popup, Control.PRESET_CENTER_TOP, Rect2(0, 100 if all else 12, 0, 48))
@@ -226,6 +233,17 @@ func show_combo(count: int, level: int, left: float) -> void:
 
 func show_near_miss(gap: float) -> void:
 	show_popup("SO CLOSE!" if gap < 0.35 else "NEAR MISS", UI.NITRO, 0.55)
+
+
+func show_hint(content: String, seconds: float) -> void:
+	UI.set_chip(_hint, content)
+	_hint.reset_size()
+	if _hint_tween:
+		_hint_tween.kill()
+	_hint_tween = create_tween()
+	_hint_tween.tween_property(_hint, "modulate:a", 1.0, 0.2)
+	_hint_tween.tween_interval(seconds)
+	_hint_tween.tween_property(_hint, "modulate:a", 0.0, 0.4)
 
 
 func show_popup(content: String, color: Color, seconds: float) -> void:

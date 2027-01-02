@@ -14,6 +14,7 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `data/maps.json`: everything about a map: its track, colours, woods, traffic, lorries, and gold time
 - `scripts/career.gd`: your times, medals and choices
 - `scripts/achievements.gd`: what there is to earn, and how much of it
+- `scripts/hints.gd`: the tips in the first drives; `scripts/middle.gd`: the bushes between both roads
 - `scripts/wind.gd`: the air rushing past in the driver's seat
 - `scripts/scenery.gd`: time of day and weather per map
 - `blender/cockpit.py` and `scripts/cockpit.gd`: the interior, your hands and arms and everything that moves in there; `blender/driver.py` and `scripts/driver_figure.gd`: the driver seen from outside
@@ -42,6 +43,7 @@ It tells how far you can see over every crest. Times of day and skies are `THEME
     blender -b --factory-startup -P blender/cockpit.py
     blender -b --factory-startup -P blender/driver.py
     blender -b --factory-startup -P blender/props.py
+    blender -b --factory-startup -P blender/walls.py             (the wall or fence of each map, and where they stand: `_find_dirt` in scripts/route.gd)
     blender -b --factory-startup -P blender/textures.py
     blender -b --factory-startup -P blender/sounds.py
     blender -b --factory-startup -P blender/music.py -- menu sakura savanna lavender salt canyon tropic snow pines jungle autumn night fjord volcano alpine

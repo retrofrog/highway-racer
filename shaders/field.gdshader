@@ -13,20 +13,34 @@ instance uniform vec2 drop = vec2(0.0);       // How far below the road the land
 uniform vec3 dirt_tint : source_color = vec3(0.45, 0.34, 0.24);
 
 varying vec2 place;
+uniform vec3 wild_tint : source_color = vec3(0.3, 0.42, 0.2);
+varying float inner;                          // 1 between both roads.
 varying float beside;                         // Metres past the edge of the dirt, below 0 on it.
 varying float high;
+
+float mid_at(float part, float wide, float s) {
+	float from_edge = min(part, 1.0 - part) * wide;
+	float turn = s * 6.2831853 / 4000.0;
+	float shape = -1.0 + 2.1 * sin(turn * 9.0 + 0.7) + 1.25 * sin(turn * 23.0 + 2.0) + 0.8 * sin(part * 6.2831853 + turn * 37.0);
+	return smoothstep(3.0, 12.0, from_edge) * smoothstep(10.0, 34.0, wide) * shape;
+}
 
 void vertex() {
 	bool middle = CUSTOM0.x > 1.5 && CUSTOM0.x < 2.5;
 	float out_by = abs(VERTEX.x);
 	float s = along_from + 20.0 - VERTEX.z;
 	high = 0.0;
+	inner = 0.0;
 	if (middle) {
-		// Dirt along both roads, and open land where they are far apart.
-		float f = (20.0 - VERTEX.z) / 40.0;
-		beside = min(CUSTOM0.z, 1.0 - CUSTOM0.z) * (road_line(3.0, f) - road_line(2.0, f)) - 6.0;
+		// Rough land between both roads. The same as Route.mid_height() in scripts/route.gd.
+		float wide = road_line(3.0, (20.0 - VERTEX.z) / 40.0) - road_line(2.0, (20.0 - VERTEX.z) / 40.0);
+		high = mid_at(CUSTOM0.z, wide, s);
+		NORMAL = normalize(vec3((mid_at(CUSTOM0.z - 0.02, wide, s) - mid_at(CUSTOM0.z + 0.02, wide, s)) / (0.04 * wide), 1.0, mid_at(CUSTOM0.z, wide, s + 1.0) - high));
+		VERTEX.y += high;
+		beside = min(CUSTOM0.z, 1.0 - CUSTOM0.z) * wide - 5.0;
+		inner = 1.0;
 	} else {
-		beside = out_by - dirt_at(s);
+		beside = out_by - dirt_at(s, CUSTOM0.x < 0.5);
 	}
 	if (!middle) {
 		bool left = CUSTOM0.x < 0.5;
@@ -47,6 +61,7 @@ void fragment() {
 	float patches = texture(noise_tex, place * 5.0 / 800.0).r;
 	float fine = texture(noise_tex, place * 31.0 / 800.0).r;
 	vec3 flat_look = mix(low_tint, high_tint, smoothstep(0.42, 0.58, patches * 0.75 + fine * 0.25 + clamp(high * 0.02, -0.1, 0.15)));
+	flat_look = mix(flat_look, wild_tint * (0.82 + 0.34 * smoothstep(0.35, 0.65, patches) + clamp(high * 0.035, -0.14, 0.12)), inner);
 	ALBEDO = mix(grass, flat_look * (0.93 + 0.14 * fine), painted);
 	// Dirt: bare and driven on, with stones, ruts along the road and an uneven end.
 	float stones = texture(noise_tex, place * 90.0 / 800.0).r;

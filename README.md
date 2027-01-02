@@ -14,7 +14,7 @@ Race through traffic at up to 380 km/h, from the driver's seat, on fourteen high
 - **Time attack** against your own ghost, about three minutes per highway
 - **Seven equal cars,** all free from the start: no money, no upgrades
 - **Dense but fair traffic:** on your side the lanes are never all blocked
-- **No walls:** cut through the dirt, or race against the traffic for more nitro
+- **Open roads:** use the dirt beside the road, or race against the traffic for more nitro
 - **Split screen** for two, **endless** mode, replays and 24 achievements
 
 ## Controls

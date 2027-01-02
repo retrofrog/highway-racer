@@ -11,6 +11,8 @@ const QUALITIES := ["LOW", "MEDIUM", "HIGH"]
 static var full_screen := true
 static var size := 2                 # Which of SIZES.
 static var quality := 2              # Which of QUALITIES.
+static var chosen := false            # You picked the quality yourself, so nothing changes it for you.
+const REACH := [26, 40, 56]           # Pieces of road of 40 m that are shown.
 
 
 static func load_settings() -> void:
@@ -20,6 +22,7 @@ static func load_settings() -> void:
 	full_screen = bool(file.get_value("display", "full_screen", GameAudio.settings_path == "user://settings.cfg"))
 	size = clampi(int(file.get_value("display", "size", _nearest(_screen().y))), 0, SIZES.size() - 1)
 	quality = clampi(int(file.get_value("display", "quality", 2)), 0, 2)
+	chosen = file.has_section_key("display", "quality")
 	Hud.full = bool(file.get_value("display", "full_hud", false))
 
 
@@ -57,6 +60,7 @@ static func apply_quality(window: Viewport, environment: Environment, sun: Direc
 	window.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	environment.ssr_enabled = quality == 2
 	sun.directional_shadow_max_distance = [70.0, 130.0, _far_shadow(sun)][quality]
+	Cockpit.side_mirrors = quality > 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][quality], true)
 
 

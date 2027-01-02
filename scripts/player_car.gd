@@ -25,6 +25,10 @@ const SHIFT_TIME := 0.12         # Pulling power is gone while changing gear.
 ## Steering. The car has its own direction: if you do not turn the wheel, it leaves the road in a bend.
 ## Steering turns the car itself, like a real one. Nothing follows the road for you: wheel straight means
 ## the car goes straight on, whatever the road does.
+const AIR_GRAVITY := 14.0
+const WILD_SPEED := 22.0         # 80 km/h: faster than this the rough middle costs a lot of speed.
+const WILD_DRAG := 0.55
+const DRAFT_PULL := 3.4          # m/s2 in a full slipstream.
 const DIRT_GRIP := 0.70
 const DIRT_DRAG := 0.20          # Off-road slows you down, more the faster you go.
 const PLOUGH_DRAG := 9.0        # m/s2 more where the dirt ends and the land rises.
@@ -78,6 +82,14 @@ var crashed := false
 var scraping := false
 var wall_left := -8.0             # How far across the road you can go here, and how far it is paved. Set by the game.
 var wall_right := 8.0
+var height := 0.0                 # Above the road, on a ramp or in the air.
+var rise := 0.0                   # Metres per second upwards.
+var under := 0.0                  # Height of the land under the wheels. Set by the game.
+var wild := 0.0                   # How rough it is, 0 to 1: the middle between both roads. Set by the game.
+var _air_time := 0.0
+var landed := 0.0                 # How hard you came down in this step, m/s.
+var draft := 0.0                  # Pull of the slipstream, 0 to 1. Set by the game.
+var open_right := false           # The same on the right: the middle, or the far side of the oncoming lanes.
 var open_land := false            # Beside the road is dirt that ends in rising land, and not a rail or a tunnel wall.
 var paved_left := -5.0
 var paved_right := 5.0
@@ -197,6 +209,12 @@ func reset() -> void:
 	_flames.show_boost(0.0)
 	_spin = 0.0
 	position = Vector3.ZERO
+	height = 0.0
+	rise = 0.0
+	draft = 0.0
+	under = 0.0
+	wild = 0.0
+	_air_time = 0.0
 	rotation = Vector3.ZERO
 	model.rotation = Vector3.ZERO
 	model.position = Vector3.ZERO
@@ -221,6 +239,7 @@ func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := fa
 	var before := speed
 	# In a dip the road pushes back, over a crest the car floats: v squared times the change of slope.
 	load = lerpf(load, clampf(1.0 + speed * speed * hollow / GRAVITY, 0.05, 2.2), 1.0 - exp(-12.0 * delta))
+	_fly(delta)
 	_change_gear(delta)
 	_change_speed(delta, gas, brake)
 	pull = lerpf(pull, (speed - before) / delta, 1.0 - exp(-13.0 * delta))
@@ -228,7 +247,7 @@ func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := fa
 	_hit_kerb(delta)
 	model.set_braking(brake > 0.0)
 	model.roll_wheels(speed * delta)
-	_dust.show_dirt(rough, speed)
+	_dust.show_dirt(0.0 if flying() else rough, speed)
 	_wind.blow(speed, boost, rough, cockpit.visible and not crashed, cockpit._night)
 	_move_body(delta)
 	cockpit.drive(delta, self)
@@ -236,7 +255,38 @@ func drive(delta: float, gas: float, brake: float, steer: float, use_nitro := fa
 		figure.drive(delta, self)
 
 
+func flying() -> bool:
+	return height > under + 0.25
+
+
+## Follows the ground up and down. Where it falls away faster than you do, the wheels leave it.
+func _fly(delta: float) -> void:
+	landed = 0.0
+	if absf(under) < 0.001 and absf(height) < 0.001 and absf(rise) < 0.01:
+		height = 0.0
+		rise = 0.0
+	else:
+		var loose := height + (rise - AIR_GRAVITY * delta) * delta
+		if loose > under:
+			height = loose
+			rise -= AIR_GRAVITY * delta
+			_air_time += delta
+		else:
+			if _air_time > 0.15:
+				landed = maxf(0.0, (under - height) / maxf(delta, 0.001) - rise)
+				_heave_speed -= minf(landed * 0.12, 1.0)
+			rise = clampf((under - height) / maxf(delta, 0.001), -9.0, 9.0)
+			height = under
+			_air_time = 0.0
+	if flying():
+		load = 0.05
+	position.y = height
+
+
 func _change_speed(delta: float, gas: float, brake: float) -> void:
+	if flying():
+		speed = maxf(0.0, speed - air_drag * speed * speed / car.mass * 0.4 * delta)      # Wheels that touch nothing do nothing.
+		return
 	var push := 0.0
 	if brake > brake_force:
 		brake_force = move_toward(brake_force, brake, (BRAKE_BITE if brake_force < BRAKE_FIRST else BRAKE_BUILD) * delta)
@@ -256,9 +306,11 @@ func _change_speed(delta: float, gas: float, brake: float) -> void:
 	# The last metres are gentle, so the car settles instead of stopping dead.
 	push -= (BRAKING + BRAKING_FAST * speed) * car.brakes * brake_force * clampf(load, LIGHTEST, 1.15) * lerpf(0.45, 1.0, clampf(speed / 5.0, 0.0, 1.0))
 	push -= GRAVITY * grade / sqrt(1.0 + grade * grade)          # Uphill costs speed, downhill gives it.
+	push -= wild * maxf(0.0, speed - WILD_SPEED) * WILD_DRAG
+	push += draft * DRAFT_PULL * clampf(inverse_lerp(18.0, 40.0, speed), 0.0, 1.0)
 	push -= air_drag * speed * speed / car.mass + ROLLING + maxf(0.0, absf(side_acceleration) - 8.0) * SCRUB
 	push -= rough * maxf(0.0, speed - DIRT_SPEED * (0.6 + 0.8 * DIRT_GRIP)) * DIRT_DRAG * (1.35 - DIRT_GRIP)
-	speed = clampf(speed + push * delta, 0.0, top_speed * NITRO_OVER)
+	speed = clampf(speed + push * delta, 0.0, top_speed * (NITRO_OVER + 0.03 * draft))
 
 
 func _change_gear(delta: float) -> void:
@@ -283,7 +335,7 @@ func _steer(delta: float, steer: float) -> void:
 	_wheel_speed += ((steer - steering) * rate - 2.0 * _wheel_speed) * rate * delta
 	steering = clampf(steering + _wheel_speed * delta, -1.0, 1.0)
 	rough = move_toward(rough, clampf((minf(maxf(paved_left - position.x, position.x - paved_right), maxf(other_left - position.x, position.x - other_right)) + 0.5) / 0.9, 0.0, 1.0), delta * 8.0)
-	var grip := grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST) * lerpf(1.0, DIRT_GRIP, rough) * (1.0 - 0.07 * brake_force)
+	var grip := grip_at(speed) * clampf(load, LIGHTEST, HEAVIEST) * lerpf(1.0, DIRT_GRIP, rough) * (1.0 - 0.07 * brake_force) * (0.03 if flying() else 1.0 - 0.25 * wild)
 	var turning := wheel_force(steering) * minf(grip, speed * speed / TURN_CIRCLE)
 	side_acceleration = lerpf(side_acceleration, turning, 1.0 - exp(-TYRE_LAG * delta))
 	sliding = move_toward(sliding, clampf((absf(side_acceleration) / grip - 0.6) / 0.4, 0.0, 1.0), delta * 6.0)
@@ -340,7 +392,8 @@ func _update_nitro(delta: float, wanted: bool) -> void:
 func _move_body(delta: float) -> void:
 	# Sliding tyres let the tail step out a little.
 	var tail := clampf(side_acceleration / 40.0, -1.0, 1.0) * 0.06 * sliding
-	climb = lerpf(climb, grade, 1.0 - exp(-14.0 * delta))
+	var slope := grade + clampf(rise / maxf(speed, 8.0), -0.22, 0.22)
+	climb = lerpf(climb, slope, 1.0 - exp(-(14.0 if wild < 0.1 else 7.0) * delta))
 	basis = Basis(Vector3.RIGHT, atan(climb)) * Basis(Vector3.UP, -heading - tail - snaking(stun) * _snake)
 	# Pressed into its springs in a dip, stretched over a crest.
 	var rest := clampf(1.0 - load, -1.0, 1.0) * 0.075
@@ -420,7 +473,7 @@ func _hit_kerb(delta: float) -> void:
 	var low := wall_left + model.size.x / 2.0
 	var high := wall_right - model.size.x / 2.0
 	var touching := position.x <= low or position.x >= high
-	if touching and open_land and position.x - low < 0.01 or touching and open_land and high - position.x < 0.01:
+	if touching and (open_land if position.x <= low else open_right):
 		_plough(delta, low, high)
 		return
 	wall_impact = absf(side_velocity) if touching and not scraping else 0.0

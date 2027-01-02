@@ -15,6 +15,8 @@ const CRASH_MENU_DELAY := 1.6     # R or Enter retries at once, before the menu 
 const HARD_REAR := 14.0           # Running into the back of a vehicle this much faster than it (50 km/h).
 const HARD_SWERVE := 8.0          # Swerving into the side of a vehicle this fast. Slower rubs only cost speed.
 const HARD_WALL := 6.0            # Speed straight into the kerb or median...
+const TOO_SLOW := 42.0           # Frames per second, over five seconds.
+const DRAFT_LONG := 42.0         # Metres behind a car where its slipstream reaches.
 const WRONG_WAY_NITRO := 0.075   # Of the tank per second.
 const WALL_SPEED := 22.0          # ...while driving at least this fast (80 km/h).
 const BIKE_SLOWDOWN := 0.72       # Speed kept after hitting a motorbike.
@@ -57,7 +59,14 @@ var _toast: Toast
 var _last_pass := {}             # The vehicle passed just before this one, to tell a gap between two.
 var _dirt_metres := 0.0
 var _metres := 0.0
+var hints := Hints.new()
+var _draft_said := 0.0
+var _frames := 0
+var _frames_time := 0.0
+var _stuck := 0.0                # Seconds behind somebody slow.
 var _wrong_way := false
+var _bend_is_red := false
+var hints_in_tests := false      # Tests drive by hand and want no tips, except the one about them.
 var _wrong_way_said := 0.0       # Not again before this moment.
 var _result := {}                # Medal and record of the last run, for the result screen.
 var split: SplitScreen           # Set when this is one of two views; see there.
@@ -107,11 +116,12 @@ func _ready() -> void:
 	sound_menu.setup(audio)
 	sound_menu.closed.connect(_on_sound_closed)
 	sound_menu.display_changed.connect(_apply_display)
+	sound_menu.hints_reset.connect(func() -> void: hints = Hints.new())
 	show_main_menu()
 
 
 func _ready_for_split() -> void:
-	highway.reach = 36
+	highway.reach = mini(36, Display.REACH[Display.quality])
 	manual = true
 	scores = Scores.new()
 	career = Career.new()
@@ -233,6 +243,9 @@ func new_round(new_mode := Mode.ENDLESS) -> void:
 	_last_pass = {}
 	_wrong_way = false
 	_wrong_way_said = 0.0
+	_draft_said = 0.0
+	_stuck = 0.0
+	hints.start()
 	best_combo = 0
 	_end_combo()
 	_recover = 0.0
@@ -308,6 +321,7 @@ func _show_song() -> void:
 func _apply_display() -> void:
 	Display.apply(get_window())
 	Display.apply_quality(get_window(), $Environment.environment, $Sun)
+	highway.reach = Display.REACH[Display.quality]
 
 
 ## Runs before any button sees the event.
@@ -382,15 +396,34 @@ func _process(delta: float) -> void:
 	menu.layer = -1 if sound_menu.is_open else 1
 
 
+## A computer that cannot keep up gets simpler graphics by itself, one step at a time, unless you chose them yourself.
+func _watch_frames(delta: float) -> void:
+	if split or Display.chosen or Display.quality == 0 or state != State.DRIVING or time < 3.0:
+		_frames = 0
+		_frames_time = 0.0
+		return
+	_frames += 1
+	_frames_time += delta
+	if _frames_time < 5.0:
+		return
+	if _frames / _frames_time < TOO_SLOW:
+		Display.quality -= 1
+		_apply_display()
+		hud.show_hint("Graphics set to %s for a smoother drive" % Display.QUALITIES[Display.quality].to_lower(), 3.0)
+	_frames = 0
+	_frames_time = 0.0
+
+
 ## Runs once per drawn frame, not at a fixed 60 per second, so keys act at once and motion is smooth.
 ## Slow frames are split up to keep the physics stable.
 func _advance(delta: float) -> void:
+	_watch_frames(delta)
 	if state == State.READY:
 		_cruise(delta)
 	elif state == State.REPLAY:
 		_play_replay(delta)
 	elif state != State.PAUSED:
-		var steps := ceili(delta * 70.0)
+		var steps := ceili(delta * 55.0)                           # Once per frame at 60 per second.
 		var wheel := Controls.steering(delta)
 		for i in steps:
 			simulate(delta / steps, Input.get_action_strength("accelerate"), Input.get_action_strength("brake"),
@@ -415,6 +448,8 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 	player.bend = highway.route.bend_at(distance)
 	player.grade = highway.route.grade_at(distance)
 	player.hollow = highway.route.hollow_at(distance)
+	player.under = highway.route.mid_height(distance, player.position.x)
+	player.wild = highway.route.wild_at(distance, player.position.x)
 	player.drive(delta, throttle, brake, steer, nitro)
 	if countdown > 0.0:
 		player.speed = PlayerCar.START_SPEED
@@ -423,10 +458,14 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 		audio.play("nitro_start", -7.0)
 		camera.add_shake(0.08)
 		_rumble(0.7, 0.35, 0.22)
+	var from := distance
 	distance += player.travelled
 	_race_on(delta)
 	traffic.update(delta, distance, player)
-	oncoming.update(delta, distance, highway)
+	oncoming.update(delta, distance, highway, _threats())
+	_hear_horns()
+	_meet_middle(from, delta)
+	_find_draft(delta)
 	_place_world()
 	var overtakes := traffic.take_overtakes(player)
 	overtakes.append_array(oncoming.take_overtakes(player))
@@ -448,6 +487,7 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 			for overtake in overtakes:
 				_overtook(overtake)
 			_watch_wrong_way(delta)
+			_give_hints(delta)
 			if not split:
 				_watch_achievements()
 			if mode == Mode.JOURNEY:
@@ -575,7 +615,8 @@ func _show_next_bend() -> void:
 				sharpest = curve
 	if absf(sharpest) < 1.0 / 320.0:
 		sharpest = 0.0
-	hud.show_bend(sharpest, sharpest != 0.0 and player.speed > player.hold_speed(sharpest))
+	_bend_is_red = sharpest != 0.0 and player.speed > player.hold_speed(sharpest)
+	hud.show_bend(sharpest, _bend_is_red)
 
 
 func _check_progress() -> void:
@@ -646,6 +687,91 @@ func _keep_achievements() -> void:
 	_dirt_metres = 0.0
 	achievements.save()
 	_toast.show_all(achievements.fresh)
+
+
+## Those who drive against the traffic: you, and in split screen the other one.
+func _threats() -> Array:
+	var list := []
+	for one: Game in [self, traffic.partner]:
+		if one and one.player.height < 1.0 and one.player.position.x > one.player.other_left - 1.5:
+			list.append([one.distance, one.player.position.x, one.player.speed])
+		elif one:
+			list.append([-1e9, 0.0, 0.0])
+	return list
+
+
+func _hear_horns() -> void:
+	for horn in oncoming.horns:
+		if horn.threat != number:
+			continue
+		var away: float = horn.car.road_position - distance
+		audio.play("horn", -9.0 - clampf(away / 14.0, 0.0, 14.0), randf_range(1.02, 1.28), signf(horn.car.position.x - player.position.x))
+
+
+## The rough land in the middle: bumps, and bushes that brush along the car.
+func _meet_middle(from: float, delta: float) -> void:
+	if state != State.DRIVING or player.wild <= 0.0:
+		return
+	camera.add_shake(player.wild * clampf(player.speed / 60.0, 0.0, 1.0) * 0.14)
+	if player.landed > 2.0:
+		audio.play("thud", clampf(player.landed * 1.4 - 22.0, -18.0, -8.0), 0.75)
+		camera.add_shake(clampf(player.landed * 0.03, 0.08, 0.30))
+		_rumble(0.6, 0.8, 0.18)
+	if highway.middle.touched(from, distance, player.position.x) > 0:
+		player.speed *= 0.97
+		audio.play("kerb", -16.0, randf_range(1.3, 1.6))
+
+
+## Close behind somebody the air is already moving. The pull builds up fast and stays a moment after you pull out, so you
+## can use it to get past.
+func _find_draft(delta: float) -> void:
+	var pull := 0.0
+	if state == State.DRIVING and not player.flying() and player.speed > 22.0:
+		for vehicle in traffic.vehicles:
+			if vehicle.parked or vehicle.wrecked or (vehicle is Racer and not split):
+				continue
+			var gap := -vehicle.position.z - (vehicle.model.size.z + player.model.size.z) / 2.0
+			if gap < 0.5 or gap > DRAFT_LONG or absf(vehicle.position.x - player.position.x) > 1.5:
+				continue
+			pull = maxf(pull, (1.0 - 0.6 * gap / DRAFT_LONG) * clampf(vehicle.model.size.y / 1.9, 0.7, 1.0))
+	var before := player.draft
+	player.draft = move_toward(player.draft, pull, delta * (1.9 if pull > player.draft else 0.55))
+	if before < 0.55 and player.draft >= 0.55 and time > _draft_said:
+		_draft_said = time + 9.0
+		hud.show_popup("SLIPSTREAM", UI.PAPER, 0.7)
+
+
+func _give_hints(delta: float) -> void:
+	if split or manual and not hints_in_tests:
+		return
+	hints.pass_time(delta)
+	var route := highway.route
+	var ahead := INF
+	for vehicle in traffic.vehicles:
+		if not vehicle is Racer and absf(vehicle.position.x - player.position.x) < 1.6 and vehicle.position.z < 0.0 and vehicle.speed < player.speed + 3.0:
+			ahead = minf(ahead, -vehicle.position.z)
+	_stuck = _stuck + delta if ahead < 32.0 and player.speed < 46.0 else 0.0
+	var tip := ""
+	if player.rough > 0.6:
+		tip = hints.ask("dirt")
+	elif _wrong_way:
+		tip = hints.ask("wrong")
+	elif _stuck > 1.2:
+		tip = hints.ask("horn")
+	elif player.nitro > 0.45 and not player.nitro_on and player.speed > 25.0:
+		tip = hints.ask("nitro")
+	elif time > 3.0 and ahead < 130.0:
+		tip = hints.ask("close")
+	if tip == "" and _bend_is_red:
+		tip = hints.ask("brake")
+	if tip == "" and highway.middle.wide_at(floori(distance / Route.CHUNK) + 4) > 26.0:
+		tip = hints.ask("middle")
+	if tip == "" and time > 45.0 and ahead < 60.0:
+		tip = hints.ask("draft")
+	if tip == "" and time > 70.0:
+		tip = hints.ask("look")
+	if tip != "":
+		hud.show_hint(tip, Hints.SHOWN)
 
 
 ## Racing against the traffic is dangerous, so it fills the tank.
@@ -777,7 +903,10 @@ func _measure_road() -> void:
 	var limits := highway.route.limits_at(distance, player.position.x)
 	player.wall_left = limits.x
 	player.paved_left = lines[Route.Line.EDGE_LEFT]              # The emergency lane is asphalt, too.
-	player.open_land = highway.route.dirt_at(distance) > 0.5
+	var far_side := player.position.x > (lines[Route.Line.RIGHT] + lines[Route.Line.OTHER_LEFT]) / 2.0 and highway.route.kind_at(distance) == Route.Kind.DIVIDED
+	var middle_open := highway.route.crossing_at(distance) > 0.05
+	player.open_land = middle_open if far_side else highway.route.dirt_at(distance) > 0.5
+	player.open_right = highway.route.far_dirt_at(distance) > 0.5 if far_side else middle_open
 	player.paved_right = highway.route.paved_right(distance)
 	player.wall_right = limits.y
 	player.other_left = lines[Route.Line.OTHER_LEFT] if highway.route.kind_at(distance) == Route.Kind.DIVIDED else INF
@@ -877,7 +1006,7 @@ func _play_replay(delta: float) -> void:
 		return
 	distance = at
 	race.follow(_replay._now, player, distance)
-	oncoming.update(delta, distance, highway)
+	oncoming.update(delta, distance, highway, _threats())
 	_place_world()
 	_replay.film(delta, camera, player, highway, distance)
 

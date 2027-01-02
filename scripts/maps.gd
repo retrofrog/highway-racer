@@ -3,7 +3,7 @@ extends RefCounted
 ## The highways, from data/maps.json, from easy to hard.
 
 const MEDALS := ["", "BRONZE", "SILVER", "GOLD"]
-const MEDAL_TIME := [0.0, 1.45, 1.18, 1.0]       # Bronze, silver and gold, as a share of "gold" in data/maps.json (seconds).
+const MEDAL_TIME := [0.0, 1.75, 1.25, 1.0]       # Bronze, silver and gold, as a share of "gold" in data/maps.json (seconds).
 
 static var _list: Array = []
 static var _lengths := {}

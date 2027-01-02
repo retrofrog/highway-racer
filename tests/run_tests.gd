@@ -64,6 +64,11 @@ func _run() -> void:
 		_test_music()
 		_test_own_music()
 		_test_wind_is_quiet()
+		_test_rough_middle()
+		_test_walls()
+		_test_slipstream()
+		_test_oncoming_react()
+		_test_hints()
 		_test_menus()
 		_test_achievements()
 		_test_dirt()
@@ -1582,7 +1587,7 @@ func _test_middle() -> void:
 			most = maxf(most, wide)
 			if absf(road.other_drift(i * Route.CHUNK)) > 0.20:
 				wrong.append("%s drifts too fast at %d m" % [info.id, i * Route.CHUNK])
-			if road.crossing[i] == 0.0 and absf(wide - 5.0) > 0.01:
+			if (road.has(Route.BRIDGE, i * Route.CHUNK + 1.0) or road.has(Route.TUNNEL, i * Route.CHUNK + 1.0)) and absf(wide - 5.0) > 0.01:
 				wrong.append("%s has the wrong width at %d m" % [info.id, i * Route.CHUNK])
 			if road.lines[i][Route.Line.EDGE_RIGHT] * road.bend_at(i * Route.CHUNK) > 0.75:
 				wrong.append("%s folds over itself at %d m" % [info.id, i * Route.CHUNK])
@@ -1604,7 +1609,7 @@ func _test_middle() -> void:
 		game.player.ghost = 1.0
 		game.simulate(STEP, 1.0, 0.0, game.player.steer_for(route.other_lane_x(1, game.distance)))
 		reached = reached or game.player.position.x > player_side(route)
-	_check("you can cross a wide middle to the other side", reached and game.crashes == 0 and game.player.speed > 25.0, "%.0f km/h" % (game.player.speed * 3.6))
+	_check("you can cross a wide middle to the other side", reached and game.crashes == 0 and game.player.speed > 15.0, "%.0f km/h" % (game.player.speed * 3.6))
 
 
 func player_side(route: Route) -> float:
@@ -1622,7 +1627,7 @@ func _test_dirt() -> void:
 			open += int(road.dirt[i] > Route.DIRT * 0.6)
 			if built and road.dirt[i] > 0.0:
 				fenced.append("%s has dirt on a bridge or in a tunnel" % info.id)
-		if open < road.chunks * 0.45:
+		if open < road.chunks * 0.25:
 			fenced.append("%s is open for only %d%%" % [info.id, 100 * open / road.chunks])
 	_check("open dirt beside every road, but not on bridges", fenced.is_empty(), str(fenced))
 	game.load_map("savanna")
@@ -1650,6 +1655,161 @@ func _test_dirt() -> void:
 			game.simulate(STEP, 1.0, 0.0, way)
 			far = maxf(far, maxf(game.player.wall_left - game.player.position.x, game.player.position.x - game.player.wall_right))
 		_check("the %s edge never crashes you" % ("left" if way < 0.0 else "right"), game.crashes == 0 and far < 0.0 and game.player.speed < 50.0, "%.0f km/h left" % (game.player.speed * 3.6))
+
+
+## The middle is rough land with light plants: slow and bumpy, but it never crashes you, and it is level at both roads.
+func _test_rough_middle() -> void:
+	var odd := []
+	for info: Dictionary in Maps.all():
+		var road := Route.new(info.id)
+		var plants := Middle.new(road, hash([info.id, "middle"]))
+		if plants.count() < 40:
+			odd.append("%s is bare" % info.id)
+		var high := 0.0
+		var low := 0.0
+		for i in road.chunks:
+			var at := i * Route.CHUNK + 7.0
+			var from := road.line_at(Route.Line.RIGHT, at)
+			var to := road.line_at(Route.Line.OTHER_LEFT, at)
+			for part: float in [0.3, 0.5, 0.7]:
+				high = maxf(high, road.mid_height(at, lerpf(from, to, part)))
+				low = minf(low, road.mid_height(at, lerpf(from, to, part)))
+			if absf(road.mid_height(at, from + 2.0)) + absf(road.mid_height(at, to - 2.0)) + absf(road.mid_height(at, 0.0)) > 0.001:
+				odd.append("%s: a step at the edge of the road" % info.id)
+			for plant: Dictionary in plants.plants(i):
+				var x_from := road.line_at(Route.Line.RIGHT, i * Route.CHUNK + plant.along)
+				if plant.x < x_from + 2.0 or plant.x > road.line_at(Route.Line.OTHER_LEFT, i * Route.CHUNK + plant.along) - 2.0:
+					odd.append("%s: a bush on the road" % info.id)
+		if high - low < 3.0:
+			odd.append("%s is flat, %.1f m" % [info.id, high - low])
+	_check("the middle has mounds, hollows and bushes, and level edges", odd.is_empty(), str(odd.slice(0, 3)))
+	game.load_map("savanna")
+	_start(3, false)
+	game.traffic.stop_spawning()
+	var road := game.highway.route
+	game.distance = 1200.0
+	while range(12).any(func(k: int) -> bool: return game.highway.middle.wide_at(floori(game.distance / Route.CHUNK) + k) < 26.0):
+		game.distance += 40.0
+		if game.distance > 11000.0:
+			break
+	game.player.speed = 75.0
+	game.crashes = 0
+	var least := INF
+	var most := -INF
+	for i in 300:
+		game.player.ghost = 1.0
+		game.player.position.x = (road.line_at(Route.Line.RIGHT, game.distance) + road.line_at(Route.Line.OTHER_LEFT, game.distance)) / 2.0
+		game.player.heading = 0.0
+		game.simulate(STEP, 1.0, 0.0, 0.0)
+		least = minf(least, game.player.height)
+		most = maxf(most, game.player.height)
+	_check("driving there is slow and bumpy, without a crash", game.player.speed < 40.0 and game.player.speed > 15.0 and most - least > 1.0 and game.crashes == 0, "%.0f km/h after five seconds, %.1f m up and down" % [game.player.speed * 3.6, most - least])
+	game.new_round(Game.Mode.JOURNEY)
+	_check("and a new drive starts on the road", game.player.height == 0.0)
+
+
+## Walls and fences stand in some places only, each map with its own, and the dirt narrows before them.
+func _test_walls() -> void:
+	var odd := []
+	var looks := {}
+	for info: Dictionary in Maps.all():
+		var road := Route.new(info.id)
+		var walled := 0
+		for i in road.chunks:
+			walled += int(road.walls[i] > 0)
+			if road.walls[i] & Route.WALL_LEFT and road.dirt[i] > 0.01:
+				odd.append("%s: dirt behind the wall at piece %d" % [info.id, i])
+			if road.walls[i] & Route.WALL_MID and road.crossing[i] > 0.01:
+				odd.append("%s: the middle is open at a wall, piece %d" % [info.id, i])
+			if absf(road.dirt[i] - road.dirt[posmod(i + 1, road.chunks)]) > Route.DIRT / 3.0 + 0.01:
+				odd.append("%s: the dirt ends at once at piece %d" % [info.id, i])
+		var share := walled / float(road.chunks)
+		if share < 0.03 or share > 0.42:
+			odd.append("%s has walls along %d%%" % [info.id, 100 * share])
+		if not game.highway._walls.has("Wall_" + info.id):
+			odd.append("%s has no wall of its own" % info.id)
+		else:
+			looks[game.highway._walls["Wall_" + info.id].get_faces().size()] = true
+	_check("some places have a wall, most have none, and every map its own kind", odd.is_empty() and looks.size() >= 12, str(odd.slice(0, 4)))
+
+
+## Somebody in front pulls you along for a moment.
+func _test_slipstream() -> void:
+	var speeds := []
+	for behind: bool in [false, true]:
+		_start(3, false)
+		game.traffic._try_spawn(40.0, 0.0, "truck", 0)
+		var car := game.traffic.vehicles[0]
+		car.lane_timer = INF
+		car.cruise_speed = 60.0
+		car.speed = 60.0
+		game.player.speed = 60.0
+		for i in 120:
+			car.speed = game.player.speed
+			car.road_position = game.distance + (20.0 if behind else 150.0)
+			game.player.position.x = car.position.x
+			game.player.heading = 0.0
+			game.simulate(STEP, 1.0, 0.0, 0.0)
+		speeds.append(game.player.speed * 3.6)
+		if behind:
+			_check("the slipstream builds up behind a car", game.player.draft > 0.5, "%.2f" % game.player.draft)
+			car.road_position = game.distance + 400.0
+			for i in 30:
+				game.simulate(STEP, 1.0, 0.0, 0.0)
+			_check("and stays a moment after you pull out", game.player.draft > 0.1, "%.2f" % game.player.draft)
+	_check("it makes you faster", speeds[1] > speeds[0] + 8.0, "%.0f instead of %.0f km/h" % [speeds[1], speeds[0]])
+
+
+## Those who come towards you see you: lights, horn, brakes and aside. But never into each other.
+func _test_oncoming_react() -> void:
+	game.load_map("savanna")
+	_start(3, false)
+	game.traffic.stop_spawning()
+	var road := game.highway.route
+	game.distance = 1800.0
+	var calm := game.oncoming.scared.size()
+	var horns := 0
+	var aside := 0
+	var braked := 0
+	var close := 0
+	var out := 0
+	for i in 1500:
+		game.player.ghost = 1.0
+		game.player.speed = 60.0
+		if game.highway.middle.wide_at(floori(game.distance / Route.CHUNK)) <= 0.0:
+			game.distance += 40.0
+		game.player.position.x = road.other_lane_x(1, game.distance)
+		game.player.heading = 0.0
+		game.simulate(STEP, 1.0, 0.0, 0.0)
+		horns += game.oncoming.horns.size()
+		for fear: Dictionary in game.oncoming.scared.values():
+			aside = maxi(aside, int(absf(fear.dodge) > 0.4))
+			braked = maxi(braked, int(fear.late > 2.0))
+		for one in game.oncoming.vehicles:
+			out += int(one.position.x < road.line_at(Route.Line.OTHER_LEFT, one.road_position) - 0.2)
+			for two in game.oncoming.vehicles:
+				if one != two and absf(one.road_position - two.road_position) < one.half_length() + two.half_length() and absf(one.position.x - two.position.x) < one.half_width() + two.half_width() - 0.1:
+					close += 1
+	_check("oncoming drivers use lights, horn and brakes, and move aside", calm == 0 and horns >= 3 and aside == 1 and braked == 1, "%d horns" % horns)
+	_check("without hitting each other or leaving their road", close == 0 and out == 0, "%d and %d" % [close, out])
+
+
+## Each tip once, one at a time, and none when they are off.
+func _test_hints() -> void:
+	Hints.save(true, [])
+	var hints := Hints.new()
+	_check("no tip in the first seconds", hints.ask("dirt") == "")
+	hints.pass_time(4.1)
+	var first := hints.ask("nitro")
+	_check("a tip names the key", first.contains("SHIFT") or first.contains("X"), first)
+	_check("not two at once", hints.ask("dirt") == "")
+	hints.pass_time(9.0)
+	_check("never the same one again, also next time", hints.ask("nitro") == "" and Hints.new().seen.has("nitro"))
+	Hints.save(false, [])
+	hints = Hints.new()
+	hints.pass_time(9.0)
+	_check("and none when switched off", hints.ask("dirt") == "")
+	Hints.save(true, [])
 
 
 ## Flat out, nitro on: you must still hear the song.

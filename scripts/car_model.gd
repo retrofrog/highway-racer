@@ -49,6 +49,7 @@ var _is_far := false
 var _shadow_only := false
 var _halo: MeshInstance3D
 var _blinkers := {}
+var _flashing := false
 
 
 ## Jackets of motorbike riders. The green ones are motorcycle taxis.
@@ -60,6 +61,13 @@ static func create(kind: String, color: Color, look := 0) -> CarModel:
 	var car := CarModel.new()
 	car._build(kind, color, look)
 	return car
+
+
+## Full beam for a moment: seen by day, and a blink at night.
+func flash(on: bool) -> void:
+	if on != _flashing:
+		_flashing = on
+		_halo.visible = (night != on) and not _shadow_only
 
 
 func set_braking(on: bool) -> void:
@@ -127,7 +135,7 @@ func set_shadow(on: bool) -> void:
 
 ## Nobody can tell the simple model from the real one at this distance, and it costs a twentieth.
 func show_at(distance: float) -> void:
-	_halo.visible = night and not _shadow_only
+	_halo.visible = (night != _flashing) and not _shadow_only
 	var far := distance > (FAR - 6.0 if _is_far else FAR)
 	if far == _is_far:
 		return

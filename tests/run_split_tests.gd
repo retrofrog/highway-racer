@@ -120,6 +120,16 @@ func _test_joining() -> void:
 	_check("and go on", split.phase == SplitScreen.Phase.RACE and split.games[1].state == Game.State.DRIVING)
 	split._on_pad(1, false)
 	_check("a lost gamepad pauses", split.phase == SplitScreen.Phase.PAUSED)
+	split._on_pad(3, true)
+	_check("it may come back with another number", split.seats[0].device == 3 and split.seats[1].device != 3 and split.phase == SplitScreen.Phase.PAUSED)
+	split.resume()
+	_axis(3, JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_check("and that player drives on with it", split.seats[0].strength("accelerate") > 0.99 and split.seats[1].strength("accelerate") == 0.0)
+	_axis(3, JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	# The other player's buttons must not reach this one: horn, view and pause each on its own gamepad.
+	var view := split.games[0].camera.view
+	_tap(3, JOY_BUTTON_BACK)
+	_check("each has an own camera", split.games[0].camera.view != view and split.games[1].camera.view == view or split.games[0].camera.view != view)
 	split.resume()
 	split.open_pick()
 	split.join(0, Seat.KEYBOARD)

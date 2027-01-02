@@ -11,7 +11,7 @@ const CHUNK_COUNT := 56           # 2.1 km ahead, where the haze has long taken 
 const GRASSY := 7                # Blades of grass stand on this many of them only; further away nobody sees one.
 const CHUNKS_BEHIND := 3
 const GANTRY_EVERY := 7          # One sign in each set of chunks this long.
-enum Strip { ROAD, SHOULDER, FIELD, BESIDE, GRASS, MEADOW }
+enum Strip { ROAD, SHOULDER, FIELD, BESIDE, GRASS, MEADOW, WALL_LEFT, WALL_MID, WALL_BRIDGE }
 ## Parts of a strip that are only there on some stretches: see shaders/road.gdshaderinc.
 enum Part { ALWAYS, MEDIAN, HEDGE, PAVEMENT_LEFT, PAVEMENT_RIGHT, POSTS_LEFT, POSTS_RIGHT, RAIL, LAMPS, GUARD, MEDIAN_GUARD, POLES_LEFT, POLES_RIGHT }
 const SHARP := 7.0               # Degrees per chunk that get warning signs.
@@ -27,6 +27,7 @@ class Chunk:
 	var grown := false                           # Does grass grow here?
 	var props: Array[Dictionary] = []            # {node, at, basis, use}
 	var gantry: Node3D
+	var shrubs: Array[MultiMeshInstance3D] = []  # Bushes and tufts in the middle.
 	var boards: Node3D                           # Over our side of the road.
 	var gantry_signs: Array[Label3D] = []
 	var chevrons: Array[MeshInstance3D] = []
@@ -35,6 +36,10 @@ class Chunk:
 
 
 var route := Route.new()
+var middle: Middle                        # What grows between both roads.
+var _shrub_looks: Array[StandardMaterial3D] = [StandardMaterial3D.new(), StandardMaterial3D.new()]
+var _walls := {}                          # The walls and fences of all maps, by name.
+var _beside_look: ShaderMaterial
 var map := {}
 var endless := true
 var _chunks: Array[Chunk] = []
@@ -73,6 +78,7 @@ func _ready() -> void:
 	_rng.seed = 7
 	_props = _meshes_of("res://models/props.glb")
 	_props.merge(_meshes_of("res://models/biomes.glb"))
+	_walls = _meshes_of("res://models/walls.glb")
 	# One draw each, however many colours they have. Signs are written on, so those stay as they are.
 	for thing: String in _props:
 		if not thing in STRIPS:
@@ -282,6 +288,7 @@ func load_map(info: Dictionary) -> void:
 func _open_city(info: Dictionary) -> void:
 	map = info
 	route = Route.new(info.id)
+	middle = Middle.new(route, hash([info.id, "middle"]))
 	_city = {}
 	_build_landmark()
 	_build_peaks()
@@ -295,6 +302,8 @@ func _open_city(info: Dictionary) -> void:
 		for i in mesh.get_surface_count():
 			mesh.surface_set_material(i, _city_look[mesh.surface_get_material(i).resource_name.get_slice(".", 0)])
 		_city[int(key.substr(1))] = mesh
+	if not _chunks.is_empty():
+		_build_walls()
 	_overhead = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s/overhead.json" % info.id))
 
 
@@ -312,6 +321,12 @@ func _set_biome() -> void:
 		look.set_shader_parameter("high_tint", Color(land[1]))
 	_grass.set_shader_parameter("tint", Color(land[1]))
 	_land.set_shader_parameter("dirt_tint", dirt_color())
+	var wild := Color(_biome.get("wild", "#5f8040"))
+	_land.set_shader_parameter("wild_tint", wild)
+	for i in 2:
+		_shrub_looks[i].albedo_color = wild.darkened(0.30) if i == 0 else wild.lightened(0.10)
+		_shrub_looks[i].roughness = 1.0
+		_shrub_looks[i].cull_mode = BaseMaterial3D.CULL_DISABLED
 	for look: ShaderMaterial in [road_look, _shoulder]:
 		look.set_shader_parameter("clean", 1.0)
 	peak_look.set_shader_parameter("foot", Color(rock[0]))
@@ -338,7 +353,7 @@ func bank_height(out_by: float, distance: float, left: bool) -> float:
 	var b := _bank_left if left else _bank_right
 	var turn := distance * TAU / 4000.0
 	var side := 0.0 if left else 2.4
-	var dirt := route.dirt_at(distance)
+	var dirt := route.dirt_at(distance) if left else route.far_dirt_at(distance)
 	b.z = maxf(b.z, dirt + 0.5)
 	b.w = maxf(b.w, b.z + 8.0)
 	var roll := 0.55 * sin(turn * 7.0 + side) + 0.30 * sin(turn * 13.0 + out_by * 0.03 + side * 2.0) + 0.15 * sin(turn * 29.0 - out_by * 0.06)
@@ -445,9 +460,13 @@ func _make_strips() -> void:
 		wide.append([L.EDGE_RIGHT, band[0], L.EDGE_RIGHT, band[1], band[2], -0.11])
 	wide.append([L.RIGHT, -0.1, L.OTHER_LEFT, 0.1, 12, -0.05])
 	_strips.append(_bands(wide, land))
+	_beside_look = beside
 	_strips.append(_beside_mesh(beside))
 	_strips.append(_grass_mesh([[L.EDGE_LEFT, -1.9, -0.05, Part.POSTS_LEFT], [L.EDGE_RIGHT, 0.05, 1.9, Part.POSTS_RIGHT]], 420, 0.24))
 	_strips.append(_grass_mesh([[L.EDGE_LEFT, -29.0, -Route.DIRT - 1.2, Part.ALWAYS], [L.EDGE_RIGHT, Route.DIRT + 1.2, 28.0, Part.ALWAYS]], 1500, 0.42))
+	for i in 3:
+		_strips.append(ArrayMesh.new())
+	_build_walls()
 
 
 func _mesh_of(points: PackedVector3Array, normals: PackedVector3Array, looks: PackedVector2Array, belongs: PackedFloat32Array, order: PackedInt32Array, colors: PackedColorArray, material: Material) -> ArrayMesh:
@@ -507,27 +526,10 @@ func _beside_mesh(material: Material) -> ArrayMesh:
 	var belongs := PackedFloat32Array()
 	var order := PackedInt32Array()
 	var turned := Basis(Vector3.UP, PI)
-	var rail := BoxMesh.new()
-	rail.size = Vector3(0.28, 0.95, CHUNK_LENGTH)
-	rail.subdivide_depth = 19
-	var concrete := StandardMaterial3D.new()
-	concrete.albedo_color = Color(0.40, 0.395, 0.375)
-	rail.material = concrete
-	# Steel guard rails on posts, only on bridges and ramps. Elsewhere open dirt.
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.42, 0.44, 0.46)
-	steel.roughness = 0.45
-	var beam := BoxMesh.new()
-	beam.size = Vector3(0.07, 0.32, CHUNK_LENGTH)
-	beam.subdivide_depth = 19
-	beam.material = steel
-	var post := BoxMesh.new()
-	post.size = Vector3(0.13, 0.78, 0.13)
-	post.material = steel
 	# What, turned, and which line it stands at. The parts are told apart by their material.
 	for part: Array in [[_props.Median, Basis.IDENTITY, -1], [_props.Side, turned, L.EDGE_LEFT], [_props.Side, Basis.IDENTITY, L.EDGE_RIGHT],
-			[_props.Posts, turned, L.EDGE_LEFT], [_props.Posts, Basis.IDENTITY, L.EDGE_RIGHT], [rail, turned, L.EDGE_LEFT], [rail, Basis.IDENTITY, L.EDGE_RIGHT], [_props.Lamp, turned, L.EDGE_LEFT],
-			[_props.Lamp, Basis.IDENTITY, L.EDGE_RIGHT]] + _posts(post, beam):
+			[_props.Posts, turned, L.EDGE_LEFT], [_props.Posts, Basis.IDENTITY, L.EDGE_RIGHT], [_props.Lamp, turned, L.EDGE_LEFT],
+			[_props.Lamp, Basis.IDENTITY, L.EDGE_RIGHT]]:
 		var mesh: Mesh = part[0]
 		var left: bool = part[2] == L.EDGE_LEFT
 		for surface in mesh.get_surface_count():
@@ -563,13 +565,6 @@ func _beside_mesh(material: Material) -> ArrayMesh:
 					piece = (Part.PAVEMENT_LEFT if left else Part.PAVEMENT_RIGHT) if kind in ["KerbBlack", "KerbWhite", "Pavement"] else Part.POLES_LEFT if left else Part.POLES_RIGHT
 				elif mesh == _props.Posts:
 					piece = Part.POSTS_LEFT if left else Part.POSTS_RIGHT
-				elif mesh == beam or mesh == post:
-					var outside := from == L.EDGE_LEFT or from == L.EDGE_RIGHT
-					piece = Part.GUARD if outside else Part.MEDIAN_GUARD
-					point += Vector3((-0.2 if left else 0.2) if outside else 0.45 if from == L.RIGHT else -0.45, 0.62 if mesh == beam else 0.38, 0) + (part[3] as Vector3)
-				elif mesh == rail:
-					piece = Part.RAIL
-					point += Vector3(-0.14 if left else 0.14, 0.47, 0)
 				else:
 					piece = Part.LAMPS
 					point.x += -Route.DIRT - 1.5 if left else Route.DIRT + 1.5
@@ -584,14 +579,46 @@ func _beside_mesh(material: Material) -> ArrayMesh:
 	return _mesh_of(points, normals, looks, belongs, order, colors, material)
 
 
-func _posts(post: Mesh, beam: Mesh) -> Array:
-	var list := []
-	for line: int in [Route.Line.EDGE_LEFT, Route.Line.EDGE_RIGHT, Route.Line.RIGHT, Route.Line.OTHER_LEFT]:
-		var turn := Basis(Vector3.UP, PI) if line == Route.Line.EDGE_LEFT or line == Route.Line.OTHER_LEFT else Basis.IDENTITY
-		list.append([beam, turn, line, Vector3.ZERO])
-		for i in 10:
-			list.append([post, turn, line, Vector3(-0.09 if line == Route.Line.EDGE_LEFT or line == Route.Line.OTHER_LEFT else 0.09, 0, i * 4.0 - 18.0)])
-	return list
+## The wall or fence of this map along some lines of the road: [turned, line].
+func _wall_mesh(places: Array) -> ArrayMesh:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var looks := PackedVector2Array()
+	var belongs := PackedFloat32Array()
+	var order := PackedInt32Array()
+	var mesh: Mesh = _walls["Wall_" + map.id] if _walls.has("Wall_" + map.id) else _walls.Wall_alpine
+	for place: Array in places:
+		var turn: Basis = place[0]
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var source := mesh.surface_get_material(surface) as BaseMaterial3D
+			var color := source.albedo_color.srgb_to_linear()
+			var look := Vector2(clampf(source.emission_energy_multiplier / 10.0, 0.0, 0.99) if source.emission_enabled else 0.0, source.roughness)
+			var first := points.size()
+			var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var up: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for i in at.size():
+				points.append(turn * at[i])
+				normals.append(turn * up[i])
+				colors.append(color)
+				looks.append(look)
+				belongs.append_array([place[1], place[1], 0.0, Part.ALWAYS])
+			for i: int in arrays[Mesh.ARRAY_INDEX]:
+				order.append(first + i)
+	return _mesh_of(points, normals, looks, belongs, order, colors, _beside_look)
+
+
+## Another map has another kind of wall.
+func _build_walls() -> void:
+	var L := Route.Line
+	var turned := Basis(Vector3.UP, PI)
+	_strips[Strip.WALL_LEFT] = _wall_mesh([[turned, L.EDGE_LEFT]])
+	_strips[Strip.WALL_MID] = _wall_mesh([[Basis.IDENTITY, L.RIGHT]])
+	_strips[Strip.WALL_BRIDGE] = _wall_mesh([[turned, L.EDGE_LEFT], [Basis.IDENTITY, L.RIGHT], [turned, L.OTHER_LEFT], [Basis.IDENTITY, L.EDGE_RIGHT]])
+	for chunk in _chunks:
+		for i: int in [Strip.WALL_LEFT, Strip.WALL_MID, Strip.WALL_BRIDGE]:
+			chunk.strips[i].mesh = _strips[i]
 
 
 ## Tufts of three blades, scattered over bands beside the road. `bands`: line, from and to in metres beside it, and part.
@@ -626,7 +653,7 @@ func _build_chunk(slot: int) -> Chunk:
 		# The bent shape reaches outside the straight one, so tell the renderer how far.
 		strip.custom_aabb = AABB(Vector3(-220, -8, -220), Vector3(440, 24, 440)) if i == Strip.FIELD else AABB(Vector3(-130, -6, -125), Vector3(260, 22, 250))
 		strip.set_instance_shader_parameter("road_offset", slot * CHUNK_LENGTH)
-		if i >= Strip.GRASS:
+		if i == Strip.GRASS or i == Strip.MEADOW:
 			strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chunk.strips.append(strip)
 	chunk.city = _add_mesh(chunk.root, null)
@@ -638,6 +665,16 @@ func _build_chunk(slot: int) -> Chunk:
 		woods.visible = false
 		chunk.root.add_child(woods)
 		chunk.woods.append(woods)
+	for i in 2:
+		var shrubs := MultiMeshInstance3D.new()
+		shrubs.multimesh = MultiMesh.new()
+		shrubs.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		shrubs.multimesh.mesh = _props.Shrub if i == 0 else _walls.Tuft
+		shrubs.multimesh.instance_count = 8
+		shrubs.multimesh.visible_instance_count = 0
+		shrubs.material_override = _shrub_looks[i]
+		chunk.root.add_child(shrubs)
+		chunk.shrubs.append(shrubs)
 	# x counts from the outer edge of the road: below 0 on the left, above 0 on the right.
 	for z: float in [-10.0, 10.0]:
 		chunk.chevrons.append(_prop(chunk, "ChevronRight", Vector3(0, 0.25, z), 0.0, 1.7, "chevron"))
@@ -661,11 +698,11 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 	var parts := 1
 	var drop := Vector2(route.lift[number], route.lift[posmod(index + 1, route.chunks)])
 	var high := maxf(drop.x, drop.y)
-	if bridge or high > 0.05 or tunnel:
-		parts |= 1 << Part.MEDIAN_GUARD
-		parts |= 1 << (Part.RAIL if bridge or high > 2.0 else Part.GUARD)
-	elif map.get("lamps", false):
+	if map.get("lamps", false) and not (bridge or high > 0.05 or tunnel):
 		parts |= 1 << Part.LAMPS
+	chunk.strips[Strip.WALL_BRIDGE].visible = bridge or high > 0.05
+	chunk.strips[Strip.WALL_LEFT].visible = route.walls[number] & Route.WALL_LEFT > 0
+	chunk.strips[Strip.WALL_MID].visible = route.walls[number] & Route.WALL_MID > 0
 	var bends: Array[float] = []
 	var room := route.room.slice(number * 4, number * 4 + 5)
 	for i in 5:
@@ -682,11 +719,12 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 		strip.set_instance_shader_parameter("right_from", Vector3(a[3], a[4], a[5]))
 		strip.set_instance_shader_parameter("left_to", Vector3(b[0], b[1], b[2]))
 		strip.set_instance_shader_parameter("right_to", Vector3(b[3], b[4], b[5]))
-		strip.set_instance_shader_parameter("dirt_wide", Vector2(route.dirt[number], route.dirt[posmod(index + 1, route.chunks)]))
+		strip.set_instance_shader_parameter("dirt_wide", Vector4(route.dirt[number], route.dirt[posmod(index + 1, route.chunks)], route.far_dirt[number], route.far_dirt[posmod(index + 1, route.chunks)]))
 		strip.set_instance_shader_parameter("road_info", Vector4(lanes[1], lanes[2], lanes[0], parts))
 	chunk.city.mesh = _city.get(number)
 	chunk.strips[Strip.FIELD].set_instance_shader_parameter("drop", drop)
 	_plant(chunk, index)
+	_dress_middle(chunk, index)
 	var grown: bool = _biome.get("blades", false) and high < 0.1 and not tunnel
 	chunk.grown = grown
 	for prop in chunk.props:
@@ -702,7 +740,7 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 						worst = route.turn_of(index + ahead)
 				prop.node.visible = absf(worst) >= SHARP and not tunnel
 				prop.node.mesh = _props.ChevronRight if worst > 0.0 else _props.ChevronLeft
-				at.x = (route.dirt_at(index * CHUNK_LENGTH + along) + 0.9) * (-1.0 if worst > 0.0 else 1.0)
+				at.x = -route.dirt_at(index * CHUNK_LENGTH + along) - 1.9 if worst > 0.0 else route.far_dirt_at(index * CHUNK_LENGTH + along) + 1.9
 		if prop.use != "gantry":
 			var x := at.x + route.line_at(Route.Line.EDGE_LEFT if at.x < 0.0 else Route.Line.EDGE_RIGHT, index * CHUNK_LENGTH + along)
 			# Not where the inside of a tight bend would put it back on the road.
@@ -717,6 +755,23 @@ func _fill_chunk(chunk: Chunk, index: int) -> void:
 		_put(chunk.gantry, index, Vector3(centre, 0, 0), Basis.IDENTITY)
 		chunk.boards.position.x = -centre
 		_write_gantry(chunk, number * CHUNK_LENGTH)
+
+
+func _dress_middle(chunk: Chunk, index: int) -> void:
+	var start := route._pose_of(index * 4).affine_inverse()
+	var placed := [0, 0]
+	for plant: Dictionary in middle.plants(index):
+		var sort := int(plant.tall)
+		if placed[sort] >= 8:
+			continue
+		var at: float = index * CHUNK_LENGTH + plant.along
+		var frame := start * route.pose_at(at)
+		var spot := frame * Vector3(plant.x, 0, 0)
+		spot.y = Route._climb(route.slope_of(index), plant.along) + route.mid_height(at, plant.x) - 0.10
+		chunk.shrubs[sort].multimesh.set_instance_transform(placed[sort], Transform3D((frame.basis * Basis(Vector3.UP, plant.turn)).scaled(Vector3.ONE * plant.size), spot))
+		placed[sort] += 1
+	for sort in 2:
+		chunk.shrubs[sort].multimesh.visible_instance_count = placed[sort]
 
 
 ## Middle of the whole road, both directions.

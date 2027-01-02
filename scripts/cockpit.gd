@@ -45,6 +45,7 @@ var _mirror_camera: Camera3D
 var _sides: Array[Dictionary] = []    # The side mirrors: glass, picture, camera, place and turn.
 var _side_turn := 0              # Which one is drawn next.
 var _side_frame := -1
+static var side_mirrors := true  # Off with low graphics: each is another view of the world.
 var _own := {}                   # What only one car has: id -> meshes.
 var _looks := {}                 # Materials by name.
 var _numbers: Array[Label3D] = []
@@ -427,6 +428,8 @@ func aim_mirror(car: Transform3D, view: Camera3D) -> void:
 	if Engine.get_process_frames() == _side_frame:
 		return
 	_side_frame = Engine.get_process_frames()
+	if not side_mirrors:
+		return
 	_side_turn = (_side_turn + 1) % _sides.size()
 	for i in _sides.size():
 		# The other one gets its turn if this one cannot be seen.

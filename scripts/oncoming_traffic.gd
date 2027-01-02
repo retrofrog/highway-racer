@@ -10,13 +10,15 @@ const AHEAD := 1050.0
 const BEHIND := 110.0
 const SPEEDS := [20.0, 25.0, 31.0, 35.0, 37.0, 39.0]      # m/s in each lane, from the slow one at the far side.
 const SPEED_SHARED := 14.0       # Where both directions share one lane each.
-const EVERY := 5.0               # Seconds between two places in a lane. Many of them stay empty.
+const EVERY := 3.6               # Seconds between two places in a lane. Many of them stay empty.
 
 var route: Route
 var level := 1.0
 var clock := 0.0
 var source: OncomingTraffic      # Split screen: the one of the first player, whose clock and wrecks count.
 var vehicles: Array[TrafficVehicle] = []
+var scared := {}                 # Those that saw you coming: id to {dodge, late, since, horn}. Shared like the wrecks.
+var horns: Array[Dictionary] = []     # Blown in this step: {car, threat}. Game makes the sound.
 var gone := {}                   # Those that were hit: id to {at, x, aim, since}.
 var _delta := 0.0
 var _cars := {}
@@ -26,16 +28,23 @@ var _spare := {}
 func reset() -> void:
 	clock = 0.0
 	gone.clear()
+	scared.clear()
+	horns.clear()
 	for id: Vector2i in _cars.keys():
 		_park(id)
 
 
-func update(delta: float, distance: float, highway: Highway) -> void:
+## `threats`: who drives on the wrong side, as [distance, x, speed, size]. An empty list means nobody.
+func update(delta: float, distance: float, highway: Highway, threats: Array = []) -> void:
 	clock += delta
 	_delta = delta
 	if source:
 		clock = source.clock
 		gone = source.gone
+		scared = source.scared
+		horns = source.horns
+	else:
+		horns.clear()
 	route = highway.route
 	var here := {}
 	for lane in SPEEDS.size():
@@ -55,7 +64,18 @@ func update(delta: float, distance: float, highway: Highway) -> void:
 	for id: Vector2i in _cars.keys():
 		if not here.has(id):
 			_park(id)
+			if not source:
+				scared.erase(id)
+	if not source:
+		for car in vehicles:
+			_watch_out(car, threats, delta)
 	for car in vehicles:
+		var fear: Dictionary = scared.get(car.get_meta("id"), {})
+		if not fear.is_empty() and not car.wrecked:
+			car.road_position += fear.late                       # Braked, so it is not as far as it should be.
+			car.position.x += fear.dodge
+			car.speed += fear.braking
+		car.model.flash(not fear.is_empty() and fear.since < 1.5 and fmod(fear.since, 0.30) < 0.16 and not car.wrecked)
 		car.position.z = distance - car.road_position
 		_show(car, highway)
 		car.model.roll_wheels(-car.speed * delta)
@@ -91,7 +111,8 @@ func _run_lane(lane: int, distance: float, here: Dictionary) -> void:
 		car.road_position = at
 		car.speed = -_speed_at(times, at)
 		var x := route.other_lane_x(lane, at) + 0.18 * sin(clock * 0.5 + k * 1.7)
-		car.position.x = x if fresh else move_toward(car.position.x, x, _delta * (3.0 - car.speed * 0.3))
+		car.line = x if fresh else move_toward(car.line, x, _delta * (3.0 - car.speed * 0.3))
+		car.position.x = car.line
 		# Where its lane begins or ends it fades in and out instead of popping up.
 		var along := fposmod(at, Route.CHUNK)
 		var room := 40.0
@@ -168,10 +189,47 @@ func _show(car: TrafficVehicle, highway: Highway) -> void:
 	car.model.set_hazards(car.wrecked and fmod(clock, 0.8) < 0.4)
 
 
+## Somebody comes towards this one in its own lane: lights, horn, brakes, and aside as far as its lane allows. Some see
+## it early, others late.
+func _watch_out(car: TrafficVehicle, threats: Array, delta: float) -> void:
+	var id: Vector2i = car.get_meta("id")
+	var fear: Dictionary = scared.get(id, {})
+	if car.wrecked:
+		return
+	var nearest := {}
+	for i in threats.size():
+		var threat: Array = threats[i]
+		var gap: float = car.road_position - threat[0]
+		var beside: float = car.position.x - threat[1]
+		if gap < -4.0 or absf(beside) > 2.9:
+			continue
+		var moment := gap / maxf(threat[2] - car.speed, 10.0)
+		var nerve := absi(hash([id, 9])) % 100 / 100.0
+		if moment < lerpf(1.5, 3.0, nerve) and (nearest.is_empty() or moment < nearest.moment):
+			nearest = {"moment": moment, "beside": beside, "threat": i}
+	if fear.is_empty():
+		if nearest.is_empty():
+			return
+		fear = {"dodge": 0.0, "late": 0.0, "braking": 0.0, "since": 0.0, "side": 0.0}
+		fear.side = signf(nearest.beside) if absf(nearest.beside) > 0.25 else (1.0 if id.x == 0 or absi(hash([id, 4])) % 2 == 0 else -1.0)
+		scared[id] = fear
+		if absi(hash([id, 2])) % 100 < 70:
+			horns.append({"car": car, "threat": nearest.threat})
+	fear.since += delta
+	# The one at the far side can use the emergency lane, the others only what is left of their own lane.
+	var lane := (route.line_at(Route.Line.OTHER_RIGHT, car.road_position) - route.line_at(Route.Line.OTHER_LEFT, car.road_position)) / maxi(1, route.other_lanes_at(car.road_position))
+	var most := maxf(0.1, (lane - car.model.size.x) / 2.0 - 0.08)
+	if id.x == 0 and fear.side > 0.0:
+		most += 1.9
+	fear.dodge = move_toward(fear.dodge, fear.side * most if not nearest.is_empty() else 0.0, (2.6 if not nearest.is_empty() else 0.8) * delta)
+	fear.braking = move_toward(fear.braking, -car.speed * 0.38 if not nearest.is_empty() else 0.0, 11.0 * delta)
+	fear.late = minf(fear.late + fear.braking * delta, 26.0)
+
+
 ## The one that touches the player, or null.
 func find_hit(player: PlayerCar) -> TrafficVehicle:
 	for car in vehicles:
-		if absf(car.position.z) > 14.0 or car.model._fade > 0.4:
+		if absf(car.position.z) > 14.0 or car.model._fade > 0.4 or player.height > car.model.size.y * 0.8:
 			continue
 		var reach := (car.model.size + player.model.size) / 2.0
 		if absf(car.position.x - player.position.x) < reach.x - Traffic.FORGIVING and absf(car.position.z) < reach.z - 0.15:

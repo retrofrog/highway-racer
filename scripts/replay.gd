@@ -9,7 +9,7 @@ const PARTS := 5                         # Numbers per vehicle: place on the roa
 const SHOT_TIME := 6.0
 enum Shot { LEFT, RIGHT, LOW, FRONT, SKY }
 
-var _me: Array[PackedFloat32Array] = []  # Distance, x, direction, speed, revs, gas, nitro, brakes, steering, gear.
+var _me: Array[PackedFloat32Array] = []  # Distance, x, direction, speed, revs, gas, nitro, brakes, steering, gear, height.
 var _at := PackedFloat32Array()          # When each of them was. Frames are never exactly a tenth apart.
 var _ids: Array[PackedInt64Array] = []
 var _cars: Array[PackedFloat32Array] = []
@@ -35,7 +35,7 @@ func record(now: float, distance: float, car: PlayerCar, traffic: Traffic) -> vo
 	if now + 0.0001 < _me.size() * EVERY:
 		return
 	_at.append(now)
-	_me.append(PackedFloat32Array([distance, car.position.x, car.rotation.y, car.speed, car.rpm, car.throttle, car.boost, car.braking, car.steering, car.gear]))
+	_me.append(PackedFloat32Array([distance, car.position.x, car.rotation.y, car.speed, car.rpm, car.throttle, car.boost, car.braking, car.steering, car.gear, car.height]))
 	var ids := PackedInt64Array()
 	var cars := PackedFloat32Array()
 	for vehicle in traffic.vehicles:
@@ -74,6 +74,8 @@ func play(delta: float, car: PlayerCar, traffic: Traffic) -> float:
 	var step := _at[i + 1] - _at[i]
 	var distance := Ghost._curve(here[0], next[0], here[3] * step, next[3] * step, part)
 	car.position.x = lerpf(here[1], next[1], part)
+	car.height = lerpf(here[10], next[10], part)
+	car.position.y = car.height
 	car.speed = lerpf(here[3], next[3], part)
 	car.rpm = lerpf(here[4], next[4], part)
 	car.throttle = here[5]

@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Volume, vibration, resolution and graphics. Opens from the menus, or with O.
 ## Works with mouse, keyboard and gamepad. Changes are heard at once and saved on closing.
 
+signal hints_reset
 signal closed
 signal display_changed
 
@@ -58,6 +59,13 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Switching tips on again also shows those you have seen.
+func _set_hints(i: int) -> void:
+	Hints.on = i == 0
+	Hints.save(Hints.on, [])
+	hints_reset.emit()
+
+
 func _build_panel() -> void:
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -82,6 +90,7 @@ func _build_panel() -> void:
 	_choice_row(column, "Resolution", range(Display.SIZES.size()).map(Display.size_name), func() -> int: return Display.size, func(i: int) -> void: Display.size = i)
 	_choice_row(column, "Graphics", Display.QUALITIES, func() -> int: return Display.quality, func(i: int) -> void: Display.quality = i)
 	_choice_row(column, "Info on screen", ["CLEAN", "EVERYTHING"], func() -> int: return int(Hud.full), func(i: int) -> void: Hud.full = i == 1)
+	_choice_row(column, "Tips", ["ON", "OFF"], func() -> int: return 0 if Hints.on else 1, _set_hints)
 	_shake = _slider_row(column, "Vibration", "Controller vibration")
 	_shake.value_changed.connect(_on_vibration)
 	var buttons := HBoxContainer.new()

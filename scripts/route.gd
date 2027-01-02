@@ -15,6 +15,8 @@ enum Kind { ONE_WAY, TWO_WAY, DIVIDED }
 enum Line { EDGE_LEFT, LEFT, RIGHT, OTHER_LEFT, OTHER_RIGHT, EDGE_RIGHT }
 const TOWN := 1                       # Flags of a chunk.
 const DIRT := 14.0                    # Metres of open dirt beside the road.
+const WALL_LEFT := 1                  # Beside our emergency lane,
+const WALL_MID := 2                   # and between both directions.
 const BRIDGE := 2
 const TUNNEL := 4
 
@@ -33,6 +35,8 @@ var room := PackedVector2Array()      # How far the land reaches on the left and
 var lift := PackedFloat32Array()     # How high the road is above the land beside it, at the start of each chunk.
 var crossing := PackedFloat32Array()  # 1 where you can cross to the other side, 0 where you cannot.
 var dirt := PackedFloat32Array()      # Width of the dirt at the start of each chunk.
+var far_dirt := PackedFloat32Array()  # The same beyond the oncoming lanes.
+var walls := PackedByteArray()        # WALL_LEFT and WALL_MID of each chunk.
 var peaks: Array = []                # Mountains: name, metres east, south and up from the start, and radius.
 var _poses: Array[Transform3D] = []   # Every node, seen from the start. Forward is -Z.
 var _bearings: Array[float] = []      # Compass bearing at every node.
@@ -148,9 +152,8 @@ func limits_at(distance: float, x: float) -> Vector2:
 	var left := line_at(Line.EDGE_LEFT, distance) - open
 	if kind_at(distance) != Kind.DIVIDED:
 		return Vector2(left, line_at(Line.EDGE_RIGHT, distance))
-	var right := line_at(Line.EDGE_RIGHT, distance) + open
-	var chunk := floori(distance / CHUNK)
-	var free := lerpf(crossing[posmod(chunk, chunks)], crossing[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+	var right := line_at(Line.EDGE_RIGHT, distance) + far_dirt_at(distance)
+	var free := crossing_at(distance)
 	if free > 0.999:
 		return Vector2(left, right)
 	var half := (line_at(Line.OTHER_LEFT, distance) - line_at(Line.RIGHT, distance)) / 2.0
@@ -174,27 +177,113 @@ func dirt_at(distance: float) -> float:
 	return lerpf(dirt[posmod(chunk, chunks)], dirt[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
 
 
-## Bridges, tunnels and the gates over the road have none. It narrows over 120 m before them.
+## The same on the far side, beyond the oncoming lanes.
+func far_dirt_at(distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return lerpf(far_dirt[posmod(chunk, chunks)], far_dirt[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+
+
+## 1 where you can cross the middle, 0 where you cannot.
+func crossing_at(distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return lerpf(crossing[posmod(chunk, chunks)], crossing[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+
+
+func wall_at(distance: float) -> int:
+	return walls[posmod(floori(distance / CHUNK), chunks)]
+
+
+## Height of the rough land between both roads: hollows and mounds, more the wider it is, and level along both roads.
+## The same as in shaders/field.gdshader.
+func mid_height(distance: float, x: float) -> float:
+	var from := line_at(Line.RIGHT, distance)
+	var wide := line_at(Line.OTHER_LEFT, distance) - from
+	var beside := minf(x - from, wide - (x - from))
+	if beside <= 3.0 or wide < 10.0 or kind_at(distance) != Kind.DIVIDED:
+		return 0.0
+	var turn := fposmod(distance, 4000.0) * TAU / 4000.0
+	var shape := -1.0 + 2.1 * sin(turn * 9.0 + 0.7) + 1.25 * sin(turn * 23.0 + 2.0) + 0.8 * sin((x - from) / wide * TAU + turn * 37.0)
+	return smoothstep(3.0, 12.0, beside) * smoothstep(10.0, 34.0, wide) * shape
+
+
+## How wild the land under you is: 0 on and beside the roads, 1 well inside the middle.
+func wild_at(distance: float, x: float) -> float:
+	var from := line_at(Line.RIGHT, distance)
+	var to := line_at(Line.OTHER_LEFT, distance)
+	return smoothstep(4.0, 8.0, minf(x - from, to - x)) if kind_at(distance) == Kind.DIVIDED else 0.0
+
+
+## Where a wall or fence stands: on the outside of some of the sharper bends, and now and then along a straight piece.
+## Most of the road has none. Bridges always have one, tunnels and the gates over the road need none.
+## Before all of these the open dirt narrows over 120 m.
 func _find_dirt(map: String) -> void:
 	var mark: Dictionary = Maps.find(map).get("landmark", {})
 	var gate := -INF
 	if absf(mark.get("x", 1000.0)) < 30.0:
 		gate = mark.at
-	var full := PackedByteArray()
+	var built := PackedByteArray()
 	for i in chunks:
-		var built := lanes[i][3] & (TUNNEL | BRIDGE) > 0 or lift[i] > 0.05 or lift[posmod(i + 1, lift.size())] > 0.05
-		full.append(1 if built or absf((i + 0.5) * CHUNK - gate) < 45.0 else 0)
-	for i in chunks:
-		var free := 0
-		while free < 3 and full[posmod(i + free, chunks)] == 0 and full[posmod(i - 1 - free, chunks)] == 0:
-			free += 1
-		crossing.append(free / 3.0)
+		var made := lanes[i][3] & (TUNNEL | BRIDGE) > 0 or lift[i] > 0.05 or lift[posmod(i + 1, lift.size())] > 0.05
+		built.append(1 if made or absf((i + 0.5) * CHUNK - gate) < 45.0 else 0)
+	walls.resize(chunks)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map, "walls"])
+	var i := 6
+	while i < chunks - 8:
+		var way := _sharp(i)
+		if way == 0:
+			# A short piece along the straight, about once in two kilometres.
+			if rng.randf() < 0.022:
+				_raise_wall(i, i + rng.randi_range(4, 8), WALL_LEFT, built)
+				i += 14
+			i += 1
+			continue
+		var to := i
+		while to < chunks - 8 and _sharp(to + 1) == way:
+			to += 1
+		if rng.randf() < 0.55:
+			_raise_wall(i - 1, to + 1, WALL_LEFT if way > 0 else WALL_MID, built)
+		i = to + 1
+	for k in chunks:
+		var left := _free(k, WALL_LEFT, built)
+		var right := _free(k, 0, built)
+		crossing.append(_free(k, WALL_MID, built))
 		# In a tight bend there is only so much land before the next stretch of road.
-		var land := minf(room[i * 4].x + lines[i][Line.EDGE_LEFT], room[i * 4].y - lines[i][Line.EDGE_RIGHT]) - 3.0
-		dirt.append(minf(DIRT * free / 3.0, maxf(land, 0.0)))
+		dirt.append(minf(DIRT * left, maxf(room[k * 4].x + lines[k][Line.EDGE_LEFT] - 3.0, 0.0)))
+		far_dirt.append(minf(DIRT * right, maxf(room[k * 4].y - lines[k][Line.EDGE_RIGHT] - 3.0, 0.0)))
 	for again in 2:
-		for i in chunks:
-			dirt[i] = minf(dirt[i], minf(dirt[posmod(i - 1, chunks)], dirt[posmod(i + 1, chunks)]) + DIRT / 3.0)
+		for list: PackedFloat32Array in [dirt, far_dirt]:
+			for k in chunks:
+				list[k] = minf(list[k], minf(list[posmod(k - 1, chunks)], list[posmod(k + 1, chunks)]) + DIRT / 3.0)
+
+
+## -1 or 1 if this piece bends sharply to the left or right, otherwise 0.
+func _sharp(chunk: int) -> int:
+	var most := 0.0
+	for k in 4:
+		var bend: float = bends[posmod(chunk * 4 + k, bends.size())]
+		if absf(bend) > absf(most):
+			most = bend
+	return int(signf(most)) if absf(most) > 1.0 / 260.0 else 0
+
+
+func _raise_wall(from: int, to: int, side: int, built: PackedByteArray) -> void:
+	for k in range(from, to + 1):
+		# Where both roads are far apart there is no wall in the middle: the land between them is enough.
+		if built[k] or (side == WALL_MID and lines[k][Line.OTHER_LEFT] - lines[k][Line.RIGHT] > 13.0):
+			continue
+		walls[k] = walls[k] | side
+
+
+## 1 if nothing stands on that side within 120 m, 0 right beside it.
+func _free(at: int, side: int, built: PackedByteArray) -> float:
+	var free := 0
+	while free < 3:
+		for k: int in [posmod(at + free, chunks), posmod(at - 1 - free, chunks)]:
+			if built[k] or walls[k] & side:
+				return free / 3.0
+		free += 1
+	return 1.0
 
 
 func lift_at(distance: float) -> float:
