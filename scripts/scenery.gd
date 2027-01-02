@@ -56,7 +56,7 @@ const THEMES := {
 		"cloud_dark": Color(0.03, 0.045, 0.085), "cloud_light": Color(0.17, 0.21, 0.31), "lamps": 2.0, "beams": 13.0, "stars": 1.0, "disc": 0.45, "ambient": Color(0.44, 0.52, 0.78)},
 }
 
-signal thunder                    # Game plays the sound.
+signal thunder(near: float)       # Game plays the sound. 1 is right overhead, 0 far away.
 
 var weather: Weather
 var _car: PlayerCar
@@ -67,6 +67,7 @@ var _travel := 0.0                # Metres driven under this sky. Fog banks come
 var _flash := 0.0
 var _flash_in := 0.0
 var _thunder_in := -1.0
+var _thunder_near := 0.0
 var _beams: Array[SpotLight3D] = []
 
 
@@ -164,11 +165,12 @@ func _strike(delta: float) -> void:
 	if _flash_in <= 0.0:
 		_flash_in = randf_range(6.0, 16.0)
 		_flash = 1.0
-		_thunder_in = randf_range(0.4, 1.8)
+		_thunder_near = randf()
+		_thunder_in = lerpf(1.8, 0.4, _thunder_near)      # Sound takes its time: the further the flash, the later the thunder.
 	if _thunder_in >= 0.0:
 		_thunder_in -= delta
 		if _thunder_in < 0.0:
-			thunder.emit()
+			thunder.emit(_thunder_near)
 	_flash = maxf(_flash - delta * 2.2, 0.0)
 	var bright := _flash * _flash * (0.6 + 0.4 * cos(_flash * 9.0))
 	_sun.light_energy = _look.energy + 2.4 * bright

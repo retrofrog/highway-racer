@@ -87,6 +87,7 @@ func _run() -> void:
 		_test_combo()
 		_test_sky()
 		_test_weather()
+		_test_sounds()
 		_test_replay()
 		_test_hills()
 		_test_traffic_behaves()
@@ -1321,7 +1322,7 @@ func _test_weather() -> void:
 	game.career.sky = {"sakura": "badai"}
 	game.load_map("sakura")
 	var heard := [0]
-	var count := func() -> void: heard[0] += 1
+	var count := func(_near: float) -> void: heard[0] += 1
 	game.scenery.thunder.connect(count)
 	var brightest := 0.0
 	for i in 600:
@@ -1806,7 +1807,7 @@ func _test_music() -> void:
 	_check("a crash muffles the music", music.energy < 0.05 and music._filter.cutoff_hz < 1000.0)
 	for id: String in Cars.ORDER:
 		game.use_car(id)
-		if not (game.audio._loops["engine_low"].stream is AudioStreamWAV and ResourceLoader.exists("res://sounds/engine_%s_high.wav" % id)):
+		if not (game.audio._loops["engine_1"].stream is AudioStreamWAV and ResourceLoader.exists("res://sounds/engine_%s_4.wav" % id)):
 			_check("%s has an engine sound" % id, false)
 	game.career.sky = {"alpine": "kabut"}
 	game.load_map("alpine")
@@ -2298,6 +2299,104 @@ func _test_hints() -> void:
 	Hints.save(true, [])
 
 
+## What the weather, the road and the engine sound like.
+func _test_sounds() -> void:
+	var audio := game.audio
+	var levels: Dictionary = audio._levels
+	var hear := func(map: String, view: int, roofed: bool, speed: float) -> void:
+		game.career.sky = {}
+		game.load_map(map)
+		game.use_car("gt")
+		game.new_round(Game.Mode.JOURNEY)
+		game.state = Game.State.DRIVING
+		game.camera.view = view as ChaseCamera.View
+		game._process(STEP)
+		audio.roofed = roofed
+		game.player.speed = speed
+		for i in 90:
+			audio.update(STEP, game.player, game.state)
+	hear.call("jungle", ChaseCamera.View.SEAT, false, 70.0)
+	var seat: float = levels.rain_car
+	_check("in rain you hear it fall, drum on the car and hiss under the tyres", levels.rain > 0.2 and seat > 0.2 and levels.road_wet > 0.15 and levels.snow_car < 0.001 and levels.sand < 0.001,
+		"rain %.2f, on the car %.2f, wet road %.2f" % [levels.rain, seat, levels.road_wet])
+	hear.call("jungle", ChaseCamera.View.SEAT, false, 10.0)
+	_check("the faster you go, the harder the rain hits the car", levels.rain_car < seat * 0.6, "%.2f at 36 km/h, %.2f at 250" % [levels.rain_car, seat])
+	hear.call("jungle", ChaseCamera.View.CHASE, false, 70.0)
+	_check("from outside the drops on the roof are further away", levels.rain_car < seat * 0.6 and levels.rain_car > 0.05)
+	hear.call("jungle", ChaseCamera.View.SEAT, true, 70.0)
+	var bus := AudioServer.get_bus_index("Engine")
+	var echo := AudioServer.get_bus_effect(bus, 1) as AudioEffectReverb
+	_check("in a tunnel nothing lands on the car and the walls answer the engine", levels.rain_car < 0.001 and levels.rain < 0.12 and echo.wet > 0.2 and AudioServer.is_bus_effect_enabled(bus, 1),
+		"rain %.2f, echo %.2f" % [levels.rain, echo.wet])
+	hear.call("snow", ChaseCamera.View.SEAT, false, 70.0)
+	_check("snow is a hush and a ticking on the glass, and the echo is gone again", levels.snow_air > 0.1 and levels.snow_car > 0.1 and levels.rain < 0.001 and levels.rain_car < 0.001 and echo.wet == 0.0
+		and not AudioServer.is_bus_effect_enabled(bus, 1), "air %.2f, glass %.2f" % [levels.snow_air, levels.snow_car])
+	hear.call("canyon", ChaseCamera.View.SEAT, false, 70.0)
+	_check("in the desert wind the sand hisses along the car", levels.sand > 0.1 and levels.road_wet < 0.001, "%.2f" % levels.sand)
+	hear.call("lavender", ChaseCamera.View.SEAT, false, 70.0)
+	var silent := true
+	for sound: String in ["rain", "rain_car", "snow_air", "snow_car", "sand", "road_wet"]:
+		silent = silent and levels[sound] < 0.001 and audio._loops[sound].stream_paused
+	_check("under a clear sky none of that is heard, or even worked out", silent and not audio._loops.wind.stream_paused)
+	# The engine: two neighbouring loops at a time, and together always as loud.
+	var steady := true
+	var most := 0
+	for revs: float in [950.0, 1200.0, 1800.0, 2600.0, 3400.0, 4400.0, 5300.0, 6400.0, 7100.0]:
+		audio.rpm = revs
+		for i in 60:
+			audio._play_engine(STEP, 0.2)
+		var power := 0.0
+		var sounding := 0
+		for i in GameAudio.ENGINE.size():
+			var level: float = levels[GameAudio.ENGINE[i]]
+			power += level * level
+			sounding += int(level > 0.002)
+			var bend: float = audio._loops[GameAudio.ENGINE[i]].pitch_scale
+			steady = steady and (level <= 0.002 or (bend > 0.6 and bend < 1.6))
+		steady = steady and is_equal_approx(snappedf(sqrt(power), 0.001), 0.2)
+		most = maxi(most, sounding)
+	_check("the engine blends two loops at a time, never bent far, and always as loud", steady and most == 2, "%d loops at once" % most)
+	# The wiper is heard once for each stroke, and only from the seat.
+	var strokes := func() -> int:
+		var count := 0
+		for child in audio.get_children():
+			count += int(child is AudioStreamPlayer and child.stream == audio._clips.wiper)
+		return count
+	hear.call("jungle", ChaseCamera.View.SEAT, false, 40.0)
+	var before: int = strokes.call()
+	for step: float in [-1.0, 0.1, 0.3, 0.49, 0.51, 0.8, 0.99, 0.05, 0.3]:
+		audio.wiper = step
+		audio.update(STEP, game.player, game.state)
+	var heard: int = strokes.call() - before
+	audio.inside = false
+	for step: float in [-1.0, 0.1, 0.6, 0.1]:
+		audio.wiper = step
+		audio.update(STEP, game.player, game.state)
+	_check("the wiper is heard once a stroke, from the seat only", heard == 3 and strokes.call() - before == 3, "%d strokes" % heard)
+	# Lifting off at high revs: a sports exhaust crackles, a family car's does not.
+	var crackles := func(car: String) -> int:
+		game.use_car(car)
+		var count := 0
+		for child in audio.get_children():
+			count -= int(child is AudioStreamPlayer and child.stream == audio._clips.pops)
+		game.player.speed = 60.0
+		for i in 240:
+			game.player.throttle = 1.0 if i < 180 else 0.0
+			game.player.rpm = 6200.0
+			audio.update(STEP, game.player, game.state)
+		for child in audio.get_children():
+			count += int(child is AudioStreamPlayer and child.stream == audio._clips.pops)
+		return count
+	var sporty: int = crackles.call("gt")
+	_check("a sports exhaust crackles when you lift off, a family car's does not", sporty == 1 and crackles.call("sedan") == 0, "%d" % sporty)
+	var stereo := true
+	for sound: String in ["wind", "wind_hiss", "road", "road_wet", "rain", "rain_car", "snow_air", "snow_car", "sand"]:
+		stereo = stereo and (audio._loops[sound].stream as AudioStreamWAV).stereo
+	_check("air, road and weather are in stereo", stereo)
+	game.use_car("gt")
+	game.career.sky = {}
+
+
 ## Flat out, nitro on: you must still hear the song.
 func _test_wind_is_quiet() -> void:
 	_start(3, false)
@@ -2307,7 +2406,11 @@ func _test_wind_is_quiet() -> void:
 		game.simulate(STEP, 1.0, 0.0, game.player.steer_for(0.0), true)
 		game.audio.update(STEP, game.player, game.state) if game.audio.has_method("update") else game.audio._process(STEP)
 	var levels := game.audio._levels
-	_check("the wind stays below the music", levels.wind < 0.16 and levels.road < 0.13 and levels.engine_low + levels.engine_high < 0.34, "wind %.2f, road %.2f" % [levels.wind, levels.road])
+	var engine := 0.0
+	for layer: String in GameAudio.ENGINE:
+		engine += levels[layer]
+	_check("the wind stays below the music", levels.wind < 0.16 and levels.wind_hiss < 0.08 and levels.road < 0.13 and engine < 0.34,
+		"wind %.2f, hiss %.2f, road %.2f, engine %.2f" % [levels.wind, levels.wind_hiss, levels.road, engine])
 
 
 func _test_menus() -> void:

@@ -31,7 +31,7 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `scripts/oncoming_traffic.gd`: the other direction
 - `scripts/route.gd`: everything about the road: bends, lanes, widths and heights; `scripts/highway.gd` and `shaders/road.gdshaderinc` draw it
 - `blender/music.py`: the songs, written as notes and chords; `scripts/music.gd`: when the second layer comes in
-- `scripts/game_audio.gd`: sound mix
+- `scripts/game_audio.gd`: sound mix. The engine is four loops per car, two of them blended at a time and pitched to the revs. Wind, road and weather are stereo loops that are silent and paused until needed: rain falling and rain on the car, snow, sand, a wet road. Tunnels switch on an echo on the engine and effects buses. The wiper, exhaust pops, spray from passing cars and thunder (close or far) are single clips.
 - `scripts/motion_blur.gd`: `EXPOSURE` sets how strong the blur is
 - `scripts/game.gd`: flow of a run, crashes, checkpoints, results
 

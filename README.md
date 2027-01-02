@@ -18,6 +18,7 @@ Race through traffic at up to 380 km/h, from the driver's seat, on fourteen high
 - **Cars with weight:** they lean, dive and squat, braking in a bend costs grip, and steep hills make the car light over every crest
 - **Hills between the roads** that throw a fast car into the air when you cut across the middle
 - **Weather:** jungle rain, snowfall, forest fog, sea drizzle, volcano ash, desert wind and a thunderstorm. Rain and snow land on the glass as drops that bend the view, one large wiper clears the whole windscreen, and everybody throws up spray on a wet road. Weather never changes the grip, so a best time counts under any sky
+- **Sound all round you:** rain drums on the roof, tyres hiss on a wet road, the engine echoes in tunnels, and thunder cracks close by or rumbles far off
 - **Split screen** for two, **endless** mode, replays and 24 achievements
 
 ## Controls

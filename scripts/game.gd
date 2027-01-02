@@ -98,7 +98,7 @@ func _ready() -> void:
 	Controls.register()
 	Controls.load_settings()
 	Display.load_settings()
-	scenery.thunder.connect(func() -> void: audio.play("thunder", -1.0, randf_range(0.85, 1.1)))
+	scenery.thunder.connect(audio.play_thunder)
 	if split:
 		_ready_for_split()
 		return
@@ -165,8 +165,8 @@ func load_map(id: String) -> void:
 		TrafficVehicle.road = highway.route
 		oncoming.route = highway.route
 		oncoming.level = info.traffic
-		audio.rain = Scenery.rain_of(sky)
-		audio.raining = audio.rain > 0.0
+		var falls: Array = Scenery.THEMES[sky].get("weather", ["", 0.0])
+		audio.set_weather(falls[0], falls[1])
 	distance = 0.0
 	oncoming.reset()
 	_place_world()
@@ -395,6 +395,9 @@ func _process(delta: float) -> void:
 	audio.update(delta, player, state)
 	scenery.pass_time(delta, 0.0 if state == State.PAUSED else player.speed, highway.route, distance)
 	audio.roofed = scenery.weather.covered
+	audio.inside = camera.view == ChaseCamera.View.SEAT
+	audio.wet = player.wet_road
+	audio.wiper = player.cockpit.glass.wipe if player.cockpit.glass.wiping else -1.0
 	traffic.wet = player.wet_road
 	traffic.spray_tone = player.spray_tone
 	if split:
