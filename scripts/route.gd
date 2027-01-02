@@ -15,6 +15,7 @@ enum Kind { ONE_WAY, TWO_WAY, DIVIDED }
 enum Line { EDGE_LEFT, LEFT, RIGHT, OTHER_LEFT, OTHER_RIGHT, EDGE_RIGHT }
 const TOWN := 1                       # Flags of a chunk.
 const DIRT := 14.0                    # Metres of open dirt beside the road.
+const ROUGH := 30.0                   # Metres of rough land beyond it that you can still drive into, slowly.
 const WALL_LEFT := 1                  # Beside our emergency lane,
 const WALL_MID := 2                   # and between both directions.
 const BRIDGE := 2
@@ -36,6 +37,8 @@ var lift := PackedFloat32Array()     # How high the road is above the land besid
 var crossing := PackedFloat32Array()  # 1 where you can cross to the other side, 0 where you cannot.
 var dirt := PackedFloat32Array()      # Width of the dirt at the start of each chunk.
 var far_dirt := PackedFloat32Array()  # The same beyond the oncoming lanes.
+var land := PackedFloat32Array()      # Dirt and rough land together: how far from the road you can get at all.
+var far_land := PackedFloat32Array()
 var walls := PackedByteArray()        # WALL_LEFT and WALL_MID of each chunk.
 var peaks: Array = []                # Mountains: name, metres east, south and up from the start, and radius.
 var _poses: Array[Transform3D] = []   # Every node, seen from the start. Forward is -Z.
@@ -148,11 +151,10 @@ func other_lane_x(lane: float, distance: float) -> float:
 ## How far you can drive to the left and right from x. Between the directions lies open dirt: you can cross it and race
 ## against the traffic. Bridges, tunnels and gates have something in the middle there, so you stay on the side you are on.
 func limits_at(distance: float, x: float) -> Vector2:
-	var open := dirt_at(distance)
-	var left := line_at(Line.EDGE_LEFT, distance) - open
+	var left := line_at(Line.EDGE_LEFT, distance) - land_at(distance)
 	if kind_at(distance) != Kind.DIVIDED:
 		return Vector2(left, line_at(Line.EDGE_RIGHT, distance))
-	var right := line_at(Line.EDGE_RIGHT, distance) + far_dirt_at(distance)
+	var right := line_at(Line.EDGE_RIGHT, distance) + far_land_at(distance)
 	var free := crossing_at(distance)
 	if free > 0.999:
 		return Vector2(left, right)
@@ -171,7 +173,18 @@ func drivable_left(distance: float) -> float:
 	return line_at(Line.EDGE_LEFT, distance) - dirt_at(distance)
 
 
-## Metres of open dirt beside the road. Nothing fences it off: it ends where the land rises.
+## How far from the road you can drive: the dirt and then rough land with trees and rocks. No wall ends it.
+func land_at(distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return lerpf(land[posmod(chunk, chunks)], land[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+
+
+func far_land_at(distance: float) -> float:
+	var chunk := floori(distance / CHUNK)
+	return lerpf(far_land[posmod(chunk, chunks)], far_land[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
+
+
+## Metres of open dirt beside the road. Nothing fences it off: beyond it the land gets rough.
 func dirt_at(distance: float) -> float:
 	var chunk := floori(distance / CHUNK)
 	return lerpf(dirt[posmod(chunk, chunks)], dirt[posmod(chunk + 1, chunks)], distance / CHUNK - chunk)
@@ -251,10 +264,15 @@ func _find_dirt(map: String) -> void:
 		# In a tight bend there is only so much land before the next stretch of road.
 		dirt.append(minf(DIRT * left, maxf(room[k * 4].x + lines[k][Line.EDGE_LEFT] - 3.0, 0.0)))
 		far_dirt.append(minf(DIRT * right, maxf(room[k * 4].y - lines[k][Line.EDGE_RIGHT] - 3.0, 0.0)))
+		land.append(minf((DIRT + ROUGH) * left, maxf(room[k * 4].x + lines[k][Line.EDGE_LEFT] - 3.0, 0.0)))
+		far_land.append(minf((DIRT + ROUGH) * right, maxf(room[k * 4].y - lines[k][Line.EDGE_RIGHT] - 3.0, 0.0)))
 	for again in 2:
 		for list: PackedFloat32Array in [dirt, far_dirt]:
 			for k in chunks:
 				list[k] = minf(list[k], minf(list[posmod(k - 1, chunks)], list[posmod(k + 1, chunks)]) + DIRT / 3.0)
+		for list: PackedFloat32Array in [land, far_land]:
+			for k in chunks:
+				list[k] = minf(list[k], minf(list[posmod(k - 1, chunks)], list[posmod(k + 1, chunks)]) + (DIRT + ROUGH) / 3.0)
 
 
 ## -1 or 1 if this piece bends sharply to the left or right, otherwise 0.

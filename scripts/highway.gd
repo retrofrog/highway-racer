@@ -33,6 +33,7 @@ class Chunk:
 	var chevrons: Array[MeshInstance3D] = []
 	var woods: Array[MultiMeshInstance3D] = []   # Trees, rocks and houses.
 	var planted := PackedVector3Array()          # Where they stand, seen from the start of the piece.
+	var solids := PackedVector3Array()           # What you cannot drive through: metres across the road, metres along it, radius.
 
 
 var route := Route.new()
@@ -62,6 +63,10 @@ var _landmark: Node3D                     # The landmark of this map, if it is n
 var _biome := {}                          # Colours, land and woods of this map.
 var _land: ShaderMaterial
 var _shoulder: ShaderMaterial
+## Radius of the trunk or the stone of what stands in the land. Bushes, flowers and pools are not in here: you drive through them.
+const SOLID := {"Fir": 0.45, "SnowFir": 0.45, "Sakura": 0.4, "SakuraPale": 0.4, "Maple": 0.4, "MapleGold": 0.4, "Birch": 0.3, "Cypress": 0.45, "Palm": 0.35, "Acacia": 0.4,
+	"JungleTree": 0.5, "DeadTree": 0.3, "Cactus": 0.45, "RedRock": 1.5, "GreyRock": 1.5, "SnowRock": 1.5, "BlackRock": 1.5, "Basalt": 1.4, "HayBale": 0.85, "Cabin": 4.3, "Hut": 3.3,
+	"Block": 9.5, "Mesa": 14.0}
 var _bank_left := Vector4.ZERO
 var _bank_right := Vector4.ZERO
 var _peaks: Array[MeshInstance3D] = []
@@ -360,12 +365,42 @@ func bank_height(out_by: float, distance: float, left: bool) -> float:
 	return 0.75 * smoothstep(dirt + 0.3, dirt + 3.2, out_by) + smoothstep(b.z, b.w, out_by) * (b.x + b.y * roll)
 
 
+## Height of the land under a car at `x` metres across: the rough middle, or the land beside the road.
+func land_under(distance: float, x: float) -> float:
+	var left := route.line_at(Route.Line.EDGE_LEFT, distance)
+	if x < left:
+		return bank_height(left - x, distance, true)
+	if route.kind_at(distance) == Route.Kind.DIVIDED:
+		var right := route.line_at(Route.Line.EDGE_RIGHT, distance)
+		if x > right:
+			return bank_height(x - right, distance, false)
+	return route.mid_height(distance, x)
+
+
+## The sea: land this low is under water.
+func under_water(height: float) -> bool:
+	return height < -4.5 and _biome.get("water", 0) > 0
+
+
+## The tree, rock or house a car of this size touches here: metres across, metres along and its radius. The radius is 0 if there is none.
+func solid_at(distance: float, x: float, half_wide: float, half_long: float) -> Vector3:
+	var index := floori(distance / CHUNK_LENGTH)
+	for chunk in _chunks:
+		if absi(chunk.index - index) > 1:
+			continue
+		for solid in chunk.solids:
+			if absf(solid.x - x) < solid.z + half_wide and absf(solid.y - distance) < solid.z + half_long:
+				return solid
+	return Vector3.ZERO
+
+
 ## Trees and rocks of one piece: always the same ones at the same spot.
 func _plant(chunk: Chunk, index: int) -> void:
 	var list: Array = _biome.get("scatter", [])
 	var luck := RandomNumberGenerator.new()
 	var start := route._pose_of(index * 4).affine_inverse()
 	chunk.planted.clear()
+	chunk.solids.clear()
 	for i in list.size():
 		var kind: Array = list[i]
 		var woods := chunk.woods[i].multimesh
@@ -394,6 +429,8 @@ func _plant(chunk: Chunk, index: int) -> void:
 				turn = PI / 2.0 if left else -PI / 2.0                    # Their front faces the road.
 			woods.set_instance_transform(placed, Transform3D((frame.basis * Basis(Vector3.UP, turn)).scaled(Vector3.ONE * size), spot))
 			chunk.planted.append(spot)
+			if SOLID.has(kind[0]):
+				chunk.solids.append(Vector3(x, distance, SOLID[kind[0]] * size))
 			placed += 1
 		woods.visible_instance_count = placed
 

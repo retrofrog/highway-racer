@@ -11,6 +11,8 @@ Needs the Godot 4.8 export templates (Editor > Manage Export Templates). The gam
 - `scripts/ui.gd`: colours, typeface and shapes shared by every screen
 - `scripts/hud.gd`, `game_menu.gd`, `career_menu.gd`, `sound_menu.gd`: the screens. Map pictures come from `tests/make_map_pictures.gd`
 - `scripts/cars.gd`: cars and their numbers. Run `tests/balance.gd` after changing one
+- The edge of the world: beside the road lie 14 m of dirt (`Route.DIRT`) and then 30 m of rough land (`Route.ROUGH`) that slows a car to about 45 km/h (`bog` in `scripts/player_car.gd`). Nothing invisible stops you there: trees, rocks and houses are solid (`SOLID` in `scripts/highway.gd`), and where the land ends or the sea begins the game puts the car back on the asphalt (`_meet_land` in `scripts/game.gd`)
+- Traffic density is `spacing()` and `_wave()` in `scripts/traffic.gd`. `TOP_END` in `scripts/player_car.gd` decides how quickly a car covers the last fifth to its top speed. After changing either one, measure the maps again with a bold driver in light traffic and set `gold` in `data/maps.json` to 97% of the average time
 - `data/maps.json`: everything about a map: its track, colours, woods, traffic, lorries, and gold time
 - `scripts/career.gd`: your times, medals and choices
 - `scripts/achievements.gd`: what there is to earn, and how much of it
@@ -49,6 +51,8 @@ It tells how far you can see over every crest. Times of day and skies are `THEME
     blender -b --factory-startup -P blender/music.py -- menu sakura savanna lavender salt canyon tropic snow pines jungle autumn night fjord volcano alpine
 
 Each run also saves editable copies in `blender/files/`, and overwrites them, so save hand edits under another name.
+
+The everyday cars come from one generator in `blender/cars.py`: `CARS` holds the body of each kind (cross sections along the car, and `ends` for the shape of nose and tail), `LOOK` holds its lamps, grille, doors and wheels, and `Shell.wrap` lays a panel round a corner of the body. Wheels and rims are in `blender/wheels.py`. Keep mirrors and other parts within 0.2 m of the collision box in `CarModel.SPECS`: the test "model fits its collision box" checks it. Run `far_cars.py` after every change to a car.
 
 ## Tests
     godot_console --headless --path . --script res://tests/run_tests.gd -- basics career traffic

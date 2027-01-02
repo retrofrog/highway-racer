@@ -71,15 +71,15 @@ func clear() -> void:
 
 ## Average metres between vehicles on three lanes. Room to race in, a little less of it towards the end.
 func spacing(distance: float) -> float:
-	return lerpf(20.0, 16.0, clampf(distance / 11000.0, 0.0, 1.0)) / (density * level)
+	return lerpf(26.0, 21.0, clampf(distance / 11000.0, 0.0, 1.0)) / (density * level)
 
 
 ## Traffic lights send traffic off in waves: under 1 is a pack, over 1 is open road.
 func _wave(spot: float) -> float:
 	var swell := 0.5 + 0.5 * sin(spot / 95.0 + 1.7 * sin(spot / 330.0 + road_seed))
 	# And busy stretches take turns with quiet ones, about every two kilometres.
-	var stretch := 1.0 + 0.32 * sin(spot / 340.0 + road_seed * 1.7)
-	return lerpf(0.55, 1.6, swell * swell) * stretch
+	var stretch := 1.0 + 0.45 * sin(spot / 340.0 + road_seed * 1.7)
+	return lerpf(0.6, 2.1, swell * swell) * stretch
 
 
 func reset(distance := 0.0) -> void:

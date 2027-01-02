@@ -31,7 +31,10 @@ const WILD_DRAG := 0.55
 const DRAFT_PULL := 3.4          # m/s2 in a full slipstream.
 const DIRT_GRIP := 0.70
 const DIRT_DRAG := 0.20          # Off-road slows you down, more the faster you go.
-const PLOUGH_DRAG := 9.0        # m/s2 more where the dirt ends and the land rises.
+const TOP_END := 2.0             # The last fifth to the top speed comes this much quicker, so an open stretch is enough to reach it.
+const BOG_SPEED := 8.0           # Deep in the rough land the car comes down to about 45 km/h.
+const BOG_DRAG := 2.5
+const BOG_MOST := 24.0           # m/s2: it pulls hard, but it is no wall.
 const DIRT_SPEED := 34.0         # Below this (122 km/h) dirt does not slow you.
 const TURN_CIRCLE := 9.0         # Metres, at walking pace.
 ## The wheel moves like something with weight: it starts and ends softly, without overshooting. Higher is quicker.
@@ -87,10 +90,12 @@ var rise := 0.0                   # Metres per second upwards.
 var under := 0.0                  # Height of the land under the wheels. Set by the game.
 var wild := 0.0                   # How rough it is, 0 to 1: the middle between both roads. Set by the game.
 var _air_time := 0.0
+var bog := 0.0                   # How deep in the rough land beyond the dirt, 0 to 1. Set by the game.
+var lost := false                # Drove out of the land. The game puts the car back on the road.
 var landed := 0.0                 # How hard you came down in this step, m/s.
 var draft := 0.0                  # Pull of the slipstream, 0 to 1. Set by the game.
 var open_right := false           # The same on the right: the middle, or the far side of the oncoming lanes.
-var open_land := false            # Beside the road is dirt that ends in rising land, and not a rail or a tunnel wall.
+var open_land := false            # Beside the road is dirt and rough land, and not a rail or a tunnel wall.
 var paved_left := -5.0
 var paved_right := 5.0
 var other_left := INF             # Asphalt of the other direction.
@@ -301,12 +306,18 @@ func _change_speed(delta: float, gas: float, brake: float) -> void:
 		if nitro_on:
 			watts = maxf(watts, car.power * 0.6) + car.nitro_power
 		push = minf(TRACTION * clampf(load, LIGHTEST, HEAVIEST), watts / (car.mass * maxf(speed, 6.0)))
+		# What is left after air and tyres counts for more near the top: the car gets there, and a hill does not hold it back for long.
+		var spare: float = push - air_drag * speed * speed / car.mass - ROLLING
+		# The same pull brings a car down from its nitro speed. Not off the asphalt: dirt must cost speed.
+		if spare > 0.0 or (speed > top_speed and _gas > 0.0):
+			push += spare * TOP_END * smoothstep(0.70, 0.90, speed / top_speed) * (1.0 - rough)
 		if gas <= 0.0 and not nitro_on:
 			push -= ENGINE_BRAKING
 	# The last metres are gentle, so the car settles instead of stopping dead.
 	push -= (BRAKING + BRAKING_FAST * speed) * car.brakes * brake_force * clampf(load, LIGHTEST, 1.15) * lerpf(0.45, 1.0, clampf(speed / 5.0, 0.0, 1.0))
 	push -= GRAVITY * grade / sqrt(1.0 + grade * grade)          # Uphill costs speed, downhill gives it.
 	push -= wild * maxf(0.0, speed - WILD_SPEED) * WILD_DRAG
+	push -= minf(BOG_MOST, bog * maxf(0.0, speed - BOG_SPEED) * BOG_DRAG)
 	push += draft * DRAFT_PULL * clampf(inverse_lerp(18.0, 40.0, speed), 0.0, 1.0)
 	push -= air_drag * speed * speed / car.mass + ROLLING + maxf(0.0, absf(side_acceleration) - 8.0) * SCRUB
 	push -= rough * maxf(0.0, speed - DIRT_SPEED * (0.6 + 0.8 * DIRT_GRIP)) * DIRT_DRAG * (1.35 - DIRT_GRIP)
@@ -456,8 +467,8 @@ func _slide(delta: float) -> void:
 	_hit_kerb(0.0)
 
 
-## Where the dirt ends the land rises. Nothing to hit: it takes your speed and turns you back.
-func _plough(delta: float, low: float, high: float) -> void:
+## Just before a wall or a bridge the open land narrows to nothing. It turns you back to the road, and takes no speed.
+func _guide(delta: float, low: float, high: float) -> void:
 	scraping = false
 	wall_impact = 0.0
 	position.x = clampf(position.x, low, high)
@@ -465,8 +476,21 @@ func _plough(delta: float, low: float, high: float) -> void:
 	if heading * back < 0.0:
 		heading = move_toward(heading, back, 2.2 * delta)
 		side_velocity = 0.0
-	if speed > DIRT_SPEED * 0.6:
-		speed = maxf(DIRT_SPEED * 0.6, speed - PLOUGH_DRAG * delta)
+
+
+## Back on the asphalt at `x`, slowly, after the car left the land.
+func back_on_road(x: float) -> void:
+	position.x = x
+	heading = 0.0
+	side_velocity = 0.0
+	side_acceleration = 0.0
+	speed = minf(speed, 14.0)
+	height = 0.0
+	rise = 0.0
+	lost = false
+	boost = 0.0
+	nitro_on = false
+	ghost = maxf(ghost, 1.5)
 
 
 func _hit_kerb(delta: float) -> void:
@@ -474,7 +498,10 @@ func _hit_kerb(delta: float) -> void:
 	var high := wall_right - model.size.x / 2.0
 	var touching := position.x <= low or position.x >= high
 	if touching and (open_land if position.x <= low else open_right):
-		_plough(delta, low, high)
+		# Far out the land ends: no wall, the game brings the car back. Where it narrows before a wall it only guides.
+		if bog > 0.0:
+			lost = true
+		_guide(delta, low, high)
 		return
 	wall_impact = absf(side_velocity) if touching and not scraping else 0.0
 	scraping = touching

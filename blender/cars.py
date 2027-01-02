@@ -2,14 +2,16 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
+from wheels import *
 
 # st: stations from rear to front -> (y, half width, shoulder height, centre height)
 CARS = {
     'hachi': dict(l=4.2, zb=.17, wheel=.30, wheelw=.20, axles=(1.22, -1.18), front_r=.09, rear_r=.08,
         st=[(-2.1, .775, .84, .87), (-1.75, .80, .86, .89), (-1.2, .812, .85, .89), (0, .815, .83, .88), (.8, .812, .815, .87), (1.5, .80, .755, .80), (1.95, .785, .69, .725), (2.1, .77, .65, .69)],
         cab=dict(z0=.83, z1=1.325, f0=.86, f1=.14, r0=-1.90, r1=-.78, w0=.715, w1=.555, pillars=(.47,), panel=.80)),
-    'sport': dict(l=4.4, zb=.15, wheel=.345, wheelw=.27, axles=(1.36, -1.30), front_r=.16, rear_r=.09,
-        st=[(-2.2, .90, .83, .90), (-1.3, .95, .86, .92), (-.2, .905, .76, .84), (.6, .90, .74, .84), (1.35, .935, .74, .77), (1.9, .89, .60, .66), (2.2, .82, .48, .54)],
+    'sport': dict(l=4.4, zb=.15, wheel=.345, wheelw=.27, axles=(1.36, -1.30), front_r=.16, rear_r=.09, flare=.02,
+        st=[(-2.2, .90, .83, .90), (-1.3, .95, .86, .92), (-.2, .905, .76, .84), (.6, .90, .74, .84), (1.35, .935, .74, .77), (1.9, .90, .61, .67), (2.2, .87, .50, .57)],
+        ends=(dict(L=.55, n=2.6, lean=.50, zl=.37, bump=.02, rb=.07), None),
         cab=dict(z0=.80, z1=1.165, f0=.92, f1=-.02, r0=-1.65, r1=-.72, w0=.77, w1=.56, pillars=(.62,))),
     'gt': dict(l=4.5, zb=.13, wheel=.36, wheelw=.31, axles=(1.42, -1.36), front_r=.20, rear_r=.08,
         st=[(-2.25, .90, .80, .87), (-1.8, .95, .86, .93), (-1.35, .985, .885, .925), (-.6, .925, .775, .86), (.25, .90, .715, .83), (.95, .94, .75, .79), (1.42, .965, .755, .755), (1.9, .915, .60, .62), (2.25, .82, .43, .47)],
@@ -17,26 +19,33 @@ CARS = {
     'hyper': dict(l=4.5, zb=.11, wheel=.365, wheelw=.33, axles=(1.45, -1.32), front_r=.22, rear_r=.07,
         st=[(-2.25, .93, .78, .82), (-1.8, .97, .84, .87), (-1.32, .99, .87, .885), (-.6, .93, .74, .83), (.25, .89, .68, .80), (1.0, .945, .73, .74), (1.45, .975, .745, .70), (1.9, .92, .56, .55), (2.25, .80, .38, .41)],
         cab=dict(z0=.755, z1=1.13, f0=1.36, f1=.36, r0=-1.75, r1=-.42, w0=.73, w1=.48, pillars=(.60,))),
-    'sedan': dict(l=4.5, zb=.2, wheel=.33, wheelw=.22, axles=(1.38, -1.36), front_r=.12, rear_r=.1,
-        st=[(-2.25, .85, .95, 1.0), (-1.4, .895, .95, 1.0), (0, .90, .92, .97), (.9, .895, .89, .96), (1.7, .88, .80, .88), (2.25, .80, .64, .72)],
+    'sedan': dict(l=4.5, zb=.2, wheel=.33, wheelw=.22, axles=(1.38, -1.36), flare=.028,
+        st=[(-2.25, .86, .90, .95), (-1.5, .895, .93, .985), (0, .90, .92, .97), (.9, .895, .89, .96), (1.7, .885, .80, .875), (2.25, .87, .69, .775)],
+        ends=(dict(L=.55, n=2.8, lean=.22, zl=.53, bump=.030, rb=.10), dict(L=.45, n=3.2, lean=.10, zl=.56, bump=.035, rb=.10)),
         cab=dict(z0=.92, z1=1.43, f0=1.02, f1=.2, r0=-1.72, r1=-.92, w0=.79, w1=.60, pillars=(.5,))),
-    'suv': dict(l=4.6, zb=.27, wheel=.38, wheelw=.25, axles=(1.42, -1.38), front_r=.12, rear_r=.1,
-        st=[(-2.3, .90, 1.04, 1.08), (-1.4, .945, 1.06, 1.1), (0, .945, 1.03, 1.08), (.95, .945, 1.02, 1.09), (1.7, .93, .97, 1.04), (2.3, .86, .82, .92)],
+    'suv': dict(l=4.6, zb=.27, wheel=.38, wheelw=.25, axles=(1.42, -1.38), flare=.035,
+        st=[(-2.3, .92, 1.04, 1.08), (-1.4, .945, 1.06, 1.1), (0, .945, 1.03, 1.08), (.95, .945, 1.02, 1.09), (1.7, .935, .97, 1.045), (2.3, .925, .88, .96)],
+        ends=(dict(L=.45, n=3.4, lean=.12, zl=.67, bump=.035, rb=.14), dict(L=.35, n=3.6, lean=.05, zl=.68, bump=.035, rb=.14)),
         cab=dict(z0=1.03, z1=1.67, f0=1.12, f1=.42, r0=-2.2, r1=-1.92, w0=.84, w1=.68, pillars=(.42, .76)), cladding=True),
-    'angkot': dict(l=4.0, zb=.22, wheel=.29, wheelw=.18, axles=(1.30, -1.20), front_r=.10, rear_r=.05,
-        st=[(-2.0, .78, .98, 1.0), (-1.0, .80, 1.0, 1.02), (1.0, .80, .98, 1.0), (1.55, .79, .92, .97), (1.85, .76, .80, .88), (2.0, .72, .70, .78)],
+    'angkot': dict(l=4.0, zb=.22, wheel=.29, wheelw=.18, axles=(1.30, -1.20), flare=.02,
+        st=[(-2.0, .79, .98, 1.0), (-1.0, .80, 1.0, 1.02), (1.0, .80, .98, 1.0), (1.55, .795, .92, .97), (1.85, .79, .84, .90), (2.0, .78, .78, .84)],
+        ends=(dict(L=.32, n=3.0, lean=.30, zl=.57, bump=.03, rb=.10), dict(L=.22, n=4.0, lean=.02, zl=.58, bump=.03, rb=.10)),
         cab=dict(z0=.98, z1=1.86, f0=1.72, f1=1.12, r0=-1.97, r1=-1.90, w0=.77, w1=.68, pillars=(.28, .55, .8))),
-    'van': dict(l=5.2, zb=.27, wheel=.35, wheelw=.23, axles=(1.72, -1.55), front_r=.12, rear_r=.06,
-        st=[(-2.6, .97, 1.12, 1.14), (-1.5, .995, 1.14, 1.16), (1.2, .995, 1.12, 1.16), (1.95, .98, 1.04, 1.12), (2.35, .94, .88, .98), (2.6, .88, .76, .84)],
+    'van': dict(l=5.2, zb=.27, wheel=.35, wheelw=.23, axles=(1.72, -1.55), flare=.02,
+        st=[(-2.6, .98, 1.12, 1.14), (-1.5, .995, 1.14, 1.16), (1.2, .995, 1.12, 1.16), (1.95, .985, 1.04, 1.11), (2.35, .975, .93, 1.0), (2.6, .96, .84, .90)],
+        ends=(dict(L=.45, n=3.0, lean=.35, zl=.62, bump=.035, rb=.12), dict(L=.25, n=4.0, lean=.02, zl=.62, bump=.03, rb=.12)),
         cab=dict(z0=1.12, z1=2.17, f0=2.12, f1=1.22, r0=-2.56, r1=-2.5, w0=.955, w1=.83, pillars=(.20,), panel=.24)),
-    'hatch': dict(l=3.8, zb=.19, wheel=.30, wheelw=.19, axles=(1.20, -1.20), front_r=.13, rear_r=.10,
-        st=[(-1.9, .81, .95, 1.0), (-1.2, .855, .97, 1.02), (0, .86, .94, 1.0), (.8, .855, .91, 1.0), (1.4, .84, .82, .92), (1.9, .76, .62, .72)],
+    'hatch': dict(l=3.8, zb=.19, wheel=.30, wheelw=.19, axles=(1.20, -1.20), flare=.03,
+        st=[(-1.9, .83, .95, 1.0), (-1.2, .855, .97, 1.02), (0, .86, .94, 1.0), (.8, .855, .91, 1.0), (1.4, .845, .82, .90), (1.9, .83, .70, .78)],
+        ends=(dict(L=.50, n=2.6, lean=.30, zl=.51, bump=.03, rb=.10), dict(L=.32, n=3.0, lean=.12, zl=.58, bump=.03, rb=.10)),
         cab=dict(z0=.95, z1=1.50, f0=1.10, f1=.38, r0=-1.72, r1=-1.38, w0=.755, w1=.60, pillars=(.52,))),
-    'mpv': dict(l=4.4, zb=.20, wheel=.31, wheelw=.20, axles=(1.38, -1.34), front_r=.14, rear_r=.08,
-        st=[(-2.2, .83, 1.0, 1.04), (-1.3, .875, 1.01, 1.06), (0, .88, .98, 1.04), (1.0, .875, .95, 1.04), (1.7, .86, .84, .95), (2.2, .78, .62, .72)],
+    'mpv': dict(l=4.4, zb=.20, wheel=.31, wheelw=.20, axles=(1.38, -1.34), flare=.025,
+        st=[(-2.2, .85, 1.0, 1.04), (-1.3, .875, 1.01, 1.06), (0, .88, .98, 1.04), (1.0, .875, .95, 1.04), (1.7, .865, .84, .93), (2.2, .85, .72, .80)],
+        ends=(dict(L=.50, n=2.8, lean=.32, zl=.53, bump=.03, rb=.10), dict(L=.32, n=3.2, lean=.06, zl=.60, bump=.03, rb=.10)),
         cab=dict(z0=.99, z1=1.67, f0=1.42, f1=.62, r0=-2.10, r1=-1.86, w0=.775, w1=.63, pillars=(.36, .70))),
-    'dcab': dict(l=5.2, zb=.30, wheel=.38, wheelw=.25, axles=(1.62, -1.48), front_r=.12, rear_r=.05,
-        st=[(-2.6, .90, 1.08, 1.10), (-1.0, .925, 1.09, 1.11), (.2, .93, 1.06, 1.10), (1.2, .93, 1.04, 1.11), (2.0, .915, .98, 1.05), (2.6, .85, .80, .90)],
+    'dcab': dict(l=5.2, zb=.30, wheel=.38, wheelw=.25, axles=(1.62, -1.48), flare=.04,
+        st=[(-2.6, .91, 1.08, 1.10), (-1.0, .925, 1.09, 1.11), (.2, .93, 1.06, 1.10), (1.2, .93, 1.04, 1.11), (2.0, .925, .98, 1.055), (2.6, .915, .90, .98)],
+        ends=(dict(L=.42, n=3.6, lean=.10, zl=.67, bump=.04, rb=.14), dict(L=.22, n=5.0, lean=0, zl=.70, bump=.03, rb=.12)),
         cab=dict(z0=1.06, z1=1.76, f0=1.30, f1=.62, r0=-.95, r1=-.72, w0=.825, w1=.68, pillars=(.50,)), cladding=True),
 }
 
@@ -77,21 +86,36 @@ def monotone(points, x):
 
 
 class Shell:
-    """Car body as a surface: y runs along the car, t from the sill (0) to the centre line (7)."""
+    """Car body as a surface: y runs along the car, t from the sill (0) to the centre line (7).
+    With c['ends'] (front, rear) the body closes round its nose and tail like a real one: each end is a dict with L (how
+    far from the end the corners begin), n (how square they are), lean (how far the face leans back above zl, per metre),
+    bump (how far the bumper stands out below zl) and rb (how far the underside tucks up)."""
     def __init__(self, c):
-        self.c, self.h = c, c['l'] / 2
+        self.c, self.h, self.ends = c, c['l'] / 2, c.get('ends')
+
+    def _end(self, y):
+        e = self.ends[0 if y > 0 else 1] if self.ends else None
+        return e, (min(1.0, max(0.0, (abs(y) - (self.h - e['L'])) / e['L'])) if e else 0.0)
 
     def section(self, y):
         c, st = self.c, self.c['st']
         w, zs, zt = (monotone([(s[0], s[k]) for s in st], y) for k in (1, 2, 3))
-        zb = c['zb']
-        # Round off bumpers.
-        r = c['front_r'] if y > 0 else c['rear_r']
-        s = max(0, (abs(y) - (self.h - r)) / r)
-        inset = r * (1 - math.sqrt(max(0, 1 - min(1, s) ** 2)))
-        w -= inset; zt -= inset * .55; zs -= inset * .55; zb += inset * .5
+        zb, k = c['zb'], 1.0
+        e, u = self._end(y)
+        if e:
+            k = (1 - u ** e['n']) ** (1 / e['n'])
+            s = min(1.0, max(0.0, (abs(y) - (self.h - e['rb'])) / e['rb'])); zb += e['rb'] * (1 - math.sqrt(1 - s*s)) * .8
+            s = min(1.0, max(0.0, (abs(y) - (self.h - .10)) / .10)); zt = max(zs + .004, zt - (zt - zs) * (1 - math.sqrt(1 - s*s)))      # The crown flattens out at the very end.
+            w *= k
+        else:
+            # Round off bumpers.
+            r = c['front_r'] if y > 0 else c['rear_r']
+            s = max(0, (abs(y) - (self.h - r)) / r)
+            inset = r * (1 - math.sqrt(max(0, 1 - min(1, s) ** 2)))
+            w -= inset; zt -= inset * .55; zs -= inset * .55; zb += inset * .5
+        f = k * sum(c.get('flare', 0) * math.exp(-((y - a) / (c['wheel'] * 1.3)) ** 2) for a in c['axles']) if c.get('flare') else 0
         H = zs - zb
-        return [(w*.80, zb), (w*.95, zb + .035), (w*.985, zb + .33*H), (w, zb + .66*H), (w*.972, zs - .05),
+        return [(w*.80 + f*.5, zb), (w*.95 + f, zb + .035), (w*.985 + f, zb + .33*H), (w + f, zb + .66*H), (w*.972 + f*.4, zs - .05),
                 (w*.90, zs + .25*(zt - zs)), (w*.55, zs + .8*(zt - zs)), (0, zt)]
 
     def at(self, y, t):
@@ -100,7 +124,13 @@ class Shell:
         g = lambda k: p[k] if 0 <= k <= 7 else ((-p[6][0], p[6][1]) if k > 7 else (2*p[0][0]-p[1][0], 2*p[0][1]-p[1][1]))
         a, b, c, d = g(i-1), g(i), g(i+1), g(i+2)
         cr = lambda q: .5*(2*b[q] + (c[q]-a[q])*f + (2*a[q]-5*b[q]+4*c[q]-d[q])*f*f + (3*b[q]-a[q]-3*c[q]+d[q])*f**3)
-        return Vector((max(0, cr(0)), y, cr(1)))
+        x, z = max(0, cr(0)), cr(1)
+        e, u = self._end(y)
+        if e:                                           # The face leans back; the bumper stands out.
+            u = u*u*(3 - 2*u); over = z - e['zl']
+            q = min(1.0, max(0.0, -over / .07)); back = e['lean']*over if over > 0 else -e['bump']*q*q*(3 - 2*q)
+            y -= math.copysign(u*back, y)
+        return Vector((x, y, z))
 
     def normal(self, y, t):
         e = .01
@@ -109,13 +139,50 @@ class Shell:
         b = self.at(y, min(7, t + e)) - self.at(y, max(0, t - e))
         n = a.cross(b)
         n = n.normalized() if n.length > 1e-9 else Vector((1, 0, 0))
+        if self.ends:
+            p = self.at(y, t)
+            return n if n.dot(p - Vector((0, max(-self.h + .9, min(self.h - .9, p.y)), .5))) > 0 else -n
         return n if n.x > 0 or n.z > .5 else -n
+
+    def t_at(self, y, z):
+        """Where on the section the body is this high."""
+        lo, hi = 0.0, 7.0
+        for _ in range(22):
+            mid = (lo + hi)/2
+            if self.at(y, mid).z < z: lo = mid
+            else: hi = mid
+        return (lo + hi)/2
+
+    def y_at(self, x, front=True):
+        """Where on the nose (or tail) the body is this wide: 0 is the very middle."""
+        s = 1 if front else -1; e = self.ends[0 if front else 1]; lo, hi = self.h - e['L'], self.h
+        for _ in range(24):
+            mid = (lo + hi)/2
+            if self.at(s*mid, 3).x > x: lo = mid
+            else: hi = mid
+        return s*(lo + hi)/2
+
+    def side(self, y, z, off=0.0):
+        """The point on the flank at this height."""
+        t = self.t_at(y, z)
+        return self.at(y, t) + self.normal(y, t)*off
+
+    def face(self, x, z, front=True, off=0.0):
+        """The point on the nose or tail, x from the middle and z high."""
+        y = self.y_at(abs(x), front); t = self.t_at(y, z); p = self.at(y, t) + self.normal(y, t)*off
+        return Vector((math.copysign(p.x, x) if x else p.x, p.y, p.z))
 
     def body(self):
         h, bm = self.h, bmesh.new()
-        ys = sorted({round(v, 4) for r, s in ((self.c['rear_r'], -1), (self.c['front_r'], 1))
-                     for v in [s*(h - r*(1 - math.sin(k*math.pi/12))) for k in range(7)]}
-                    | {round(-h + .2 + i*(2*h - .4)/34, 4) for i in range(35)})
+        ends = self.ends or (None, None); ys = set()
+        for e, s, old in ((ends[0], 1, 'front_r'), (ends[1], -1, 'rear_r')):
+            if e:
+                us = [i/7 for i in range(7)] + [(1 - (i/9)**e['n'])**(1/e['n']) for i in range(9)]
+                ys |= {round(s*(h - e['L'] + e['L']*u), 5) for u in us} | {s*h}
+            else:
+                r = self.c[old]; ys |= {round(s*(h - r*(1 - math.sin(k*math.pi/12))), 4) for k in range(7)}
+        a, b = -h + (ends[1]['L'] if ends[1] else .2), h - (ends[0]['L'] if ends[0] else .2)
+        ys = sorted(ys | {round(a + i*(b - a)/32, 5) for i in range(33)})
         ts = [i / 3 for i in range(22)]
         rows = []
         for y in ys:
@@ -126,11 +193,12 @@ class Shell:
         for a, b in zip(rows, rows[1:]):
             for i in range(n):
                 bm.faces.new((a[i], a[(i+1) % n], b[(i+1) % n], b[i]))
-        # Close the ends with strips, so shading stays flat and clean.
-        for row in (rows[0], rows[-1]):
-            for i in range(len(ts) - 1):
-                q = list(dict.fromkeys([row[i], row[i+1], row[n-2-i] if i < len(ts)-2 else row[i+1], row[n-1-i]]))
-                if len(q) > 2: bm.faces.new(q)
+        # Close an old-style end with strips, so shading stays flat and clean.
+        for row, e in ((rows[0], ends[1]), (rows[-1], ends[0])):
+            if not e:
+                for i in range(len(ts) - 1):
+                    q = list(dict.fromkeys([row[i], row[i+1], row[n-2-i] if i < len(ts)-2 else row[i+1], row[n-1-i]]))
+                    if len(q) > 2: bm.faces.new(q)
         return finish(bm, 'Shell', [MATS['Paint']], 40)
 
     def patch(self, y0, y1, t0, t1, m, off=.006, ny=8, nt=6, mirror=True):
@@ -155,6 +223,42 @@ class Shell:
             if f.normal.x * side < -.05 or (abs(f.normal.x) < .05 and f.normal.z < 0):
                 bmesh.ops.reverse_faces(bm, faces=bm.faces)
             out.append(finish(bm, 'patch', [MATS[m]], 40, recalc=False))
+        return out
+
+    def band(self, y0, y1, z0, z1, m, off=.006, ny=8, nz=3, mirror=True):
+        """A panel on the flank between two heights (each a number, or a pair for its two ends)."""
+        return self._grid([y0 + (y1 - y0)*i/ny for i in range(ny + 1)], z0, z1, m, off, nz, mirror)
+
+    def wrap(self, x0, x1=None, y1=None, z0=0.3, z1=0.5, m='Trim', off=.006, front=True, nx=6, ny=3, nz=3, sides=0):
+        """A panel on the nose or the tail, from x0 out to x1, or on round the corner to y1 on the flank."""
+        s = 1 if front else -1; e = self.ends[0 if front else 1]; corner = self.h - e['L']
+        edge = self.at(s*corner, 3).x*.985
+        last = min(edge, x1) if x1 is not None else edge
+        ys = [self.y_at(x0 + (last - x0)*i/nx, front) for i in range(nx + 1)] if x0 < last else []
+        if y1 is not None:
+            a = abs(ys[-1]) if ys else corner
+            ys += [s*(a + (abs(y1) - a)*i/ny) for i in range(1 if ys else 0, ny + 1)]
+        if sides: return self._grid(ys, z0, z1, m, off, nz, False, sides)
+        return self._grid(ys, z0, z1, m, off, nz, False, 1) + self._grid(ys, z0, z1, m, off, nz, False, -1)
+
+    def _grid(self, ys, z0, z1, m, off, nz, mirror, only=None):
+        pair = lambda v: v if isinstance(v, (tuple, list)) else (v, v)
+        z0, z1 = pair(z0), pair(z1); out = []
+        for side in ((only,) if only else ((1, -1) if mirror else (1,))):
+            bm = bmesh.new(); g = []
+            for i, y in enumerate(ys):
+                p_ = i/max(1, len(ys) - 1); ta, tb = self.t_at(y, z0[0] + (z0[1] - z0[0])*p_), self.t_at(y, z1[0] + (z1[1] - z1[0])*p_)
+                g.append([])
+                for j in range(nz + 1):
+                    t = ta + (tb - ta)*j/nz; q = self.at(y, t); p = q + self.normal(y, t)*off
+                    g[-1].append(bm.verts.new((p.x*side if q.x > 1e-4 else 0, p.y, p.z)))        # Both halves meet in the middle.
+            for i in range(len(ys) - 1):
+                for j in range(nz): bm.faces.new((g[i][j], g[i+1][j], g[i+1][j+1], g[i][j+1]))
+            bm.normal_update()
+            i, j = (len(ys) - 1)//2, nz//2; f = bm.faces[:][i*nz + j]
+            n = self.normal(ys[i], self.t_at(ys[i], (z0[0] + z1[0])/2)); n.x *= side
+            if f.normal.dot(n) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+            out.append(finish(bm, 'panel', [MATS[m]], 40, recalc=False))
         return out
 
 
@@ -292,33 +396,37 @@ def inside(sh, k, race=False, rows=1):
     return out
 
 
-def wheel(r, w, right, spokes=5, name='Wheel', rim='Rim', thin=1.0):
-    """Wheel centred on its hub. The visible face points outwards."""
-    f, rr, hw = not right, r*.70, w/2
-    parts = [
-        lathe([(-hw*.8, rr), (-hw, rr + .03), (-hw, r - .035), (-hw*.75, r), (hw*.75, r), (hw, r - .035), (hw, rr + .025), (hw*.86, rr)], MATS['Tyre'], seg=32, flip=f),
-        lathe([(hw*.86, rr), (hw*.92, rr*.97), (hw*.8, rr*.90), (-hw*.3, rr*.86), (-hw*.35, 0)], MATS[rim], seg=32, flip=f),
-        lathe([(-hw*.1, 0), (-hw*.1, rr*.72), (-hw*.25, rr*.72)], MATS['Chrome'], seg=24, flip=f),
-        lathe([(hw*.72, 0), (hw*.7, rr*.17), (hw*.3, rr*.22), (-hw*.2, rr*.22)], MATS['Trim'], seg=16, flip=f),
-    ]
-    for i in range(spokes):
-        a = 2*math.pi*i/spokes
-        for d in (-.13*thin, .13*thin):
-            rot = Matrix.Rotation(a + d, 3, 'X')
-            x = hw*.62*(1 if right else -1)
-            parts.append(rbox((hw*.28, rr*.13*thin, rr*.82), rot @ Vector((x, 0, rr*.52)), MATS[rim], .008, 1, rot))
-    return join(parts, name)
+def carve(ob, cutters, angle=38):
+    """Cuts holes in a part. What is cut open shows the material of the cutters."""
+    cutter = join(cutters, 'cutter')
+    for m in cutter.data.materials:
+        if m.name not in [x.name for x in ob.data.materials]: ob.data.materials.append(m)
+    mod = ob.modifiers.new('cut', 'BOOLEAN')
+    mod.object, mod.operation, mod.solver = cutter, 'DIFFERENCE', 'EXACT'
+    mod.material_mode = 'TRANSFER'
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bm = bmesh.new(); bm.from_mesh(me)
+    out = finish(bm, 'carved', list(me.materials), angle, recalc=False)
+    bpy.data.objects.remove(ob); bpy.data.objects.remove(cutter)
+    return out
 
 
-def place_wheels(r, w, track, axles, spokes=5, rim='Rim', thin=1.0):
-    for right in (True, False):
-        first = None
-        for i, y in enumerate(axles):
-            name = 'Wheel_%s%d' % ('R' if right else 'L', i)
-            ob = wheel(r, w, right, spokes, name, rim, thin) if first is None else bpy.data.objects.new(name, first.data)
-            if first is None: first = ob
-            else: bpy.context.scene.collection.objects.link(ob)
-            ob.location = ((track - w/2)*(1 if right else -1), y, r)
+def arches(axle, z, r, x0, x1):
+    return [lathe([(x0, 0), (x0, r), (x1, r), (x1, 0)], MATS['Trim'], seg=32, at=(0, axle, z), flip=s < 0) for s in (1, -1)]
+
+
+def tbox(size, at, m, bevel=.02, seg=2, top=(1, 1), shift=(0, 0)):
+    """Box whose top is scaled and moved: a cab with a raked windscreen, a wind deflector."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    for v in bm.verts:
+        if v.co.z > 0: v.co.x = v.co.x*top[0] + shift[0]; v.co.y = v.co.y*top[1] + shift[1]
+    if bevel > 0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(size)*.45), offset_type='OFFSET', segments=seg, profile=.5, affect='EDGES')
+    bmesh.ops.translate(bm, vec=at, verts=bm.verts)
+    return finish(bm, 'tbox', [m])
 
 
 def both(size, x, y, z, m, bevel=.015, rot=None):
@@ -329,7 +437,7 @@ def both(size, x, y, z, m, bevel=.015, rot=None):
     return out
 
 
-def lights(l, x, z, size, blink_x, blink_size, front_z, front_x, bar=False, centre=None):
+def lights(l, x, z, size, blink_x, blink_size, front_z, front_x, bar=False, centre=None, front_y=None):
     """Brake lights and indicators are separate objects, so the game can switch them."""
     back = -l/2 - .012
     brake = both((size[0]*.86, .03, size[1]*.62), x, back - .012, z, 'Brake', .01)
@@ -338,10 +446,10 @@ def lights(l, x, z, size, blink_x, blink_size, front_z, front_x, bar=False, cent
     join(brake, 'BrakeLight')
     for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')):
         join([rbox(blink_size, (blink_x*s, back - .012, z), MATS['Amber'], .01),
-              rbox((.13, .05, .05), (front_x*s, l/2 - .05, front_z), MATS['Amber'], .01)], n)
+              rbox((.13, .05, .05), (front_x*s, l/2 - .05 if front_y is None else front_y, front_z), MATS['Amber'], .01)], n)
 
 
-def car(kind):
+def sport_car(kind='sport'):
     c = CARS[kind]
     sh, l, k = Shell(c), c['l'], c['cab']
     back, front = -l/2, l/2
@@ -354,7 +462,7 @@ def car(kind):
     doors = {'sport': (.62, -.62), 'sedan': (.92, -.12, -1.0), 'suv': (.98, -.02, -.98), 'van': (1.45, .42), 'angkot': (1.10, .25), 'hatch': (.88, -.18, -1.05), 'mpv': (1.12, .10, -.95), 'dcab': (1.12, .18, -.72)}[kind]
     for y in doors: X(sh.patch(y - .006, y + .006, .9, 4.9, 'Trim', .003, 1, 14))
     hood = {'sport': 1.0, 'sedan': 1.1, 'suv': 1.2, 'van': 2.12, 'angkot': 1.72, 'hatch': 1.18, 'mpv': 1.50, 'dcab': 1.38}[kind]
-    X(sh.patch(hood, front - .3, 5.35, 5.40, 'Trim', .003, 10, 1))
+    X(sh.patch(hood, front - .45, 5.35, 5.40, 'Trim', .003, 10, 1))
     for y in doors[:-1]:
         p = sh.at(y - .72, 4.0); X(both((.03, .17, .028), p.x + .006, p.y, p.z, 'Trim' if kind != 'sedan' else 'Chrome', .01))
     # Mirrors.
@@ -362,20 +470,20 @@ def car(kind):
     mx = k['w0'] + .13
     X(both((.17, .10, .11), mx, my, k['z0'] + .11, 'Paint', .035))
     X(both((.14, .02, .08), mx, my - .055, k['z0'] + .11, 'Glass', .008))
-    # Headlights and grille.
-    X(sh.patch(front - .42, front - .075, 4.45, 5.35, 'Headlight' if kind != 'sport' else 'Trim', .005))
-    if kind == 'sport': X(sh.patch(front - .36, front - .1, 4.75, 5.05, 'Headlight', .012))
-    gz = c['zb'] + (zf - c['zb'])*.42
-    gw = 1.1 if kind != 'angkot' else .8
-    P(rbox((1.1, .06, (zf - c['zb'])*.42), (0, front - .012, gz), MATS['Trim'], .02))
-    for i in range(3): P(rbox((1.06, .07, .012), (0, front - .008, gz - .06 + .06*i), MATS['Chrome'], .004))
-    P(rbox((.44, .02, .11), (0, front + .024, gz - .06), MATS['Plate'], .008))
+    # Nose: slim lamps that go round the corners, a low wide grille with an intake each side, the plate.
+    mat('GlossBlack', (.008, .008, .010), .12, .3); mat('DayLight', (.85, .93, 1), .2, 0, 5); W = lambda *a, **kw: X(sh.wrap(*a, **kw))
+    W(.44, y1=front - .66, z0=(.395, .47), z1=(.455, .535), m='GlossBlack', off=.005, nx=6, ny=4, nz=2)
+    W(.47, x1=.66, z0=.413, z1=.443, m='Headlight', off=.010, nx=4, nz=1); W(.47, y1=front - .62, z0=(.40, .475), z1=(.408, .483), m='DayLight', off=.011, nx=6, ny=4, nz=1)
+    W(0, x1=.50, z0=.195, z1=.335, m='Trim', off=.004, nx=6); W(.58, x1=.75, z0=.20, z1=.335, m='Trim', off=.004, nx=3)
+    for z in (.235, .295): W(0, x1=.49, z0=z - .005, z1=z + .005, m='Chrome', off=.008, nx=6, nz=1)
+    p = sh.face(0, .265, off=.012); P(rbox((.44, .016, .11), p, MATS['Plate'], .008))
+    W(0, x1=.78, z0=.470, z1=.476, m='Trim', off=.003, nx=10, nz=1)
     # Tail: dark panel, lamps, number plate, lower bumper.
     zt = c['zb'] + (zr - c['zb'])*(.74 if kind != 'van' else .72)
     if kind == 'sport':
         P(rbox((1.62, .04, .17), (0, back - .002, zt), MATS['Trim'], .03))
         P(rbox((1.52, .03, .07), (0, back - .016, zt), MATS['Lens'], .015))
-        lights(l, .55, zt, (.42, .09), .70, (.10, .035, .06), .5, .7, bar=True)
+        lights(l, .55, zt, (.42, .09), .70, (.10, .035, .06), .505, .80, bar=True, front_y=sh.face(.80, .505).y - .01)
         P(rbox((1.5, .2, .20), (0, back + .06, c['zb'] + .12), MATS['Trim'], .04))
         for i in range(5): P(rbox((.018, .26, .15), (-.36 + .18*i, back + .05, c['zb'] + .085), MATS['Trim'], .004))
         for s in (1, -1):
@@ -387,8 +495,8 @@ def car(kind):
         X(both((.022, .34, .13), .83, back + .22, 1.13, 'Paint', .01))
         X(both((.03, .16, .28), .52, back + .26, 1.01, 'Trim', .01))
         X(both((.06, 1.9, .07), .885, .02, c['zb'] + .03, 'Trim', .02))
-        P(rbox((1.56, .24, .03), (0, front - .06, c['zb'] + .02), MATS['Trim'], .01))
-        X(sh.patch(-l/2 + .1, front - .1, 6.62, 6.86, 'Stripe', .004, 40, 1))
+        P(rbox((1.40, .24, .03), (0, front - .13, c['zb'] + .02), MATS['Trim'], .01))
+        X(sh.patch(-l/2 + .1, front - .30, 6.62, 6.86, 'Stripe', .004, 40, 1))
         for s in (1, -1):
             P(rbox((.13, abs(k['f1'] - k['r1']) + .12, .012), (.125*s, (k['f1'] + k['r1'])/2, k['z1'] + .001), MATS['Stripe'], .004))
         X(sh.patch(-.98, -.66, 2.9, 3.9, 'Trim', .006))
@@ -422,31 +530,209 @@ def car(kind):
     P(rbox((.46, .02, .115), (0, back - .02, plate_z), MATS['Plate'], .008))
     P(rbox((1.5 if kind != 'angkot' else 1.3, l*.8, .1), (0, 0, c['zb'] + .03), MATS['Trim'], .02))
     join(parts, 'Body')
-    place_wheels(c['wheel'], c['wheelw'], {'sedan': .885, 'angkot': .785, 'hatch': .845, 'mpv': .865, 'dcab': .915}.get(kind, .93), c['axles'], 5 if kind == 'sport' else 7)
+    place_wheels(c['wheel'], c['wheelw'], .93, c['axles'], 'twin', 'Rim', .72)
+
+
+# What tells one make from another. Heights in metres; x from the middle of the car.
+#   head: where the lamp starts on the nose, how far from the nose tip it ends on the flank, its lower and upper edge (inner end, outer end)
+#   grille: half width, bottom, top, bars, what the bars are made of.  intake: half width, bottom, top.
+#   tail: 'wide' lamps across the boot or 'tall' ones in the corners; where they start, where they end on the flank, bottom, top
+LOOK = {
+    'sedan': dict(head=(.37, .66, (.575, .615), (.672, .70)), housing='Chrome', grille=(.345, .565, .668, 3, 'Chrome'), intake=(.50, .265, .375), fog=.66, plate_f=.455,
+                  tail=('wide', .34, .44, (.70, .715), (.845, .86)), plate_r=.775, doors=(.92, -.12, -1.0), hood=1.1, handle='Chrome',
+                  wheels=('seven', 'Rim', .70), track=.885, fin=True),
+    'suv': dict(head=(.46, .56, (.735, .75), (.850, .865)), housing='GlossBlack', grille=(.44, .705, .862, 4, 'Chrome'), intake=(.52, .37, .50), fog=.74, plate_f=.60, skid=True,
+                tail=('tall', .72, .34, .74, 1.01), plate_r=.82, doors=(.98, -.02, -.98), hood=1.2, handle='Paint', gate=True,
+                wheels=('six', 'Rim', .68), track=.93, fin=True),
+    'hatch': dict(head=(.42, .56, (.590, .640), (.672, .730)), housing='GlossBlack', grille=(.40, .605, .650, 1, 'GlossBlack'), intake=(.48, .245, .425), fog=.66, plate_f=.335,
+                  tail=('tall', .60, .30, .66, .93), plate_r=.70, doors=(.88, -.18, -1.05), hood=1.18, handle='Paint', gate=True,
+                  wheels=('y', 'Rim', .70), track=.845, fin=True),
+    'mpv': dict(head=(.38, .64, (.605, .650), (.700, .755)), housing='Chrome', grille=(.36, .595, .698, 2, 'Chrome'), intake=(.46, .265, .39), fog=.64, plate_f=.465,
+                tail=('tall', .66, .30, .68, .975), plate_r=.78, doors=(1.12, .10, -.95), hood=1.50, handle='Chrome', gate=True,
+                wheels=('multi', 'Rim', .70), track=.865, fin=True),
+    'van': dict(head=(.56, .52, (.655, .67), (.800, .845)), housing='Chrome', grille=(.52, .665, .79, 3, 'GlossBlack'), intake=(.56, .37, .49), fog=None, plate_f=.565, bumper=(.33, .60),
+                tail=('tall', .84, .22, .66, 1.07), plate_r=.80, doors=(1.45, .42), hood=2.12, handle='Trim', gate=True,
+                wheels=('steel', 'Steel', .64), track=.93),
+    'angkot': dict(head=(.42, .40, (.615, .615), (.735, .745)), housing='Chrome', grille=(.39, .625, .725, 2, 'Chrome'), intake=(.38, .33, .42), fog=None, plate_f=.50, bumper=(.30, .55),
+                   tail=('tall', .64, .18, .62, .92), plate_r=.72, doors=(1.10, .25), hood=1.72, handle='Trim', gate=True,
+                   wheels=('steel', 'Steel', .62), track=.785),
+    'dcab': dict(head=(.52, .52, (.745, .760), (.868, .885)), housing='GlossBlack', grille=(.50, .705, .882, 3, 'Chrome'), intake=(.48, .41, .53), fog=.74, plate_f=.605, skid=True,
+                 tail=('tall', .76, .17, .74, 1.03), plate_r=.88, doors=(1.12, .18, -.72), hood=1.38, handle='Chrome',
+                 wheels=('six', 'Rim', .66), track=.915),
+}
+
+
+def arch_trim(sh, c, m, width=.07, off=.012):
+    """A moulding round every wheel arch."""
+    out, R0, zc = [], c['wheel'] + .05, c['wheel'] + .01
+    for ya in c['axles']:
+        for side in (1, -1):
+            bm = bmesh.new(); rows = []
+            for i in range(25):
+                a = math.radians(-14 + 208*i/24); row = []
+                for R, o in ((R0 - .004, -.05), (R0, off), (R0 + width*.75, off), (R0 + width, .001)):
+                    p = sh.side(ya + R*math.cos(a), max(c['zb'] + .004, zc + R*math.sin(a)), o)
+                    row.append(bm.verts.new((p.x*side, p.y, p.z)))
+                rows.append(row)
+            for a, b in zip(rows, rows[1:]):
+                for j in range(3): bm.faces.new((a[j], a[j+1], b[j+1], b[j]) if side > 0 else (a[j], b[j], b[j+1], a[j+1]))
+            out.append(finish(bm, 'arch', [MATS[m]], 40))
+    return out
+
+
+def car(kind):
+    c, L = CARS[kind], LOOK[kind]
+    sh, l, k, M = Shell(c), c['l'], c['cab'], MATS
+    h, zb = l/2, c['zb']; fe, re = c['ends']; fa, ra = c['axles']; wr = c['wheel']
+    mat('GlossBlack', (.008, .008, .010), .12, .3); mat('DayLight', (.85, .93, 1), .2, 0, 5)
+    parts = [cut_arches(sh.body(), c), cabin(k)] + inside(sh, k, False, {'van': 3, 'angkot': 3, 'suv': 2, 'mpv': 2}.get(kind, 1))
+    P, X = parts.append, parts.extend
+    W = lambda *a, **kw: X(sh.wrap(*a, **kw))
+    tall, black = L['tail'][0] == 'tall', L['housing'] == 'GlossBlack'
+    wide = sh.at(0, 3).x
+
+    # Flanks: door gaps, handles, sills, mirrors, a small lamp on the wing.
+    doors = L['doors']
+    for y in doors: X(sh.patch(y - .006, y + .006, .9, 4.9, 'Trim', .003, 1, 14))
+    for y in doors[1:]:
+        p = sh.at(y + .19, 4.0); X(both((.026, .15, .028), p.x + .008, p.y, p.z - .01, L['handle'], .011))
+    X(sh.band(ra + wr + .09, fa - wr - .09, zb - .1, zb + (.16 if c.get('cladding') else .075), 'Trim', .005, 12, 2))
+    p = sh.side(fa + wr + .16, sh.at(fa + wr + .16, 4).z - .10); X(both((.012, .065, .022), p.x + .002, p.y, p.z, 'Amber lens', .005))
+    my, mz = k['f0'] - .40, k['z0'] + .105; mx = sh.at(my, 4.6).x + .075
+    X(both((.15, .085, .105), mx, my, mz, 'Paint', .035)); X(both((.12, .018, .075), mx, my - .045, mz, 'Glass', .008)); X(both((.09, .05, .03), mx - .08, my + .005, mz - .045, 'Trim', .012))
+    if c.get('cladding'): X(arch_trim(sh, c, 'Trim'))
+    if kind in ('dcab', 'suv', 'angkot', 'van'):
+        X(both((c['wheelw'] + .03, .018, wr*.75), L['track'] - c['wheelw']/2, ra - wr - .075, wr*.62, 'Trim', .006))
+
+    # Bonnet: gaps along its sides and across the nose, wipers, a dark strip under the windscreen.
+    (x0, back, hz0, hz1), (gx, g0, g1, bars, bar_m) = L['head'], L['grille']
+    X(sh.patch(L['hood'], h - fe['L']*.55, 5.35, 5.40, 'Trim', .003, 10, 1))
+    W(0, x1=wide*.86, z0=hz1[0] + .018, z1=hz1[0] + .025, m='Trim', off=.003, nx=10, nz=1)
+    cz = k['z0'] + .012
+    P(rbox((k['w0']*1.82, .075, .02), (0, k['f0'] + .03, cz - .002), M['Trim'], .008))
+    for x in (-.30, .24): P(rbox((.44, .016, .016), (x, k['f0'] - .035, cz + .03), M['Trim'], .005, 1, Matrix.Rotation(.09, 3, 'Y')))
+
+    # Nose: lamps that go round the corner, grille, bumper, lower intake, plate.
+    yb = h - back
+    W(x0, y1=yb, z0=hz0, z1=hz1, m=L['housing'], off=.005, nx=6, ny=4, nz=3)
+    zi0, zi1 = hz0[0] + .022, hz1[0] - .022
+    for a in ((.035, .135), (.165, .245)): W(x0 + a[0], x1=x0 + a[1], z0=zi0 + (.006 if black else 0), z1=zi1, m='Headlight', off=.010, nx=3, nz=2)
+    if black: W(x0 + .012, y1=yb + .03, z0=(hz0[0] + .007, hz0[1] + .007), z1=(hz0[0] + .021, hz0[1] + .021), m='DayLight', off=.011, nx=6, ny=4, nz=1)
+    amber = dict(y1=yb + .02, z0=hz0[1] + .018, z1=hz1[1] - .018, nz=2)
+    X(sh.wrap(9, m='Amber lens', off=.009, **amber))
+    W(0, x1=gx, z0=g0, z1=g1, m='Trim', off=.004, nx=6)
+    for z in (g0, g1): W(0, x1=gx + .006, z0=z - .007, z1=z + .007, m='Chrome' if bar_m == 'Chrome' else 'GlossBlack', off=.009, nx=6, nz=1)
+    for i in range(bars):
+        z = g0 + (g1 - g0)*(i + 1)/(bars + 1); W(0, x1=gx - .012, z0=z - .006, z1=z + .006, m=bar_m, off=.009, nx=6, nz=1)
+    p = sh.face(0, (g0 + g1)/2 if bars % 2 else g1 + .03, off=.014); P(rbox((.085, .014, .05), p, M['Chrome'], .006))
+    if 'bumper' in L: W(0, y1=fa + wr + .10, z0=(L['bumper'][0], L['bumper'][0] + .03), z1=L['bumper'][1], m='Trim', off=.012, nx=10, ny=3, nz=3)
+    ix, i0, i1 = L['intake']
+    W(0, x1=ix, z0=i0, z1=i1, m='Trim', off=.014 if 'bumper' in L else .004, nx=6)
+    for z in (i0 + (i1 - i0)*.36, i0 + (i1 - i0)*.70): W(0, x1=ix - .012, z0=z - .005, z1=z + .005, m='GlossBlack', off=.017 if 'bumper' in L else .008, nx=6, nz=1)
+    if L.get('fog'): W(L['fog'] - .065, x1=L['fog'] + .065, z0=i0 + .025, z1=i0 + .085, m='Chrome', off=.008, nx=3, nz=2); W(L['fog'] - .035, x1=L['fog'] + .035, z0=i0 + .038, z1=i0 + .072, m='Headlight', off=.011, nx=2, nz=1)
+    low = zb + fe['rb']*.8
+    W(0, y1=fa + wr + .07, z0=zb - .2, z1=(low + .05, zb + .07), m='Trim', off=.005, nx=10, ny=3, nz=1)
+    p = sh.face(0, L['plate_f'], off=.02 if 'bumper' in L else .012); P(rbox((.44, .016, .11), p, M['Plate'], .008))
+    if 'bumper' not in L: W(0, y1=fa + wr + .085, z0=fe['zl'] - .004, z1=fe['zl'] + .004, m='Trim', off=.003, nx=10, ny=3, nz=1)      # Where the bumper meets the wings.
+
+    # Tail: lamps, boot or tailgate gaps, plate, bumper, exhaust.
+    style, tx, tback, tz0, tz1 = L['tail']; pair = lambda v: v if isinstance(v, tuple) else (v, v); tz0, tz1 = pair(tz0), pair(tz1)
+    ty = -(h - tback); R = dict(front=False)
+    W(tx, y1=ty, z0=tz0, z1=tz1, m='Lens', off=.005, nx=5, ny=4, nz=4, **R)
+    zr = sh.at(-h + re['L'], 7).z
+    if tall:
+        third = (tz1[0] - tz0[0])/3
+        brake = sh.wrap(tx + .012, y1=ty + .012, z0=tz0[0] + third + .012, z1=tz1[0] - .015, m='Brake', off=.010, nx=4, ny=3, nz=3, **R)
+        W(tx + .02, x1=tx + .10, z0=tz0[0] + .02, z1=tz0[0] + third - .006, m='Reverse lens', off=.009, nx=2, nz=1, **R)
+        blink = dict(y1=ty + .012, z0=tz0[0] + .02, z1=tz0[0] + third - .006, nz=1)
+        if L.get('gate'):
+            for x in (tx - .03,): W(x - .004, x1=x + .004, z0=re['zl'] + .03, z1=zr - .02, m='Trim', off=.003, nx=1, nz=8, **R)
+            W(0, x1=tx - .03, z0=re['zl'] + .026, z1=re['zl'] + .034, m='Trim', off=.003, nx=8, nz=1, **R)
+    else:
+        brake = sh.wrap(tx + .10, y1=ty + .10, z0=(tz0[0] + .02, tz0[1] + .02), z1=(tz1[0] - .02, tz1[1] - .02), m='Brake', off=.010, nx=5, ny=2, nz=2, **R)
+        W(tx + .012, x1=tx + .085, z0=tz0[0] + .02, z1=tz1[0] - .02, m='Reverse lens', off=.009, nx=2, nz=1, **R)
+        blink = dict(y1=ty + .012, z0=tz0[1] + .02, z1=tz1[1] - .02, nz=2)
+        W(0, x1=wide*.84, z0=tz0[0] - .030, z1=tz0[0] - .023, m='Trim', off=.003, nx=10, nz=1, **R)          # The boot lid.
+        W(0, x1=tx - .03, z0=tz1[0] - .03, z1=tz1[0] - .008, m='Chrome', off=.008, nx=5, nz=1, **R)
+    brake.append(rbox((.34, .03, .025), (0, k['r1'] + (k['r0'] - k['r1'])*.10 - .055, k['z1'] - .07), M['Brake'], .008))
+    X(sh.wrap(9, m='Amber lens', off=.008, **blink, **R) if not tall else [])
+    p = sh.face(0, L['plate_r'], False, .012); P(rbox((.46, .016, .115), p, M['Plate'], .008))
+    p = sh.face(0, L['plate_r'] + .10, False, .012); P(rbox((.07, .014, .04), p, M['Chrome'], .006))
+    lowr = zb + re['rb']*.8
+    if kind != 'dcab': W(0, y1=ra - wr - .085, z0=re['zl'] - .004, z1=re['zl'] + .004, m='Trim', off=.003, nx=10, ny=3, nz=1, **R)
+    W(0, y1=ra - wr - .07, z0=zb - .2, z1=(lowr + .07, zb + .08), m='Trim', off=.005, nx=10, ny=3, nz=1, **R)
+    W(wide*.50, x1=wide*.50 + .15, z0=lowr + .10, z1=lowr + .135, m='Lens', off=.008, nx=3, nz=1, **R)
+    p = sh.face(.42, lowr + .03, False)
+    P(lathe([(-.06, .030), (-.075, .038), (.12, .038)], M['Chrome'], 'Y', 14, (p.x, p.y + .02, zb + .035))); P(lathe([(-.03, 0), (-.04, .031), (-.06, .031)], M['Trim'], 'Y', 14, (p.x, p.y + .02, zb + .035)))
+    if L.get('gate') and kind != 'van':                                                   # Rear wiper.
+        v = .16; P(rbox((.30, .014, .014), (.05, k['r0'] + (k['r1'] - k['r0'])*v - .03, k['z0'] + (k['z1'] - k['z0'])*v + .01), M['Trim'], .004, 1, Matrix.Rotation(.10, 3, 'Y')))
+    if L.get('fin'): P(rbox((.028, .15, .05), (0, k['r1'] + .16, k['z1'] + .012), M['GlossBlack'], .012, 2, Matrix.Rotation(.18, 3, 'X')))
+
+    if kind == 'sedan': pass
+    if c.get('cladding') or kind == 'mpv':
+        X(both((.03, k['f1'] - k['r1'] - .25, .03), k['w1'] - .06, (k['f1'] + k['r1'])/2, k['z1'] + .010, 'Chrome' if kind != 'suv' else 'GlossBlack', .012))
+    if kind in ('suv', 'hatch', 'mpv'): P(rbox((k['w1']*1.7, .20, .028), (0, k['r1'] - .07, k['z1'] - .022), M['Paint'], .012))       # A lip over the rear window.
+    if kind == 'dcab':                                  # The bed: a dark tray with a bar behind the cab.
+        P(rbox((1.62, 1.50, .03), (0, -1.78, zr + .012), M['Trim'], .01)); X(both((.05, 1.55, .07), .84, -1.78, zr + .035, 'Trim', .015)); P(rbox((1.66, .05, .07), (0, -2.52, zr + .035), M['Trim'], .015))
+        X(both((.06, .08, .46), .72, -1.10, 1.32, 'Trim', .025)); P(rbox((1.50, .08, .06), (0, -1.10, 1.55), M['Trim'], .025))
+        P(rbox((.70, .55, .30), (.25, -2.05, zr + .16), mat('Tarp', (.05, .16, .34), .7), .04)); P(rbox((.5, .6, .24), (-.45, -1.75, zr + .13), mat('Crate', (.30, .17, .08), .85), .02))
+        W(0, x1=tx - .03, z0=zr - .05, z1=zr - .043, m='Trim', off=.003, nx=8, nz=1, **R); W(tx - .034, x1=tx - .026, z0=re['zl'] + .03, z1=zr - .02, m='Trim', off=.003, nx=1, nz=8, **R)
+        W(0, y1=ra - wr - .09, z0=re['zl'] - .13, z1=re['zl'] - .01, m='Chrome', off=.014, nx=10, ny=2, nz=2, **R)
+    if kind == 'van':
+        W(-.004 + .004, x1=.008, z0=re['zl'] + .03, z1=zr - .02, m='Trim', off=.003, nx=1, nz=8, **R)
+        X(sh.patch(-2.3, 1.3, 2.75, 2.95, 'Trim', .006, 20, 1))
+    P(rbox((1.5 if kind != 'angkot' else 1.3, l*.8, .1), (0, 0, zb + .03), M['Trim'], .02))
+    join(parts, 'Body')
+    join(brake, 'BrakeLight')
+    for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')):
+        join(sh.wrap(9, m='Amber', off=.013, sides=s, **amber) + sh.wrap(9, m='Amber', off=.012, sides=s, **blink, **R), n)
+    style_, rim, ratio = L['wheels']
+    place_wheels(wr, c['wheelw'], L['track'], c['axles'], style_, rim, ratio)
 
 
 def truck(load='box'):
     l, back, front = 10.0, -5.0, 5.0
     T, M = [], MATS
     P, X = T.append, T.extend
-    # Cab.
-    P(rbox((2.30, 1.95, 1.35), (0, 3.95, 1.32), M['Paint'], .14, 4))
-    P(rbox((2.24, 1.75, 1.25), (0, 3.86, 2.40), M['Paint'], .20, 4))
-    P(rbox((2.02, .07, .80), (0, 4.735, 2.36), M['Glass'], .03, 2, Matrix.Rotation(.05, 3, 'X')))
-    X(both((.05, .85, .68), 1.10, 4.10, 2.38, 'Glass', .02))
-    P(rbox((2.0, 1.25, .42), (0, 3.55, 3.18), M['Paint'], .16, 4, Matrix.Rotation(-.10, 3, 'X')))
-    P(rbox((1.7, .06, .62), (0, 4.93, 1.35), M['Trim'], .03))
-    for i in range(5): P(rbox((1.62, .05, .025), (0, 4.96, 1.12 + .11*i), M['Chrome'], .008))
-    P(rbox((2.32, .34, .36), (0, 4.82, .62), M['Trim'], .08, 3))
-    X(both((.36, .06, .20), .88, 4.95, .98, 'Headlight', .03))
-    X(both((.10, .16, .52), 1.10, 4.72, 2.42, 'Trim', .03))
-    # Chassis, skirts and mud flaps.
-    P(rbox((.95, 9.3, .26), (0, -.2, .78), M['Trim'], .03))
-    X(both((.05, 3.6, .55), 1.13, .75, .75, 'Paint', .02))
+    gloss, alu, grey = mat('GlossBlack', (.008, .008, .010), .12, .3), mat('Alu', (.62, .63, .65), .35, .85), mat('Bumper', (.075, .075, .08), .6)
+    RX = lambda a: Matrix.Rotation(a, 3, 'X')
+    # Cab: the lower half with its wheel arches, the upper half with a raked windscreen, a wind deflector on the roof.
+    P(carve(rbox((2.40, 2.00, 1.26), (0, 3.93, 1.28), M['Paint'], .10, 3), arches(3.75, .47, .57, .70, 1.35)))
+    P(tbox((2.32, 1.90, 1.22), (0, 3.88, 2.47), M['Paint'], .12, 3, (.97, .92), (0, -.076)))
+    P(tbox((2.10, 1.70, .42), (0, 3.80, 3.27), M['Paint'], .08, 3, (.92, .55), (0, -.38)))
+    P(rbox((2.14, .03, 1.00), (0, 4.757, 2.47), M['Trim'], .03, 2, RX(.124))); P(rbox((2.04, .04, .90), (0, 4.768, 2.47), M['Glass'], .03, 2, RX(.124)))
+    P(rbox((2.30, .36, .045), (0, 4.84, 3.02), gloss, .015, 2, RX(-.22)))                                  # Sun visor.
+    for x in (-.55, .45): P(rbox((.80, .02, .02), (x, 4.835, 2.08), M['Trim'], .006, 1, Matrix.Rotation(.06, 3, 'Y')))
+    X(both((.035, 1.02, .82), 1.137, 4.08, 2.48, 'Trim', .02)); X(both((.04, .92, .72), 1.146, 4.08, 2.48, 'Glass', .02))
+    for y in (3.40, 4.72): X(both((.012, .014, .80), 1.202, y, 1.50, 'Trim', .003))
+    X(both((.012, 1.32, .014), 1.202, 4.06, 1.10, 'Trim', .003)); X(both((.03, .16, .05), 1.21, 3.60, 1.72, 'GlossBlack', .012))
+    X(both((.03, .40, .30), 1.19, 4.52, .86, 'Trim', .01)); X(both((.07, .36, .03), 1.20, 4.52, .75, 'Alu', .008))          # Steps.
+    # Front: grille, a dark band with a badge, wind guides on the corners, bumper with its lamps.
+    P(rbox((1.86, .05, .74), (0, 4.935, 1.36), M['Trim'], .03))
+    for i in range(6): P(rbox((1.74, .04, .03), (0, 4.957, 1.08 + .112*i), M['Chrome'], .008))
+    for z in (.985, 1.735): P(rbox((1.90, .05, .035), (0, 4.952, z), M['Chrome'], .01))
+    P(rbox((1.90, .04, .13), (0, 4.928, 1.81), gloss, .02)); P(rbox((.30, .03, .07), (0, 4.945, 1.81), M['Chrome'], .01))
+    X(both((.06, .10, .95), 1.185, 4.90, 1.42, 'GlossBlack', .02))
+    P(rbox((2.44, .40, .44), (0, 4.80, .60), grey, .08, 3)); P(rbox((2.30, .22, .06), (0, 4.84, .36), M['Trim'], .02))
+    X(both((.46, .05, .19), .90, 4.99, .66, 'Chrome', .03)); X(both((.15, .05, .12), .80, 5.003, .66, 'Headlight', .02)); X(both((.15, .05, .12), .985, 5.003, .66, 'Headlight', .02))
+    X(both((.07, .06, .15), 1.155, 4.975, .66, 'Amber lens', .02)); X(both((.14, .04, .07), .52, 5.0, .50, 'Reverse lens', .02))
+    P(rbox((.46, .02, .115), (0, 5.005, .63), M['Plate'], .008))
+    X(both((.05, .16, .46), 1.34, 4.72, 2.52, 'GlossBlack', .02)); X(both((.18, .03, .03), 1.25, 4.72, 2.72, 'GlossBlack', .01)); X(both((.18, .03, .03), 1.25, 4.72, 2.32, 'GlossBlack', .01))
+    X(both((.03, .015, .40), 1.34, 4.63, 2.52, 'Glass', .005))
+    for i in range(5): P(rbox((.10, .05, .035), (-.8 + .4*i, 4.66, 3.095), M['Amber lens'], .012))
+    # Behind the cab: exhaust stack and air intake. Below: frame, fuel tank, tool box, side rails, mudguards.
+    P(lathe([(.95, .075), (3.28, .075), (3.34, .055), (3.34, .045)], alu, 'Z', 14, (.98, 2.82, 0))); P(rbox((.17, .14, 1.55), (-.98, 2.82, 2.35), gloss, .05, 3))
+    P(rbox((.86, 9.3, .26), (0, -.2, .78), M['Trim'], .03))
+    P(lathe([(.72, 0), (.72, .27), (.77, .31), (2.18, .31), (2.23, .27), (2.23, 0)], alu, 'Y', 20, (.84, 0, .70)))
+    for y in (1.05, 1.90): P(lathe([(y - .03, .318), (y + .03, .318)], M['Trim'], 'Y', 20, (.84, 0, .70)))
+    P(rbox((.58, 1.0, .52), (-.85, 1.50, .72), gloss, .04, 2)); P(rbox((.03, .90, .03), (-1.145, 1.50, .72), alu, .008))
+    for z in (.58, .84): X(both((.04, 2.35, .10), 1.14, -.55, z, 'Alu', .015))
+    for y in (.45, -.55, -1.55): X(both((.04, .06, .40), 1.12, y, .72, 'Trim', .01))
+    X(both((.62, 2.26, .05), .86, -3.275, 1.02, 'Trim', .02)); X(both((.60, .04, .28), .86, -2.17, .90, 'Trim', .01))
     X(both((.50, .03, .52), .88, -4.42, .52, 'Trim', .005))
     if load == 'box':
         # Cargo box with frame, ribs and rear doors.
-        P(rbox((2.36, 7.65, 2.48), (0, -1.12, 2.22), M['Cargo'], .03))
+        P(rbox((2.36, 7.65, 2.48), (0, -1.12, 2.22), M['Cargo'], .03)); X(both((.012, 7.55, .26), 1.186, -1.12, 1.55, 'Paint', .004)); X(both((.012, 7.55, .06), 1.186, -1.12, 1.80, 'Paint', .004))
         for z in (1.01, 3.44): X(both((.05, 7.7, .11), 1.17, -1.12, z, 'Chrome', .015))
         for i in range(9): X(both((.02, .05, 2.3), 1.185, -4.6 + .87*i, 2.22, 'Cargo', .005))
         X(both((.10, .06, 2.5), 1.13, -4.95, 2.22, 'Chrome', .015))
@@ -481,9 +767,9 @@ def truck(load='box'):
     brake = both((.24, .03, .11), .80, -4.99, .78, 'Brake', .01) + both((.10, .03, .05), 1.05, -4.985, 3.42, 'Brake', .01)
     join(brake, 'BrakeLight')
     for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')):
-        join([rbox((.12, .03, .11), (1.0*s, -4.99, .78), M['Amber'], .01), rbox((.12, .05, .14), (1.08*s, 4.96, 1.0), M['Amber'], .01)], n)
+        join([rbox((.12, .03, .11), (1.0*s, -4.99, .78), M['Amber'], .01), rbox((.075, .06, .15), (1.16*s, 4.98, .66), M['Amber'], .02)], n)
     join(T, 'Body')
-    place_wheels(.47, .30, 1.15, (3.75, -2.75, -3.80), 8)
+    place_wheels(.47, .27, 1.15, (3.75, -2.75, -3.80), 'truck_front', 'Steel', .60, 'truck_rear')
 
 
 
@@ -501,18 +787,26 @@ def bus():
     join(both((.15, .03, .2), 1.05, -5.485, 1.25, 'Brake', .01), 'BrakeLight')
     for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')):
         join([rbox((.15, .03, .12), (1.05*s, -5.485, 1.0), M['Amber'], .01), rbox((.14, .05, .12), (1.12*s, 5.46, 1.12), M['Amber'], .01)], n)
-    join(T, 'Body'); place_wheels(.48, .28, 1.2, (3.6, -3.0), 8)
+    join(T, 'Body'); place_wheels(.48, .28, 1.2, (3.6, -3.0), 'truck_front', 'Steel', .60)
 
 
 def pickup(closed=False):
     """Small cab-over pickup, loaded with sacks and crates under a net."""
     M, T = MATS, []; P, X = T.append, T.extend; R = lambda a: Matrix.Rotation(a, 3, 'X'); front, back = 2.25, -2.25
     sack, wood, tarp = mat('Sack', (.52, .44, .30), .9), mat('Crate', (.30, .17, .08), .85), mat('Tarp', (.05, .16, .34), .7)
-    P(rbox((1.62, 1.45, .72), (0, 1.50, .74), M['Paint'], .12, 4)); P(rbox((1.52, 1.18, .82), (0, 1.36, 1.44), M['Paint'], .17, 4))
-    P(rbox((1.36, .06, .56), (0, 1.925, 1.42), M['Glass'], .03, 2, R(.14))); X(both((.04, .66, .46), .752, 1.50, 1.45, 'Glass', .02))
-    P(rbox((1.05, .05, .16), (0, front - .01, .72), M['Trim'], .02)); X(both((.26, .06, .17), .62, front - .02, .74, 'Headlight', .03))
-    P(rbox((1.66, .20, .22), (0, front - .06, .43), M['Trim'], .05, 3)); P(rbox((.42, .02, .11), (0, front + .05, .44), M['Plate'], .006))
-    X(both((.13, .06, .20), .86, 1.98, 1.32, 'Trim', .02)); X(both((.02, .012, .66), .815, .80, .80, 'Trim', .002)); X(both((.02, .16, .03), .815, 1.0, .92, 'Trim', .008))
+    gloss, grey = mat('GlossBlack', (.008, .008, .010), .12, .3), mat('Bumper', (.075, .075, .08), .6)
+    # Cab: the driver sits over the front wheels, behind a big raked windscreen.
+    P(carve(rbox((1.64, 1.46, .74), (0, 1.50, .75), M['Paint'], .07, 3), arches(1.42, .30, .375, .45, 1.0)))
+    P(tbox((1.56, 1.22, .80), (0, 1.38, 1.47), M['Paint'], .10, 3, (.96, .86), (0, -.085)))
+    P(rbox((1.44, .03, .64), (0, 1.906, 1.49), M['Trim'], .03, 2, R(.21))); P(rbox((1.36, .03, .56), (0, 1.915, 1.49), M['Glass'], .03, 2, R(.21)))
+    for x in (-.36, .30): P(rbox((.52, .016, .016), (x, 1.975, 1.245), M['Trim'], .005, 1, Matrix.Rotation(.07, 3, 'Y')))
+    X(both((.028, .70, .54), .762, 1.40, 1.50, 'Trim', .02)); X(both((.03, .62, .46), .769, 1.40, 1.50, 'Glass', .02))
+    X(both((.010, .012, .52), .822, .86, .84, 'Trim', .002)); X(both((.010, .012, .30), .822, 1.93, .95, 'Trim', .002)); X(both((.02, .14, .03), .825, 1.02, .98, 'GlossBlack', .008))
+    P(rbox((.86, .04, .15), (0, 2.232, .80), M['Trim'], .02)); [P(rbox((.80, .04, .014), (0, 2.246, .765 + .07*i), M['Chrome'], .004)) for i in range(2)]; P(rbox((.14, .03, .06), (0, 2.25, .80), M['Chrome'], .01))
+    X(both((.30, .05, .17), .63, 2.226, .80, 'Chrome', .03)); X(both((.17, .05, .12), .59, 2.238, .80, 'Headlight', .02)); X(both((.075, .05, .12), .735, 2.232, .80, 'Amber lens', .015))
+    P(rbox((1.70, .22, .20), (0, 2.19, .44), grey, .05, 3)); P(rbox((.42, .02, .11), (0, 2.305, .44), M['Plate'], .006)); X(both((.12, .03, .055), .60, 2.30, .44, 'Reverse lens', .012))
+    X(both((.04, .10, .20), .93, 1.97, 1.42, 'GlossBlack', .02)); X(both((.14, .025, .025), .85, 1.975, 1.50, 'GlossBlack', .008)); X(both((.14, .025, .025), .85, 1.975, 1.34, 'GlossBlack', .008))
+    X(both((.22, .02, .20), .71, -1.60, .40, 'Trim', .005))
     P(rbox((1.68, 2.95, .09), (0, -.76, .72), M['Paint'], .02)); X(both((.05, 2.95, .36), .815, -.76, .92, 'Paint', .015)); P(rbox((1.68, .05, .36), (0, back + .03, .92), M['Paint'], .015)); P(rbox((1.6, .05, .55), (0, .68, 1.02), M['Trim'], .01))
     X([o for i in range(5) for o in both((.02, .05, .32), .845, -2.0 + .62*i, .92, 'Trim', .006)]); P(rbox((1.0, 4.1, .16), (0, -.1, .48), M['Trim'], .03))
     if not closed:
@@ -524,8 +818,8 @@ def pickup(closed=False):
         X(sum([both((.012, .8, .8), .928, -.9, 1.75, 'Stripe', .004)], []))
     P(rbox((1.66, .10, .16), (0, back + .02, .52), M['Trim'], .03)); X(both((.14, .04, .26), .72, back - .01, .62, 'Lens', .015)); P(rbox((.42, .02, .11), (0, back - .035, .54), M['Plate'], .006))
     join(T, 'Body'); join(both((.11, .03, .10), .72, back - .035, .67, 'Brake', .008), 'BrakeLight')
-    for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')): join([rbox((.11, .03, .07), (.72*s, back - .035, .55), M['Amber'], .008), rbox((.10, .04, .08), (.76*s, front, .60), M['Amber'], .01)], n)
-    place_wheels(.30, .19, .80, (1.42, -1.25), 6)
+    for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')): join([rbox((.11, .03, .07), (.72*s, back - .035, .55), M['Amber'], .008), rbox((.08, .05, .125), (.735*s, 2.236, .80), M['Amber'], .015)], n)
+    place_wheels(.30, .19, .80, (1.42, -1.25), 'steel', 'Steel', .62)
 
 
 def boxvan():
@@ -555,7 +849,7 @@ def motorbike():
         P(rbox((.15, .48, .16), (.14*s, -.05, .90), jeans, .06, 3, R(-.10))); P(rbox((.12, .14, .50), (.15*s, .20, .63), jeans, .05, 3)); P(rbox((.10, .25, .08), (.15*s, .25, .40), M['Trim'], .03))
     join(T, 'Body'); join([rbox((.18, .03, .05), (0, -.825, .74), M['Brake'], .008)], 'BrakeLight')
     for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')): join([rbox((.05, .04, .05), (.17*s, -.78, .74), M['Amber'], .01), rbox((.05, .04, .05), (.17*s, .62, .92), M['Amber'], .01)], n)
-    for y, n in ((.66, 'Wheel_0'), (-.62, 'Wheel_1')): w = wheel(.28, .10, True, 5, n); w.location = (0, y, .28)
+    for y, n in ((.66, 'Wheel_0'), (-.62, 'Wheel_1')): w = wheel(.28, .10, True, 'multi', n); w.location = (0, y, .28)
 
 
 def gt(kind='gt'):
@@ -615,7 +909,7 @@ def gt(kind='gt'):
     lights_z = .742
     join([rbox((1.52, .03, .024), (0, back - .034, lights_z), M['Brake'], .008)] + both((.26, .03, .038), .62, back - .032, .690, 'Brake', .010) + [rbox((.30, .03, .016), (0, -1.02, 1.115), M['Brake'], .005)], 'BrakeLight')
     for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')): join([rbox((.10, .03, .038), (.74*s, back - .034, .690), M['Amber'], .008), rbox((.08, .04, .03), (.72*s, front - .22, .50), M['Amber'], .008)], n)
-    place_wheels(c['wheel'], c['wheelw'], .965, c['axles'], 10, 'RimDark', .5)
+    place_wheels(c['wheel'], c['wheelw'], .965, c['axles'], 'fan' if hyper else 'multi', 'RimDark', .74)
     for y in c['axles']:
         join(both((.07, .15, .20), .82, y - .17, .40, 'Caliper', .02), 'Caliper')
 
@@ -659,10 +953,10 @@ def hachi():
     join(both((.34, .03, .10), .50, back - .034, .66, 'Brake', .010) + [rbox((.26, .03, .022), (0, -1.02, 1.215), M['Brake'], .006)], 'BrakeLight')
     for s, n in ((1, 'Blinker_R'), (-1, 'Blinker_L')):
         join([rbox((.075, .03, .115), (.685*s, back - .036, .66), M['Amber'], .008), rbox((.24, .03, .045), (.55*s, front + .076, .435), M['Amber'], .008)], n)
-    place_wheels(c['wheel'], c['wheelw'], .80, c['axles'], 8, 'RimDark', .85)
+    place_wheels(c['wheel'], c['wheelw'], .80, c['axles'], 'eight', 'RimDark', .66)
 
 
-BUILDERS = {'hachi': hachi, 'pickup': pickup, 'gt': gt, 'hyper': lambda: gt('hyper'), 'truck': truck, 'dumptruck': lambda: truck('dump'), 'tanker': lambda: truck('tank'), 'boxvan': boxvan, 'taxi': taxi, 'bus': bus, 'motorbike': motorbike}
+BUILDERS = {'sport': sport_car, 'hachi': hachi, 'pickup': pickup, 'gt': gt, 'hyper': lambda: gt('hyper'), 'truck': truck, 'dumptruck': lambda: truck('dump'), 'tanker': lambda: truck('tank'), 'boxvan': boxvan, 'taxi': taxi, 'bus': bus, 'motorbike': motorbike}
 for kind in sys.argv[sys.argv.index('--') + 1:]:
     clear()
     materials()

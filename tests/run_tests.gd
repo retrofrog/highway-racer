@@ -1645,16 +1645,77 @@ func _test_dirt() -> void:
 			game.simulate(STEP, 1.0, 0.0, game.player.steer_for(game.player.position.x))
 		speeds.append(game.player.speed * 3.6)
 	_check("dirt makes you much slower", speeds[1] < speeds[0] * 0.85 and speeds[1] > 90.0, "%.0f km/h on the road, %.0f in the dirt" % speeds)
+	# No wall where the dirt ends. The car drives on into rough land, which gets slower the deeper it goes, and only
+	# where the land ends is it put back on the asphalt.
 	for way: float in [-1.0, 1.0]:
+		game.player.position.x = game.highway.route.lane_x(1, game.distance)
 		game.player.speed = 70.0
-		game.player.ghost = 0.0
 		game.crashes = 0
 		var far := -INF
-		for i in 300:
+		var deep := 0.0
+		var deep_speed := 0.0
+		var back := false
+		# First along the land, a few metres in, flat out: it must be slow there.
+		for i in 600:
+			game.player.ghost = 1.0
+			var edge := game.highway.route.line_at(Route.Line.EDGE_LEFT if way < 0.0 else Route.Line.EDGE_RIGHT, game.distance)
+			game.simulate(STEP, 1.0, 0.0, game.player.steer_for(edge + way * (Route.DIRT + 12.0)))
+		deep_speed = game.player.speed
+		deep = game._beyond
+		for i in 3000:
 			game.player.ghost = 1.0                            # No cars from the other side in this test.
 			game.simulate(STEP, 1.0, 0.0, way)
 			far = maxf(far, maxf(game.player.wall_left - game.player.position.x, game.player.position.x - game.player.wall_right))
-		_check("the %s edge never crashes you" % ("left" if way < 0.0 else "right"), game.crashes == 0 and far < 0.0 and game.player.speed < 50.0, "%.0f km/h left" % (game.player.speed * 3.6))
+			deep = maxf(deep, game._beyond)
+			var x := game.player.position.x
+			if deep > 15.0 and game._beyond <= 0.0 and ((x > game.player.paved_left and x < game.player.paved_right) or (x > game.player.other_left and x < game.player.other_right)):
+				back = true
+				break
+		var side := "left" if way < 0.0 else "right"
+		_check("no wall at the %s edge of the dirt" % side, deep > 15.0 and far < 0.01, "%.0f m beyond the dirt" % deep)
+		_check("the land far out on the %s is slow" % side, deep_speed * 3.6 < 75.0 and deep_speed * 3.6 > 25.0, "%.0f km/h" % (deep_speed * 3.6))
+		_check("where the land ends on the %s you are put back on the road" % side, back and game.player.speed <= 14.5 and game.state == Game.State.DRIVING, "x %.1f, %.0f km/h" % [game.player.position.x, game.player.speed * 3.6])
+	# Trees and rocks are solid.
+	_start(3, false)
+	game.traffic.stop_spawning()
+	game.distance = 2000.0
+	game.simulate(STEP, 1.0, 0.0, 0.0)
+	var rock := Vector3.ZERO
+	for chunk in game.highway._chunks:
+		for solid in chunk.solids:
+			if solid.y > game.distance + 60.0 and (rock.z == 0.0 or solid.y < rock.y) and solid.x < 0.0 and solid.x > game.highway.route.limits_at(solid.y, 0.0).x + 5.0:
+				rock = solid
+	game.distance = rock.y - 25.0
+	game.player.position.x = rock.x
+	game.player.speed = 25.0
+	game.crashes = 0
+	var inside := false
+	var slowest := INF
+	var aside := rock.x
+	for i in 240:
+		game.player.ghost = 0.0
+		game.simulate(STEP, 1.0, 0.0, game.player.steer_for(aside))
+		inside = inside or (absf(game.player.position.x - rock.x) < rock.z and absf(game.distance - rock.y) < rock.z)
+		if game.player.speed <= 5.0 and slowest > 5.0:
+			aside = game.player.position.x                 # Stopped by it and moved aside: now drive on past it.
+		slowest = minf(slowest, game.player.speed)
+	_check("a tree or rock in the land is solid", rock.z > 0.0 and not inside and slowest <= 5.0 and game.distance > rock.y and absf(aside - rock.x) > rock.z,
+		"radius %.1f m, slowest %.0f km/h, inside %s, %.1f m past it, %.1f m aside" % [rock.z, slowest * 3.6, inside, game.distance - rock.y, absf(aside - rock.x)])
+	game.distance = rock.y + 2000.0
+	game.simulate(STEP, 1.0, 0.0, 0.0)
+	rock = Vector3.ZERO
+	for chunk in game.highway._chunks:
+		for solid in chunk.solids:
+			if solid.y > game.distance + 60.0 and (rock.z == 0.0 or solid.y < rock.y) and solid.x < 0.0 and solid.x > game.highway.route.limits_at(solid.y, 0.0).x + 5.0:
+				rock = solid
+	game.distance = rock.y - 6.0
+	game.player.position.x = rock.x
+	game.player.speed = 40.0
+	game.crashes = 0
+	for i in 30:
+		game.player.ghost = 0.0
+		game.simulate(STEP, 1.0, 0.0, game.player.steer_for(rock.x))
+	_check("fast into a tree or rock is a crash", game.crashes == 1 and game.state == Game.State.DRIVING, "%d crashes" % game.crashes)
 
 
 ## The middle is rough land with light plants: slow and bumpy, but it never crashes you, and it is level at both roads.

@@ -9,6 +9,10 @@ const PLAYSTATION := {"RT LT": "R2 L2", "X": "SQUARE", "B": "CIRCLE", "BACK": "S
 static var pad_used := false        # The last thing touched was a gamepad.
 static var pad := 0                 # Its number.
 static var vibration := 0.8         # Setting, 0 to 1.
+static var last_input := ""         # What a gamepad sent last, for the options screen.
+static var _heard := false
+const BUTTON_NAMES := ["A", "B", "X", "Y", "BACK", "GUIDE", "START", "LEFT STICK", "RIGHT STICK", "LB", "RB", "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT"]
+const AXIS_NAMES := ["LEFT STICK", "LEFT STICK", "RIGHT STICK", "RIGHT STICK", "LT", "RT"]
 static var _hum := Vector2.ZERO
 static var _held := 0.0             # Seconds a steering key is held, below 0 for left.
 const KEY_START := 0.60
@@ -35,12 +39,30 @@ static func notice(event: InputEvent) -> bool:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.4):
 		now = true
 		pad = event.device
+		if event is InputEventJoypadMotion:
+			last_input = AXIS_NAMES[event.axis] if event.axis < AXIS_NAMES.size() else "axis %d" % event.axis
+		elif event.pressed:
+			last_input = BUTTON_NAMES[event.button_index] if event.button_index < BUTTON_NAMES.size() else "button %d" % event.button_index
+		if not _heard:
+			_heard = true
+			print("Controller input received: device %d, %s, %s" % [pad, Input.get_joy_name(pad), last_input])
 	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 3.0):
 		now = false
 	if now == pad_used:
 		return false
 	pad_used = now
 	return true
+
+
+## One line for the options screen: the gamepads the game sees, and what it last got from one.
+static func status() -> String:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return "Controller: none found. Plug it in or switch it on."
+	var line := "Controller: " + Input.get_joy_name(pad if pad in pads else pads[0])
+	if pads.size() > 1:
+		line += " (%d connected)" % pads.size()
+	return line + (". Last input: " + last_input if last_input != "" else ". Press any button on it to test.")
 
 
 ## Name of a key, or of the gamepad button that does the same.

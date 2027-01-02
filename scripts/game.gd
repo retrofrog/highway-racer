@@ -18,6 +18,7 @@ const HARD_WALL := 6.0            # Speed straight into the kerb or median...
 const TOO_SLOW := 42.0           # Frames per second, over five seconds.
 const DRAFT_LONG := 42.0         # Metres behind a car where its slipstream reaches.
 const WRONG_WAY_NITRO := 0.075   # Of the tank per second.
+const SOLID_SPEED := 14.0         # A tree or rock at more than this (50 km/h) is a crash, slower it only stops you.
 const WALL_SPEED := 22.0          # ...while driving at least this fast (80 km/h).
 const BIKE_SLOWDOWN := 0.72       # Speed kept after hitting a motorbike.
 ## Near misses in a row. Each must follow within this many seconds; a hard crash ends it.
@@ -102,6 +103,7 @@ func _ready() -> void:
 		return
 	_apply_display()
 	Input.joy_connection_changed.connect(_on_pad)
+	print("Controllers at start: ", Input.get_connected_joypads().map(Input.get_joy_name))
 	scores = Scores.new()
 	career = Career.new()
 	achievements = Achievements.new()
@@ -342,6 +344,7 @@ func _input(event: InputEvent) -> void:
 
 ## A gamepad that loses its battery or cable must not cost you the run.
 func _on_pad(device: int, connected: bool) -> void:
+	print("Controller %d %s: %s" % [device, "connected" if connected else "disconnected", Input.get_joy_name(device)])
 	if not connected and Controls.pad_used and device == Controls.pad:
 		if state == State.DRIVING:
 			_toggle_pause()
@@ -448,9 +451,11 @@ func simulate(delta: float, throttle: float, brake: float, steer: float, nitro :
 	player.bend = highway.route.bend_at(distance)
 	player.grade = highway.route.grade_at(distance)
 	player.hollow = highway.route.hollow_at(distance)
-	player.under = highway.route.mid_height(distance, player.position.x)
-	player.wild = highway.route.wild_at(distance, player.position.x)
+	player.under = highway.land_under(distance, player.position.x)
+	player.wild = maxf(highway.route.wild_at(distance, player.position.x), smoothstep(0.5, 5.0, _beyond))
+	player.bog = smoothstep(0.5, 10.0, _beyond)
 	player.drive(delta, throttle, brake, steer, nitro)
+	_meet_land()
 	if countdown > 0.0:
 		player.speed = PlayerCar.START_SPEED
 		_count_down(delta)
@@ -892,9 +897,49 @@ func _touch(hit: TrafficVehicle) -> void:
 		traffic.place(distance)
 
 
+## Beyond the dirt: trees, rocks and houses are solid, and where the land ends or the sea begins the car is put back.
+func _meet_land() -> void:
+	if state != State.DRIVING or _beyond <= 0.0:
+		player.lost = false
+		return
+	var solid := highway.solid_at(distance, player.position.x, player.model.size.x / 2.0, player.model.size.z * 0.45)
+	if solid.z > 0.0:
+		var side := 1.0 if player.position.x >= solid.x else -1.0
+		player.position.x = solid.x + side * (solid.z + player.model.size.x / 2.0 + 0.15)
+		if player.speed > SOLID_SPEED:
+			_smash(null, -side, player.speed * 0.6, false)
+			if state != State.DRIVING:
+				return
+		else:
+			camera.add_shake(0.10)
+			audio.play("kerb", -13.0, randf_range(0.92, 1.12), -side)
+		player.speed = minf(player.speed, 5.0)
+	if player.lost or highway.under_water(player.under):
+		_back_on_road()
+
+
+func _back_on_road() -> void:
+	var half := player.model.size.x / 2.0 + 0.4
+	var x := clampf(player.position.x, player.paved_left + half, player.paved_right - half)
+	if player.other_left < INF:
+		var far := clampf(player.position.x, player.other_left + half, player.other_right - half)
+		if absf(far - player.position.x) < absf(x - player.position.x):
+			x = far
+	player.back_on_road(x)
+	_beyond = 0.0
+	_end_combo()
+	camera.snap_to(player, _road_ahead())
+	hud.blink()
+	hud.show_popup("BACK ON THE ROAD", UI.SIGN, 1.4)
+	audio.play("kerb", -12.0, 0.8)
+
+
 ## Which side of the road you are scraping along.
 func _wall_side() -> float:
 	return -1.0 if player.position.x - player.wall_left < player.wall_right - player.position.x else 1.0
+
+
+var _beyond := 0.0               # Metres the car is into the rough land beyond the dirt.
 
 
 ## How wide the road is here, for the car.
@@ -907,6 +952,12 @@ func _measure_road() -> void:
 	var middle_open := highway.route.crossing_at(distance) > 0.05
 	player.open_land = middle_open if far_side else highway.route.dirt_at(distance) > 0.5
 	player.open_right = highway.route.far_dirt_at(distance) > 0.5 if far_side else middle_open
+	# Metres into the rough land beyond the dirt, on either side.
+	_beyond = 0.0
+	if player.position.x < lines[Route.Line.EDGE_LEFT]:
+		_beyond = maxf(0.0, lines[Route.Line.EDGE_LEFT] - player.position.x - highway.route.dirt_at(distance))
+	elif far_side and player.position.x > lines[Route.Line.EDGE_RIGHT]:
+		_beyond = maxf(0.0, player.position.x - lines[Route.Line.EDGE_RIGHT] - highway.route.far_dirt_at(distance))
 	player.paved_right = highway.route.paved_right(distance)
 	player.wall_right = limits.y
 	player.other_left = lines[Route.Line.OTHER_LEFT] if highway.route.kind_at(distance) == Route.Kind.DIVIDED else INF

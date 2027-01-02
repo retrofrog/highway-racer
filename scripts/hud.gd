@@ -14,6 +14,7 @@ var _time: PanelContainer
 var _goal: PanelContainer
 var _chase: PanelContainer
 var _popup: PanelContainer
+var _blink: ColorRect
 var _popup_tween: Tween
 var _crash: Label
 var _board: Board
@@ -244,6 +245,19 @@ func show_hint(content: String, seconds: float) -> void:
 	_hint_tween.tween_property(_hint, "modulate:a", 1.0, 0.2)
 	_hint_tween.tween_interval(seconds)
 	_hint_tween.tween_property(_hint, "modulate:a", 0.0, 0.4)
+
+
+## The screen goes black for a blink, when the car is put back on the road.
+func blink() -> void:
+	if _blink == null:
+		_blink = ColorRect.new()
+		_blink.color = Color.BLACK
+		_blink.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_blink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_blink)
+		move_child(_blink, 0)
+	_blink.modulate.a = 1.0
+	create_tween().tween_property(_blink, "modulate:a", 0.0, 0.45)
 
 
 func show_popup(content: String, color: Color, seconds: float) -> void:

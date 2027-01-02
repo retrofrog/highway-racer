@@ -15,6 +15,7 @@ var _audio: GameAudio
 var _panel: PanelContainer
 var _mute: Button
 var _shake: HSlider
+var _pad_line: Label
 var _choices := {}                  # Rows with a few options: {button, names, get, set}.
 var _numbers := {}
 var _next_sample := 0
@@ -23,6 +24,12 @@ var _next_sample := 0
 func setup(audio: GameAudio) -> void:
 	_audio = audio
 	_build_panel()
+
+
+## Shows whether a gamepad is seen and heard, so a silent one is easy to tell from a broken game.
+func _process(_delta: float) -> void:
+	if is_open and _pad_line:
+		_pad_line.text = Controls.status()
 
 
 func open() -> void:
@@ -93,6 +100,9 @@ func _build_panel() -> void:
 	_choice_row(column, "Tips", ["ON", "OFF"], func() -> int: return 0 if Hints.on else 1, _set_hints)
 	_shake = _slider_row(column, "Vibration", "Controller vibration")
 	_shake.value_changed.connect(_on_vibration)
+	_pad_line = _text("", 18, 690)
+	_pad_line.modulate = Color(1, 1, 1, 0.72)
+	column.add_child(_pad_line)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
 	_mute = _button("", _audio.toggle_mute)

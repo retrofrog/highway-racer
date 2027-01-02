@@ -12,6 +12,7 @@ bark, pale_bark = mat('Bark', (.10, .06, .05), .9), mat('Birch bark', (.72, .70,
 
 def blob(at, r, m, seed, squash=.8, cuts=2, rough=.22):
     """A lump with flat facets."""
+    if r < 3: cuts = max(cuts, 2)                 # Leaves and stones close to the road get more facets.
     rnd = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=cuts, radius=1)
     for v in bm.verts: v.co *= 1 + rnd.uniform(-rough, rough)
     bmesh.ops.scale(bm, vec=(r, r, r*squash), verts=bm.verts); bmesh.ops.translate(bm, vec=at, verts=bm.verts); return finish(bm, 'blob', [m], 1)
@@ -36,6 +37,17 @@ def cone(z0, z1, r, m, seg=7, seed=0, top=0.0):
     tip = bm.verts.new((0, 0, z1)); [bm.faces.new((ring[i], ring[(i+1) % seg], tip)) for i in range(seg)]; bm.faces.new(ring[::-1]); return finish(bm, 'cone', [m], 1)
 
 
+def skirt(z0, z1, r, m, points=8, seed=0, droop=.24):
+    """One ring of boughs of a fir: a star that hangs down at its tips."""
+    rnd = random.Random(seed); bm = bmesh.new(); ring = []
+    for i in range(points*2):
+        a = math.pi*i/points + seed; out = i % 2 == 0; q = r*(rnd.uniform(.9, 1.12) if out else .64)
+        ring.append(bm.verts.new((math.cos(a)*q, math.sin(a)*q, z0 - (droop*r*rnd.uniform(.7, 1.2) if out else -.06*r))))
+    tip, under, n = bm.verts.new((0, 0, z1)), bm.verts.new((0, 0, z0 + .3*r)), len(ring)
+    for i in range(n): bm.faces.new((ring[i], ring[(i+1) % n], tip)); bm.faces.new((ring[(i+1) % n], ring[i], under))
+    return finish(bm, 'skirt', [m], 1)
+
+
 def slab(outline, z0, z1, m, shrink=1.0, name='slab'):
     bm = bmesh.new(); a = [bm.verts.new((x, y, z0)) for x, y in outline]; b = [bm.verts.new((x*shrink, y*shrink, z1)) for x, y in outline]; n = len(a)
     for i in range(n): bm.faces.new((a[i], a[(i+1) % n], b[(i+1) % n], b[i]))
@@ -48,15 +60,15 @@ def ragged(r, n, seed, amount=.18): rnd = random.Random(seed); return [(math.cos
 # ---- Blossoms
 def blossom(name, a, b, seed):
     A, C = mat(name + ' light', a, .9), mat(name + ' deep', b, .9); rnd = random.Random(seed)
-    join([stick((0, 0, -.6), (.2, 0, 2.2), .30, .20, bark), stick((.2, 0, 2.1), (1.3, .4, 3.7), .16, .08, bark), stick((.2, 0, 2.1), (-1.1, -.4, 3.8), .16, .08, bark)]
-         + [blob((x, y, z), r, m, seed + i, .72, 1) for i, (x, y, z, r, m) in enumerate(((0, 0, 4.9, 2.2, A), (1.7, .5, 4.3, 1.6, C), (-1.6, -.5, 4.4, 1.7, A), (.3, -1.5, 4.2, 1.4, C), (-.2, 1.5, 4.5, 1.5, A)))], name)
+    join([stick((0, 0, -.6), (.2, 0, 2.2), .32, .21, bark, 7), stick((.2, 0, 2.1), (1.3, .4, 3.8), .17, .08, bark), stick((.2, 0, 2.1), (-1.1, -.4, 3.9), .17, .08, bark), stick((.2, 0, 2.1), (.1, 1.1, 3.9), .14, .07, bark), stick((.15, 0, 1.5), (-.3, -1.2, 3.6), .12, .06, bark)]
+         + [blob((x, y, z), r, m, seed + i, .72, 1) for i, (x, y, z, r, m) in enumerate(((0, 0, 5.0, 2.1, A), (1.8, .5, 4.3, 1.55, C), (-1.7, -.5, 4.4, 1.65, A), (.3, -1.6, 4.1, 1.4, C), (-.2, 1.6, 4.4, 1.5, A), (1.0, -.9, 5.4, 1.2, A), (-.9, .9, 5.5, 1.25, C)))], name)
 
 
 blossom('Maple', (.80, .20, .05), (.58, .09, .04), 14); blossom('MapleGold', (.90, .50, .08), (.78, .32, .05), 21); blossom('Sakura', (.95, .42, .52), (.86, .28, .42), 3); blossom('SakuraPale', (.98, .68, .72), (.95, .52, .60), 9)
 # ---- Conifers and other trees
 def fir(name, colors, seed):
-    parts = [stick((0, 0, -.8), (0, 0, 1.6), .26, .2, bark)]
-    for i, (z0, z1, r) in enumerate(((1.0, 4.6, 2.05), (2.9, 6.5, 1.65), (4.9, 8.2, 1.2), (6.7, 9.9, .78))): parts.append(cone(z0, z1, r, colors[i % len(colors)], 7, seed + i))
+    parts = [stick((0, 0, -.8), (0, 0, 2.0), .27, .2, bark, 6)]
+    for i, (z0, z1, r) in enumerate(((1.1, 3.9, 2.20), (2.4, 5.2, 1.92), (3.8, 6.5, 1.60), (5.1, 7.8, 1.28), (6.4, 9.0, .95), (7.7, 10.2, .62))): parts.append(skirt(z0, z1, r, colors[i % len(colors)], 8 if i < 4 else 6, seed + i*.7))
     join(parts, name)
 
 
@@ -79,7 +91,12 @@ def gable(w, d, z0, z1, m):
     bm = bmesh.new(); p = [bm.verts.new(q) for q in ((-w, -d, z0), (w, -d, z0), (w, d, z0), (-w, d, z0), (0, -d, z1), (0, d, z1))]
     for f in ((0, 1, 4), (2, 3, 5), (1, 2, 5, 4), (3, 0, 4, 5)): bm.faces.new([p[i] for i in f])
     return finish(bm, 'gable', [m], 1)
-join([box((8, 7, 4.4), (0, 0, 1.6), wood), gable(4.9, 4.3, 3.7, 7.0, roof), box((1.0, 1.0, 2.6), (2.3, 1.2, 6.2), grey)] + [box((1.1, .1, 1.1), (x, -3.52, 2.3), lit) for x in (-2.2, 2.2)] + [box((.1, 1.1, 1.1), (4.02, y, 2.3), lit) for y in (-1.6, 1.6)], 'Cabin')
+trim, stone = mat('Cabin trim', (.55, .45, .32), .8), mat('Cabin stone', (.30, .30, .31), .95)
+join([box((8, 7, 4.4), (0, 0, 1.6), wood), box((8.3, 7.3, .9), (0, 0, -.2), stone), gable(4.0, 3.5, 3.8, 6.55, wood), gable(4.9, 4.3, 3.7, 7.0, roof), box((.5, 8.9, .3), (0, 0, 7.0), trim), box((1.0, 1.0, 2.9), (2.3, 1.2, 6.2), stone), box((1.2, 1.2, .2), (2.3, 1.2, 7.7), grey)]
+     + [box((8.1, .12, .1), (0, s*3.52, z), trim) for s in (1, -1) for z in (1.0, 2.0, 3.0)] + [box((.3, .3, 4.4), (sx*3.95, sy*3.45, 1.6), trim) for sx in (1, -1) for sy in (1, -1)]
+     + [p for x in (-2.4, 2.4) for p in (box((1.1, .1, 1.1), (x, -3.56, 2.3), lit), box((1.4, .14, .14), (x, -3.58, 2.92), trim), box((1.5, .3, .12), (x, -3.62, 1.7), trim), box((.1, .14, 1.2), (x, -3.6, 2.3), trim), box((.12, .14, 1.3), (x - .62, -3.58, 2.3), trim), box((.12, .14, 1.3), (x + .62, -3.58, 2.3), trim))]
+     + [box((.1, 1.1, 1.1), (4.04, y, 2.3), lit) for y in (-1.6, 1.6)] + [box((.14, 1.4, .14), (4.06, y, z), trim) for y in (-1.6, 1.6) for z in (1.7, 2.92)]
+     + [box((1.25, .12, 2.5), (0, -3.56, .85), roof), box((1.55, .14, .16), (0, -3.58, 2.15), trim), box((.14, .14, 2.6), (-.72, -3.58, .85), trim), box((.14, .14, 2.6), (.72, -3.58, .85), trim), box((3.2, 1.6, .3), (0, -4.3, -.35), trim), box((3.6, 1.9, .16), (0, -4.35, 3.15), roof, 0, 0), box((.16, .16, 3.3), (-1.5, -5.0, 1.45), trim), box((.16, .16, 3.3), (1.5, -5.0, 1.45), trim)], 'Cabin')
 night = [mat('Tower %d' % i, c, .5) for i, c in enumerate(((.030, .035, .085), (.045, .035, .10), (.025, .05, .10)))]; panes = [mat('Pane %d' % i, c, .5, 0, e) for i, (c, e) in enumerate((((1, .72, .34), 2.0), ((.45, .78, 1), 1.8), ((1, .35, .62), 2.2)))]
 
 
@@ -99,12 +116,17 @@ def tower(name, w, d, tall, wall, seed, strip=0):
 
 tower('Block', 18, 15, 40, 0, 3, 0)
 frond = mat('Palm leaf', (.10, .30, .09), .85); parts = [stick((0, 0, -.5), (.5, 0, 3.4), .26, .2, bark), stick((.5, 0, 3.3), (1.5, 0, 6.8), .2, .15, bark)]
-for i in range(8):
-    a = i*math.pi/4 + .2; d = V((math.cos(a), math.sin(a), 0)); s = V((-d.y, d.x, 0))*.42; c = V((1.5, 0, 6.8)); bm = bmesh.new(); rows = [[bm.verts.new(c + d*r + s*w + V((0, 0, z))) for w in (1, 0, -1)] for r, z, w_ in ((.1, .1, 1), (1.5, .75, 1), (2.8, .35, 1), (3.9, -.9, 1))]
+rnd_ = random.Random(6)
+for i in range(11):
+    a = i*2*math.pi/11 + .2; d = V((math.cos(a), math.sin(a), 0)); s = V((-d.y, d.x, 0)); c = V((1.5, 0, 6.8)); bm = bmesh.new(); up = rnd_.uniform(.7, 1.25)
+    rows = [[bm.verts.new(c + d*r + s*w*wd + V((0, 0, z*up - (.12 if w else 0)))) for w in (1, 0, -1)] for r, z, wd in ((.1, .15, .20), (.9, .75, .40), (1.8, .95, .46), (2.7, .65, .42), (3.5, -.1, .32), (4.1, -1.1, .14))]
     for p, q in zip(rows, rows[1:]): bm.faces.new((p[0], p[1], q[1], q[0])); bm.faces.new((p[1], p[2], q[2], q[1]))
-    for r in rows: r[1].co.z += .16
     parts.append(finish(bm, 'frond', [frond], 1, False))
-join(parts, 'Palm'); straw = mat('Straw', (.62, .44, .17), .95); join([box((6, 5, 2.8), (0, 0, 1.1), hay), gable(4.0, 3.4, 2.4, 5.6, straw), box((1.2, .1, 2), (0, -2.53, 1.0), bark)], 'Hut')
+parts += [blob((1.5 + .28*math.cos(k*2.1), .28*math.sin(k*2.1), 6.55), .22, bark, 60 + k, 1, 1, .08) for k in range(3)] + [stick((1.5, 0, 6.7), (1.55, 0, 7.15), .22, .06, frond, 6)]
+join(parts, 'Palm'); straw = mat('Straw', (.62, .44, .17), .95); black_ = mat('Hut dark', (.05, .04, .03), .9)
+mud = mat('Mud wall', (.50, .33, .17), .95)
+join([box((6, 5, 2.8), (0, 0, 1.1), mud), gable(3.0, 2.5, 2.5, 4.9, mud), gable(4.0, 3.4, 2.4, 5.6, straw), gable(4.15, 3.1, 2.25, 4.4, hay), stick((0, -3.5, 5.62), (0, 3.5, 5.62), .16, .16, bark, 5), box((1.2, .1, 2), (0, -2.53, 1.0), bark), box((1.5, .12, .18), (0, -2.55, 2.05), bark)]
+     + [box((.8, .1, .7), (x, -2.53, 1.5), black_) for x in (-1.9, 1.9)] + [stick((sx*2.9, sy*2.4, -.5), (sx*2.9, sy*2.4, 2.6), .12, .10, bark, 5) for sx in (1, -1) for sy in (1, -1)], 'Hut')
 # ---- One sight for every map. The gates reach over both directions: 41 m between their legs.
 verm, black = mat('Vermilion', (.72, .09, .04), .6), mat('Lacquer', (.03, .03, .035), .5); W = 21.5
 join([p for s in (1, -1) for p in (stick((s*(W + .8), 0, -4), (s*W, 0, 21), 1.25, 1.05, verm, 14), stick((s*(W + .9), 0, -4), (s*(W + .75), 0, 1.8), 1.55, 1.5, black, 14))] + [box((W*2 + 7, 1.5, 1.7), (0, 0, 15.6), verm), box((2.2, 1.0, 4.2), (0, 0, 18.4), verm), box((W*2 + 9, 2.1, 1.5), (0, 0, 21.2), verm)] + [box((W + 7, 2.9, 1.2), (s*(W/2 + 3.2), 0, 22.9), black, 0, -s*.045) for s in (1, -1)] + [box((1.2, 1.9, 2.2), (s*(W + 1), 0, 15.6), black) for s in (1, -1)], 'Torii')
