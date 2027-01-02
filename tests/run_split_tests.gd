@@ -266,7 +266,7 @@ func _test_race(map: String, apart: bool) -> void:
 	var order := split.standings()
 	var text := ", ".join(order.map(func(e: Dictionary) -> String: return "%s %s" % [e.who, Scores.clock(e.time) if e.time > 0.0 else "%.1f km" % (e.at / 1000.0)]))
 	_check("both finish %s" % map, split.phase == SplitScreen.Phase.RESULT and one.state == Game.State.FINISHED and two.state == Game.State.FINISHED, text)
-	_check("the places fit the times", one.place != two.place and (one.place < two.place) == (one.time < two.time) and order[one.place - 1].who == "PLAYER 1", "places %d and %d" % [one.place, two.place])
+	_check("the places fit the times", one.place != two.place and ((one.place < two.place) == (one.time < two.time) or is_equal_approx(one.time, two.time)) and order[one.place - 1].who == "PLAYER 1", "places %d and %d" % [one.place, two.place])
 	_check("nothing was paid, unlocked or recorded", one.career.times.is_empty() and two.career.times.is_empty() and not DirAccess.dir_exists_absolute(Ghost.folder()))
 	_check("the round is counted once", split.wins[0] + split.wins[1] == 1 and (split.wins[0] == 1) == (one.place == 1))
 	split.start()

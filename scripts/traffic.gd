@@ -73,7 +73,7 @@ func clear() -> void:
 
 ## Average metres between vehicles on three lanes. Room to race in, a little less of it towards the end.
 func spacing(distance: float) -> float:
-	return lerpf(46.0, 39.0, clampf(distance / 11000.0, 0.0, 1.0)) / (density * level)
+	return lerpf(92.0, 82.0, clampf(distance / 11000.0, 0.0, 1.0)) / (density * level)
 
 
 ## Traffic lights send traffic off in waves: under 1 is a pack, over 1 is open road.
